@@ -46,6 +46,21 @@ Resumen de todo lo hablado y decidido con el propietario (David) desde que la ap
 - Resultado en `main` (commits `a586334` y `a7508d1`): estilo «vidrio cálido» (reglas en `.claude/skills/estilo-vidrio-ao`), lista en bloques cliente | pedido | productos | total, ficha con cliente, dirección, contacto, productos y total arriba; animaciones que respetan «reducir movimiento»; «Pedidos» en la navegación vuelve siempre a la lista.
 - 24/11/2026: el propietario pidió **olvidarse del vídeo de TikTok** que usó de referencia. No volver a mencionarlo ni tomarlo como referencia.
 
+## Estado al 30/11/2026 (traspaso a sesión nueva)
+
+**Hecho y publicado (26–27/11):**
+- Logo nuevo en la web, la pestaña, el icono del móvil y dentro de la app.
+- Auditoría de seguridad y diseño; el informe es privado y está en `tools/out/` (fuera de git). Sus puntos pendientes se consultan ahí, no aquí.
+- Permisos de borrado reforzados para el administrador (ver `docs/datos.md`).
+- Formulario: botón grande «Rellenar desde PDF o foto». Ajustes: «Zona peligrosa» aparte. Revisión de móvil a 320 px.
+- Paquete para Hostinger listo y probado en Apache local: `bash tools/hostinger/preparar.sh`. Guía en `docs/hostinger.md`.
+
+**En marcha: mudanza a Hostinger.** Quiere dejar Supabase (límite de proyectos del plan gratis y pausas) y tenerlo todo en Hostinger. Explicado:
+- Un hosting compartido (plan Single) solo aloja la web; la base de datos seguiría en Supabase.
+- Para tenerlo todo en Hostinger: **A) VPS con Supabase instalado (recomendado, la app casi no cambia)** o B) rehacer el servidor en PHP + MySQL (mucho trabajo).
+- Pendiente de él: elegir A o B y aclarar qué quería decir con «el dominio en Supabase». Siguiente paso: mirar con él los planes VPS de Hostinger. Él contrata y paga; no comprar el Single todavía.
+- La web de Vercel se sigue usando mientras tanto.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |
@@ -57,6 +72,7 @@ Resumen de todo lo hablado y decidido con el propietario (David) desde que la ap
 | Marca | Alpha Omega (azul petróleo, naranja, azul acero, Figtree) |
 | Estilo | «Vidrio cálido» según `.claude/skills/estilo-vidrio-ao` |
 | Seguimiento | Fecha prevista, responsable, siguiente acción, aviso de retraso |
+| Palabra «Referencia» | Se deja como está |
 | Proyecto TaskFlow | Pausado para dejar sitio a AO Gestiones (plan gratis: 2 activos) |
 
 ## Decisiones que siguen abiertas
