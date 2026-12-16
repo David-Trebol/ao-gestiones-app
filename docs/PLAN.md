@@ -108,11 +108,14 @@ El propietario quiere que la ficha sea **solo para ver** (que nada se cambie sin
 - [ ] Propietario: cerrar el alta libre en Supabase (ver `docs/riesgos.md`).
 - [ ] Propuestas sin aprobar: borrador automático del editor (si se cierra el navegador sin guardar), copias automáticas.
 
-## Gráficos (pedido el 16/12/2026; en construcción)
+## Gráficos (pedido el 16/12/2026)
 
 Decidido con el propietario: pestaña nueva «Gráficos» junto a Pedidos, Referencias, Fabricantes y Ajustes; **solo administradores**; cuenta como facturado **solo lo entregado**; se reparte **por referencia de pedido (ESP, ONS…) y por fabricante de cada producto**: qué se vendió, cuánto se facturó (sin IVA, IVA y con IVA), cuánto costó y cuánto se ganó. Muy detallado, para ir ajustando después.
 
-- [ ] Parte 1 · Resumen global en el tiempo y reparto por referencia y por fabricante.
+- [x] Parte 1 · Pestaña «Gráficos» (solo administradores): facturado con IVA, venta sin IVA, IVA, envíos, coste, beneficio y margen; evolución por meses, trimestres o años; reparto por referencia de pedido, por fabricante y por producto, cada uno con su tabla; «Aún sin facturar»; filtros de año y de medida.
+- [x] Resumen económico de la ficha: «Lo que paga el cliente» y «Lo que nos cuesta y lo que ganamos» (venta, coste, beneficio y margen); coste de cada producto en la lista.
+- [ ] Datos: a 16/12/2026 ningún producto tiene apuntado su coste, así que coste, beneficio y margen saldrán cuando se apunten.
+- [ ] Por decidir: fecha de factura (hoy el mes es el de alta del pedido); «Facturación total» de Ajustes solo con entregados, como en Gráficos.
 
 ## Fase 4 · Propuestas de negocio (solo con aprobación)
 

@@ -3,6 +3,7 @@
 // Las barras flotantes (navegación inferior de vidrio, barra de título al desplazarse) se excluyen: tapan el
 // contenido a propósito mientras se desplaza.
 // Uso: PORT=8780 node e2e/t13-solapes-elementos.js   ·   BASE=https://… node e2e/t13-solapes-elementos.js   ·   BIG=1 (300 pedidos)
+// ONLY=xs,móvil (tamaños) · PAGES=gráficos,ficha (pantallas)
 const { chromium } = require('playwright');
 const { createMock, PASSWORD } = require('./mock');
 const { seed, seedFicha } = require('./seed');
@@ -21,7 +22,8 @@ const PAGES = [
   ['referencias', '/manufacturers'],
   ['fabricantes', '/suppliers'],
   ['ajustes', '/settings'],
-];
+  ['gráficos', '/graficos'],
+].filter(([tag]) => !process.env.PAGES || process.env.PAGES.split(',').includes(tag)); // PAGES=gráficos,ficha para revisar solo esas
 
 /** Se ejecuta en la página: devuelve los pares que se pisan y lo que se sale de la ventana */
 function audit() {

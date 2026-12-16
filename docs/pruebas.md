@@ -1,6 +1,7 @@
 # Pruebas (tools/)
 
 Las pruebas e2e usan **Playwright con un Supabase simulado** (`tools/e2e/mock.js`): no tocan la base de datos real.
+Casi todas aceptan `BASE=https://ao-gestiones-pedidos.vercel.app` para probar la web publicada con Supabase igualmente simulado (t1, t2, t4, t7, t10–t25 y las de capturas).
 
 ```bash
 cd tools && npm install && npx playwright install chromium
@@ -14,17 +15,20 @@ PORT=8780 node e2e/t7-errors.js              # errores de lectura y cancelar
 PORT=8780 node e2e/t10-fase2.js              # selector de fabricante con buscador, menú de fabricantes, copia completa, borrado protegido
 PORT=8780 node e2e/t11-solapes.js            # que al cambiar de pantalla no se vea la anterior por debajo (BASE=https://… para probar la web publicada)
 PORT=8780 node e2e/t12-buscadores.js         # buscadores de todos los años, de un año y de un fabricante
-PORT=8780 node e2e/t13-solapes-elementos.js  # detector de elementos que se pisan o se salen (también dentro de la barra de navegación), en 7 tamaños, claro y oscuro (BIG=1 con 300 pedidos; ONLY=horizontal,xs solo esos tamaños; BASE=https://… para la web publicada)
+PORT=8780 node e2e/t13-solapes-elementos.js  # detector de elementos que se pisan o se salen (también dentro de la barra de navegación), en 7 tamaños, claro y oscuro (BIG=1 con 300 pedidos; ONLY=horizontal,xs solo esos tamaños; PAGES=gráficos,ficha solo esas pantallas; BASE=https://… para la web publicada)
 PORT=8780 node e2e/t20-cabeceras.js         # cabeceras de seguridad (CSP): entrar, leer PDF y foto, Excel (BASE=https://… para las reales)
 PORT=8780 node e2e/t21-permisos.js          # borrar referencias: el admin sí, el usuario normal no ve la opción
 PORT=8780 node e2e/t14-ficha.js              # ficha de solo lectura: nada se cambia desde ella, todo a la vista, menú «…», «Editar» por bloque, referencia en el editor
 PORT=8780 node e2e/t23-historial.js          # historial de cambios en la ficha y «Restaurar» (salir sin guardar no cambia nada)
 PORT=8780 node e2e/t22-editor.js             # editor: seguimiento de productos, entrega, archivos (subida, panel, visor), resumen de cambios, aviso al salir
+PORT=8780 node e2e/t25-graficos.js           # Gráficos: cifras, filtros, barras, tablas, «Aún sin facturar», resumen económico de la ficha (móvil y ordenador), solo admin, 5 pestañas en 320, 390, 844×390, 812×375 (solo iconos) y 1024
+PORT=8780 node e2e/shots-graficos.js        # capturas de Gráficos y del resumen de la ficha en 7 tamaños (DARK=1 oscuro, ONLY=xs,movil)
 PORT=8780 node e2e/t24-seguridad.js          # bloqueo de edición, aviso si otra persona guardó antes, importe «1.234,56», papelera, copia de seguridad, cierre tras 8 h
 node e2e/shots-editor.js                     # capturas del editor en 7 tamaños (DARK=1 oscuro, NOFILE=1 sin archivo → tabla a ≥1680)
 node e2e/shots-dark.js 8780                  # capturas en modo oscuro; también shots-login.js y shots-carpetas.js
 node e2e/shots.js <prefijo> 8780 [normal|big] home,detail,form,manufacturers,settings   # capturas en 6 tamaños + comprobación de desbordes
 cd unit && bun run calc.test.ts              # fórmulas
+cd unit && bun run analytics.test.ts         # cifras de Gráficos (entregados, coste solo con coste apuntado, meses y trimestres)
 cd unit && bun run numbers.test.ts           # lectura de importes escritos a mano (coma decimal, punto de miles)
 cd docread && bun run check.ts               # lector con los 7 documentos de muestra (necesita pdfjs-dist 3.11 y tesseract con «spa»)
 ```

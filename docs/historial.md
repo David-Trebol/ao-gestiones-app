@@ -74,6 +74,7 @@ Pidió revisar que todo se guarda bien y no se pierde nada («es un libro contab
 - Elegido por él: copia de seguridad, papelera de pedidos, blindar «Eliminar todo», cerrar sesión tras 8 h sin uso, y **bloqueo de edición** (idea suya: si uno edita, el otro no puede).
 - Gráficos: pestaña nueva, **solo administradores**, facturado = **solo pedidos entregados**, por referencia de pedido **y** por fabricante del producto, con coste, venta, IVA y beneficio; «hazlo bastante extenso y detallado para luego ajustar». La pantalla Fabricantes se queda como está.
 - Va parte por parte y pide que le pregunte las dudas.
+- Hecho: Gráficos y el resumen económico de la ficha (venta, coste, beneficio y margen). El beneficio se suma solo con los productos que tienen coste (antes la ficha contaba como beneficio la venta entera de los que no lo tenían); se le explica y puede pedir volver a lo de antes. Ningún producto real tiene aún el coste apuntado. Con cinco pestañas, en un móvil en horizontal muy bajo (menos de 380 px de alto) la barra lateral enseña solo los iconos.
 
 ## Decisiones ya tomadas (no volver a preguntar)
 

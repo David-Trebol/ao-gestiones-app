@@ -4,7 +4,7 @@ import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useRouter, usePathname } from 'expo-router';
 import { StackActions } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Factory, FolderOpen, Plus, Settings, Tags } from 'lucide-react-native';
+import { ChartColumn, Factory, FolderOpen, Plus, Settings, Tags } from 'lucide-react-native';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { liquidGlass } from '@/constants/theme';
@@ -29,10 +29,12 @@ export const TAB_BAR_SPACE = 96;
 
 const ITEMS = [
   // Colores de la marca Alpha Omega: naranja, azul acero y gris pizarra
-  { name: '(home)', label: 'Pedidos', Icon: FolderOpen, tint: '#FF8718' },
-  { name: 'manufacturers', label: 'Referencias', Icon: Tags, tint: '#3F6E92' },
-  { name: 'suppliers', label: 'Fabricantes', Icon: Factory, tint: '#0F8B8D' },
-  { name: 'settings', label: 'Ajustes', Icon: Settings, tint: '#5B6B73' },
+  { name: '(home)', label: 'Pedidos', Icon: FolderOpen, tint: '#FF8718', admin: false },
+  { name: 'manufacturers', label: 'Referencias', Icon: Tags, tint: '#3F6E92', admin: false },
+  { name: 'suppliers', label: 'Fabricantes', Icon: Factory, tint: '#0F8B8D', admin: false },
+  // Gráficos de facturación: solo administradores (decisión del propietario, 16/12/2026)
+  { name: 'graficos', label: 'Gráficos', Icon: ChartColumn, tint: '#2A6FB8', admin: true },
+  { name: 'settings', label: 'Ajustes', Icon: Settings, tint: '#5B6B73', admin: false },
 ] as const;
 
 const web = Platform.OS === 'web';
@@ -73,7 +75,8 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const pathname = usePathname();
-  const { currentUser } = useAuth();
+  const { currentUser, isAdmin } = useAuth();
+  const items = ITEMS.filter(i => !i.admin || isAdmin);
   const side = width >= NAV_SIDE_MIN;
   const full = width >= NAV_FULL_MIN;
   const { height } = useWindowDimensions();
@@ -82,6 +85,9 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
   // 844×390, la inicial del usuario tapaba «Ajustes».
   const low = height < 460;
   const showUser = height >= (full ? 400 : 420);
+  // Con cinco pestañas (administradores) en una pantalla muy baja (menos de 380 px, p. ej. 812×375), la barra estrecha
+  // enseña solo los iconos para que quepan todas; el nombre sigue en la etiqueta de accesibilidad.
+  const tight = !full && height < 380 && items.length >= 5;
 
   const go = (name: string) => {
     const route = state.routes.find(r => r.name === name);
@@ -101,9 +107,11 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
     else if (!focused) navigation.navigate(route.name, route.params);
   };
   const isActive = (name: string) => state.routes[state.index]?.name === name;
-  const activeIdx = ITEMS.findIndex(i => isActive(i.name));
+  const activeIdx = items.findIndex(i => isActive(i.name));
   // medidas para el indicador que se desliza entre pestañas
   const [barW, setBarW] = useState(0);
+  // Con cinco pestañas (administradores, con «Gráficos») en un móvil estrecho, la letra baja un punto para que quepan
+  const crowded = items.length >= 5 && barW > 0 && barW < 400;
   const [rows, setRows] = useState<{ y: number; h: number }[]>([]);
 
   if (!side) {
@@ -118,10 +126,10 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
           {activeIdx >= 0 && barW > 0 && (
             <View
               pointerEvents="none"
-              style={[styles.bottomPill, { backgroundColor: colors.primarySoftAlt, width: (barW - 12 - 4 * (ITEMS.length - 1)) / ITEMS.length, transform: [{ translateX: activeIdx * ((barW - 12 - 4 * (ITEMS.length - 1)) / ITEMS.length + 4) }] }, slide]}
+              style={[styles.bottomPill, { backgroundColor: colors.primarySoftAlt, width: (barW - 12 - 4 * (items.length - 1)) / items.length, transform: [{ translateX: activeIdx * ((barW - 12 - 4 * (items.length - 1)) / items.length + 4) }] }, slide]}
             />
           )}
-          {ITEMS.map(({ name, label, Icon }) => {
+          {items.map(({ name, label, Icon }) => {
             const active = isActive(name);
             return (
               <Pressable
@@ -136,7 +144,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
                 <View key={active ? 'on' : 'off'} style={active ? enter(0, 'bump') : undefined}>
                   <Icon size={22} color={active ? colors.primary : colors.text} strokeWidth={active ? 2.3 : 1.8} />
                 </View>
-                <Text style={[styles.bottomLabel, { color: active ? colors.primary : colors.text }, active && { fontWeight: '600' }]}>{label}</Text>
+                <Text numberOfLines={1} style={[styles.bottomLabel, crowded && styles.bottomLabelCrowded, { color: active ? colors.primary : colors.text }, active && { fontWeight: '600' }]}>{label}</Text>
               </Pressable>
             );
           })}
@@ -199,7 +207,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
             {full && <View style={[styles.activeBar, { backgroundColor: colors.brand }]} />}
           </View>
         )}
-        {ITEMS.map(({ name, label, Icon, tint }, idx) => {
+        {items.map(({ name, label, Icon, tint }, idx) => {
           const active = isActive(name);
           return (
             <Pressable
@@ -212,7 +220,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
               style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
                 styles.item,
                 !full && styles.itemCompact,
-                !full && low && { minHeight: height < 380 ? 48 : 52, paddingVertical: 4 },
+                !full && low && { minHeight: 44, paddingVertical: 2, gap: 3 },
                 !active && hovered ? { backgroundColor: 'rgba(255,255,255,0.06)' } : null,
                 pointer,
               ]}
@@ -221,8 +229,8 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
               accessibilityLabel={label}
               testID={`nav-${label}`}
             >
-              <TintChip Icon={Icon} tint={tint} size={full ? 26 : 30} />
-              {full ? (
+              <TintChip Icon={Icon} tint={tint} size={full || low ? 26 : 30} />
+              {tight ? null : full ? (
                 <Text style={[styles.itemText, { color: active ? colors.navActiveText : colors.navText }, active && { fontWeight: '700' }]}>{label}</Text>
               ) : (
                 <Text style={[styles.itemTextCompact, { color: active ? colors.navActiveText : colors.navMuted }, active && { fontWeight: '700' }]}>{label}</Text>
@@ -262,6 +270,7 @@ const styles = StyleSheet.create({
   sidePill: { position: 'absolute', left: 0, right: 0, top: 0, borderRadius: 12, overflow: 'hidden' },
   bottomItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 52, borderRadius: 26 },
   bottomLabel: { fontSize: 11, fontWeight: '500', letterSpacing: 0.1 },
+  bottomLabelCrowded: { fontSize: 10, letterSpacing: -0.2 },
   sideWrap: { height: '100%', paddingLeft: 10, paddingVertical: 10 },
   side: { flex: 1, borderRadius: 22, overflow: 'hidden', paddingTop: 18, paddingBottom: 14, paddingHorizontal: 10, gap: 8 },
   sideLow: { paddingTop: 10, paddingBottom: 10, gap: 6 },

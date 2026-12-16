@@ -13,7 +13,7 @@ const check = (name, ok, extra = '') => results.push((ok ? 'OK  ' : 'FAIL') + ' 
   const nOrders = mock.db.orders.length;
 
   // --- Selector de fabricante con buscador
-  await p.goto(`http://localhost:${process.env.PORT}/order-form`, { waitUntil: 'networkidle' }); await wait(1500);
+  await p.goto(`${require('./e2e-lib').base()}/order-form`, { waitUntil: 'networkidle' }); await wait(1500);
   await p.getByTestId('manufacturer-select').click(); await wait(500);
   check('selector de fabricante con buscador', (await p.getByTestId('sheet-search').count()) === 1);
   await p.getByTestId('sheet-search').fill('martinez'); await wait(300);
@@ -23,7 +23,7 @@ const check = (name, ok, extra = '') => results.push((ok ? 'OK  ' : 'FAIL') + ' 
   check('el fabricante elegido aparece en el campo', (await p.getByTestId('manufacturer-select').innerText()).includes('Rodamientos Martínez'));
 
   // --- Fabricantes: menú «…»
-  await p.goto(`http://localhost:${process.env.PORT}/manufacturers`, { waitUntil: 'networkidle' }); await wait(1500);
+  await p.goto(`${require('./e2e-lib').base()}/manufacturers`, { waitUntil: 'networkidle' }); await wait(1500);
   await p.getByTestId('manufacturer-menu-mz').click(); await wait(500);
   t = await text();
   check('menú con acciones con nombre', ['Editar nombre y código', 'Asignar años', 'Duplicar referencia', 'Eliminar referencia'].every(x => t.includes(x)));
@@ -32,7 +32,7 @@ const check = (name, ok, extra = '') => results.push((ok ? 'OK  ' : 'FAIL') + ' 
   const okb = p.getByTestId('web-alert-btn-OK'); if (await okb.count()) { await okb.click(); await wait(300); }
 
   // --- Ajustes: copia completa
-  await p.goto(`http://localhost:${process.env.PORT}/settings`, { waitUntil: 'networkidle' }); await wait(1500);
+  await p.goto(`${require('./e2e-lib').base()}/settings`, { waitUntil: 'networkidle' }); await wait(1500);
   {
     const expected = mock.db.orders.filter(o => o.status !== 'cancelled').reduce((x, o) => x + o.total_with_vat, 0);
     const fmt = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(expected).replace(/\s/g, ' ');

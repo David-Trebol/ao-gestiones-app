@@ -1,5 +1,7 @@
 const { chromium } = require('playwright');
 const { createMock, PASSWORD } = require('./mock');
+// BASE=https://… para probar la web publicada (Supabase sigue simulado); si no, el servidor local en PORT
+exports.base = () => process.env.BASE || 'http://localhost:' + (process.env.PORT || '8766');
 exports.boot = async ({ login = true, viewport = { width: 390, height: 844 } } = {}) => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport });
@@ -13,7 +15,7 @@ exports.boot = async ({ login = true, viewport = { width: 390, height: 844 } } =
   const text = async () => (await p.evaluate(() => document.body.innerText)).replace(/\n+/g, ' | ');
   const shot = async (n, full) => { await p.waitForTimeout(700); await p.screenshot({ path: `${require("path").join(__dirname, "../out")}/${n}.png`, fullPage: !!full }); };
   const wait = ms => p.waitForTimeout(ms);
-  await p.goto('http://localhost:' + (process.env.PORT || '8766') + '/', { waitUntil: 'networkidle' }); await wait(1500);
+  await p.goto(exports.base() + '/', { waitUntil: 'networkidle' }); await wait(1500);
   const doLogin = async (pw = PASSWORD) => {
     await p.getByTestId('login-username').fill('admin@ao-gestiones.test');
     await p.getByTestId('login-password').fill(pw);

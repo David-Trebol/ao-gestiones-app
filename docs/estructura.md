@@ -13,12 +13,14 @@ expo/
     (tabs)/(home)/         Pedidos: index (resumen + lista o carpetas año→fabricante), order-detail, order-form*
     (tabs)/manufacturers/  Referencias de pedido (tabla manufacturers)
     (tabs)/suppliers/      Fabricantes reales (tabla suppliers); el fabricante y el registro de cada producto se editan en editor/ItemTrackingEditor
+    (tabs)/graficos/       Gráficos (solo administradores): lo facturado (entregados) por mes, referencia, fabricante y producto
     (tabs)/settings/       Ajustes: perfil, tema, resumen, usuarios (admin), cambiar contraseña, Excel, copia de seguridad (admin), borrar todo;
                            papelera.tsx = Papelera de pedidos (recuperar borrados)
   components/              StatusBadge, SelectSheet, DocumentReview, DateField, WebAlertHost (Alert en web), home/OrdersDashboard…
     editor/                piezas del editor del pedido: ItemTrackingEditor (estado, fabricante y registro de cada producto),
                            OrderFiles (archivos del pedido, visor a pantalla completa y panel al lado; FilesGrid = solo ver), ChangesReview (resumen antes de guardar),
                            EditLockScreen (pantalla de espera si otra persona está editando el pedido)
+    charts/                Charts.tsx: columnas por periodo, barras ordenadas, tabla y selector segmentado (vistas normales, sin librería)
     order/                 HistoryList (historial de cambios de la ficha, con «Restaurar»)
   hooks/                   useOrderHistory (lee order_history y calcula qué cambió en cada versión), useOrderEditLock (bloqueo de edición),
                            useDeletedOrders (papelera), useResponsive
@@ -35,6 +37,7 @@ expo/
     numbers.ts             lectura de importes escritos a mano (coma decimal, punto de miles)
     activity.ts            última actividad (renovar el bloqueo de edición; cerrar sesión tras 8 h sin uso)
     backup.ts              copia de seguridad completa en JSON (solo admin)
+    analytics.ts           cifras de Gráficos y de coste/beneficio de la ficha (solo entregados; coste y beneficio solo con coste apuntado)
   public/vendor/           pdf.js y tesseract (núcleo, worker e idioma «spa») servidos por la propia web
 tools/                     pruebas (ver «Pruebas»)
 docs/PLAN.md               plan por fases, estado y decisiones pendientes

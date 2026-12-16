@@ -17,10 +17,13 @@ import HistoryList from '@/components/order/HistoryList';
 import { SUPPLIER_EVENT_ICON, SUPPLIER_EVENT_LABEL, SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_PENDING_TINT, SUPPLIER_STEPS, SUPPLIER_TINT, dmy, isPaymentPending, nextSupplierStep, orderSupplierNames, sortedLog, supplierSteps } from '@/constants/supplierLog';
 import type { Customer, ItemStatus, OrderItem, OrderStatus } from '@/types';
 import { formatCurrency, formatDate } from '@/utils/calculations';
+import { margin, orderFigures } from '@/utils/analytics';
 import { orderRef, orderRefLabel } from '@/utils/references';
 import { addressLine, formatISODate, itemsSummary, overdueDays } from '@/utils/orderFilters';
 import type { EditSection } from '@/utils/orderForm';
 import { buildHistory, useOrderHistory, type HistoryItem } from '@/hooks/useOrderHistory';
+
+const pctFmt = new Intl.NumberFormat('es-ES', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** Pasos del pedido en la barra de progreso (Cancelado va aparte) */
 const STEPS: OrderStatus[] = ['pending', 'processing', 'shipped', 'delivered'];
@@ -147,8 +150,13 @@ export default function OrderDetailScreen() {
   const late = overdueDays(order);
   const shipLines = order.shipping_items ?? [];
   const shipTotal = shipLines.reduce((a, x) => a + (x.valor_con_iva || 0), 0);
-  const profit = order.items.reduce((a, i) => a + (i.beneficio_bruto || 0), 0);
+  // Coste y beneficio: solo de los productos con el coste apuntado (los demás no cuentan como beneficio entero),
+  // igual que en Gráficos. El beneficio de cada línea es el guardado (venta sin IVA − coste).
+  const fig = orderFigures(order);
+  const profit = fig.profit;
+  const profitMargin = margin(fig);
   const hasCost = order.items.some(i => i.costo_unitario > 0);
+  const partialCost = hasCost && fig.uncostedLines > 0;
   const c = order.customer;
 
   const lateTone = late !== null && late > 0;
@@ -414,7 +422,7 @@ export default function OrderDetailScreen() {
       <View style={s.tiles}>
         {tile(Euro, '#FF8718', tiny ? 'Base' : 'Base sin IVA', formatCurrency(order.total_ex_vat), `+ IVA ${formatCurrency(order.total_vat)}`)}
         {hasCost
-          ? tile(Receipt, '#22A447', 'Beneficio', formatCurrency(profit), tiny ? 'Venta − coste' : 'Venta sin IVA − coste', profit >= 0 ? colors.success : colors.error)
+          ? tile(Receipt, '#22A447', 'Beneficio', formatCurrency(profit), profitMargin !== null ? `Margen ${pctFmt.format(profitMargin)}` : 'Venta − coste', profit >= 0 ? colors.success : colors.error)
           : tile(Truck, '#22A447', 'Envío', shipTotal > 0 ? formatCurrency(shipTotal) : 'Sin envío', shipLines.length ? `${shipLines.length} línea${shipLines.length === 1 ? '' : 's'}` : 'Incluido o no aplica')}
         {tile(Package, '#3F6E92', 'Productos', `${prog.out} de ${prog.total}`, prog.total === 0 ? 'Sin productos' : `${prog.delivered === prog.total ? 'entregados' : 'enviados'} · ${it.units} ud${it.units === 1 ? '' : 's'}.`)}
         {tile(Tags, '#3F6E92', 'Referencia de pedido', order.manufacturer_name || '—', `${order.manufacturer_code ? order.manufacturer_code + ' · ' : ''}año ${order.year}${supNames.length ? ' · ' + supNames.join(', ') : ''}`)}
@@ -630,6 +638,7 @@ export default function OrderDetailScreen() {
     'Resumen económico',
     <Euro size={16} color="#FFFFFF" />,
     <>
+      <Text style={s.finSection}>Lo que paga el cliente</Text>
       <InfoRow s={s} first label="Productos (sin IVA)" value={formatCurrency(order.total_ex_vat)} num />
       <InfoRow s={s} label={`IVA de los productos (${prodVatText})`} value={formatCurrency(order.total_vat)} num />
       {shipTotal > 0 && <InfoRow s={s} label="Gastos de envío (con IVA)" value={formatCurrency(shipTotal)} num />}
@@ -638,8 +647,26 @@ export default function OrderDetailScreen() {
         <Text style={s.totalRowLabel}>Total</Text>
         <Text style={s.totalRowValue}>{formatCurrency(order.total_with_vat)}</Text>
       </View>
+      <Text style={[s.finSection, s.finSectionGap]}>Lo que nos cuesta y lo que ganamos</Text>
+      {hasCost ? (
+        <View testID="finance-profit">
+          <InfoRow s={s} first label={partialCost ? 'Venta sin IVA (productos con coste)' : 'Venta sin IVA'} value={formatCurrency(fig.costedBase)} num />
+          <InfoRow s={s} label="Coste de los productos" value={`− ${formatCurrency(fig.cost)}`} num />
+          <InfoRow s={s} label="Beneficio bruto" value={formatCurrency(profit)} num strong tone={profit >= 0 ? colors.success : colors.error} />
+          {profitMargin !== null && <InfoRow s={s} label="Margen" value={pctFmt.format(profitMargin)} num />}
+          {partialCost && (
+            <Text style={[s.muted, s.pad, { paddingTop: 0 }]} testID="finance-partial-cost">
+              {fig.uncostedLines === 1 ? '1 producto no tiene' : `${fig.uncostedLines} productos no tienen`} apuntado su coste ({formatCurrency(fig.uncostedBase)} de venta sin IVA): no cuenta{fig.uncostedLines === 1 ? '' : 'n'} en el beneficio.
+            </Text>
+          )}
+        </View>
+      ) : (
+        <Text style={[s.muted, s.pad, { paddingTop: 0 }]} testID="finance-no-cost">
+          Ningún producto tiene apuntado su coste. Apúntalo en «Editar productos» para ver lo que nos cuesta y el beneficio.
+        </Text>
+      )}
     </>,
-    { flush: true, footer: hasCost ? `Beneficio bruto de los productos: ${formatCurrency(profit)} (venta sin IVA − coste).` : undefined, trailing: <View style={s.vatTag} testID="vat-tag"><Text style={s.vatTagText}>{vat}</Text></View> },
+    { flush: true, testID: 'finance-card', trailing: <View style={s.vatTag} testID="vat-tag"><Text style={s.vatTagText}>{vat}</Text></View> },
   );
 
   /** Dato pequeño de un producto en móvil: etiqueta arriba, cifra debajo */
@@ -677,7 +704,8 @@ export default function OrderDetailScreen() {
             {!!x.descuento_porcentaje && metric('Dto.', `${x.descuento_porcentaje} %`)}
             {metric('IVA', `${x.vat_percentage} %`)}
             {metric('Con IVA', formatCurrency(x.valor_con_iva))}
-            {x.costo_unitario > 0 && metric('Coste ud.', formatCurrency(x.costo_unitario))}
+            {x.costo_unitario > 0 && metric('Coste', formatCurrency(x.costo_unitario * x.quantity))}
+            {x.costo_unitario > 0 && x.quantity !== 1 && metric('Coste ud.', formatCurrency(x.costo_unitario))}
             {x.costo_unitario > 0 && metric('Beneficio', formatCurrency(x.beneficio_bruto), x.beneficio_bruto >= 0 ? colors.success : colors.error)}
           </View>
         </View>
@@ -737,7 +765,7 @@ export default function OrderDetailScreen() {
               <Text style={[s.td, s.tdStrong, s.nameCompact]} selectable testID={`item-name-${i}`}>{x.product_name || 'Sin nombre'}</Text>
               {(x.total_sin_iva > 0 || x.costo_unitario > 0) && (
                 <Text style={s.tdSub}>
-                  {[x.total_sin_iva > 0 ? `Importe antes de dto.: ${formatCurrency(x.total_sin_iva)}` : '', x.costo_unitario > 0 ? `coste ud. ${formatCurrency(x.costo_unitario)}` : ''].filter(Boolean).join(' · ')}
+                  {[x.total_sin_iva > 0 ? `Importe antes de dto.: ${formatCurrency(x.total_sin_iva)}` : '', x.costo_unitario > 0 ? `coste ${formatCurrency(x.costo_unitario * x.quantity)}${x.quantity !== 1 ? ` (${formatCurrency(x.costo_unitario)} ud.)` : ''}` : ''].filter(Boolean).join(' · ')}
                 </Text>
               )}
             </View>
@@ -770,7 +798,7 @@ export default function OrderDetailScreen() {
       ))}
 
       {/* Pie de factura: gastos de envío a la izquierda, totales a la derecha */}
-      <View style={[s.invoiceFoot, s.rowSep]}>
+      <View style={[s.invoiceFoot, s.rowSep]} testID="finance-card">
         <View style={s.invoiceShip}>
           <View style={s.subHeadRow}>
             <Text style={[s.subHead, { flex: 1 }]}>Gastos de envío</Text>
@@ -797,9 +825,31 @@ export default function OrderDetailScreen() {
               )}
             </>
           )}
-          {hasCost && <Text style={[s.muted, { marginTop: 10 }]}>Beneficio bruto de los productos: <Text style={{ color: profit >= 0 ? colors.success : colors.error, fontWeight: '700' }}>{formatCurrency(profit)}</Text> (venta sin IVA − coste).</Text>}
+          {/* Lo mismo que en el móvil: venta, coste, beneficio y margen de los productos con coste */}
+          <View style={s.profitBox}>
+            <Text style={s.subHead}>Lo que nos cuesta y lo que ganamos</Text>
+            {hasCost ? (
+              <View testID="finance-profit">
+                <View style={s.totLine}><Text style={s.totLabel}>{partialCost ? 'Venta sin IVA (productos con coste)' : 'Venta sin IVA'}</Text><Text style={s.totValue}>{formatCurrency(fig.costedBase)}</Text></View>
+                <View style={s.totLine}><Text style={s.totLabel}>Coste de los productos</Text><Text style={s.totValue}>{`− ${formatCurrency(fig.cost)}`}</Text></View>
+                <View style={s.totLine}>
+                  <Text style={[s.totLabel, { color: colors.text, fontWeight: '700' }]}>Beneficio bruto</Text>
+                  <Text style={[s.totValue, { color: profit >= 0 ? colors.success : colors.error, fontWeight: '800' }]}>{formatCurrency(profit)}</Text>
+                </View>
+                {profitMargin !== null && <View style={s.totLine}><Text style={s.totLabel}>Margen</Text><Text style={s.totValue}>{pctFmt.format(profitMargin)}</Text></View>}
+                {partialCost && (
+                  <Text style={[s.muted, { marginTop: 6 }]} testID="finance-partial-cost">
+                    {fig.uncostedLines === 1 ? '1 producto no tiene' : `${fig.uncostedLines} productos no tienen`} apuntado su coste ({formatCurrency(fig.uncostedBase)} de venta sin IVA): no cuenta{fig.uncostedLines === 1 ? '' : 'n'} en el beneficio.
+                  </Text>
+                )}
+              </View>
+            ) : (
+              <Text style={s.muted} testID="finance-no-cost">Ningún producto tiene apuntado su coste. Apúntalo en «Editar productos» para ver lo que nos cuesta y el beneficio.</Text>
+            )}
+          </View>
         </View>
         <View style={s.totals}>
+          <Text style={[s.subHead, { marginBottom: 2 }]}>Lo que paga el cliente</Text>
           <View style={s.totLine}><Text style={s.totLabel}>Productos (sin IVA)</Text><Text style={s.totValue}>{formatCurrency(order.total_ex_vat)}</Text></View>
           <View style={s.totLine}><Text style={s.totLabel}>{`IVA de los productos (${prodVatText})`}</Text><Text style={s.totValue}>{formatCurrency(order.total_vat)}</Text></View>
           {shipTotal > 0 && <View style={s.totLine}><Text style={s.totLabel}>Gastos de envío (con IVA)</Text><Text style={s.totValue}>{formatCurrency(shipTotal)}</Text></View>}
@@ -1137,6 +1187,9 @@ function makeStyles(c: ThemeColors) {
     itemName: { flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: '600', color: c.text, lineHeight: 21 },
     itemTotal: { fontSize: 17, fontWeight: '800', color: c.text, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
     muted: { fontSize: 13, color: c.textSecondary, lineHeight: 18 },
+    profitBox: { marginTop: 18, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider, maxWidth: 420 },
+    finSection: { fontSize: 12, fontWeight: '700', color: c.textSecondary, textTransform: 'uppercase', letterSpacing: 0.4, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 6 },
+    finSectionGap: { paddingTop: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider },
     h2: { fontSize: 20, fontWeight: '600', color: c.text, marginBottom: 6 },
   });
 }
