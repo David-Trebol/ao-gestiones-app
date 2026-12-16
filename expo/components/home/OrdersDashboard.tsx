@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextStyle } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { useRouter } from 'expo-router';
-import { AlertTriangle, ChevronDown, ChevronRight, Hourglass, Download, Factory, FileText, Mail, Tags, Package, Phone, Search, SlidersHorizontal, X } from 'lucide-react-native';
+import { AlertTriangle, ChevronDown, ChevronRight, Hourglass, Download, Factory, FileText, Mail, Tags, Package, Phone, SlidersHorizontal } from 'lucide-react-native';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { ThemeColors , SystemTint } from '@/constants/colors';
-import { cardShadow, panel, radius, webInputReset } from '@/constants/theme';
+import { panel, radius } from '@/constants/theme';
 import { fx, enter, useCountUp } from '@/constants/motion';
 import { itemProgress, itemStatusOf, itemTone } from '@/constants/itemStatus';
 import { SUPPLIER_EVENT_TINT, orderIncidents, orderSupplierNames } from '@/constants/supplierLog';
@@ -187,27 +187,6 @@ export default function OrdersDashboard() {
 
   return (
     <View style={{ gap: 16 }}>
-      {/* Buscador */}
-      <View style={[s.searchBox, cardShadow(isDark)]}>
-        <Search size={18} color={colors.textSecondary} />
-        <TextInput
-          value={filters.query}
-          onChangeText={t => setFilters({ query: t })}
-          placeholder={width >= 700 ? 'Buscar por referencia, cliente, NIF, producto, nº de factura o responsable' : 'Buscar pedidos'}
-          placeholderTextColor={colors.textTertiary}
-          style={s.searchInput}
-          accessibilityLabel="Buscar pedidos"
-          returnKeyType="search"
-          autoCorrect={false}
-          testID="home-search"
-        />
-        {!!filters.query && (
-          <Pressable onPress={() => setFilters({ query: '' })} hitSlop={10} accessibilityLabel="Borrar búsqueda" style={s.clearBtn}>
-            <X size={16} color={colors.textSecondary} />
-          </Pressable>
-        )}
-      </View>
-
       {/* Contadores por estado (como las listas de Recordatorios): abren la lista filtrada */}
       {(() => {
         const tiles = STATUS_ORDER.map(st => {
@@ -683,9 +662,6 @@ export function OrderCardItem({ order: o, onOpen, twoCols, showReasons, grouped,
 
 function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
-    searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 44, borderRadius: 12, backgroundColor: c.fill },
-    searchInput: { flex: 1, minWidth: 0, fontSize: 17, color: c.text, height: 44, letterSpacing: -0.2, ...webInputReset },
-    clearBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
     counters: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     counter: { borderRadius: 18, padding: 12, backgroundColor: c.surface, gap: 6 },
     counterGrid: { flexGrow: 1, flexBasis: '17%' as unknown as number },

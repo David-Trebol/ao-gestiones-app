@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useRouter, usePathname } from 'expo-router';
 import { StackActions } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChartColumn, Factory, FolderOpen, Plus, Settings, Tags } from 'lucide-react-native';
+import { ChartColumn, Factory, FolderOpen, Plus, Search, Settings, Tags } from 'lucide-react-native';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { liquidGlass } from '@/constants/theme';
@@ -35,6 +35,8 @@ const ITEMS = [
   // Gráficos de facturación: solo administradores (decisión del propietario, 16/12/2026)
   { name: 'graficos', label: 'Gráficos', Icon: ChartColumn, tint: '#2A6FB8', admin: true },
   { name: 'settings', label: 'Ajustes', Icon: Settings, tint: '#5B6B73', admin: false },
+  // Buscador único: encuentra pedidos, clientes, productos, referencias, fabricantes y años (16/12/2026)
+  { name: 'buscador', label: 'Buscador', Icon: Search, tint: '#6B5BB5', admin: false },
 ] as const;
 
 const web = Platform.OS === 'web';
@@ -84,10 +86,18 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
   // 400 con la barra ancha), sin el bloque del usuario, que solo informa (el perfil está en Ajustes). Antes, en
   // 844×390, la inicial del usuario tapaba «Ajustes».
   const low = height < 460;
-  const showUser = height >= (full ? 400 : 420);
-  // Con cinco pestañas (administradores) en una pantalla muy baja (menos de 380 px, p. ej. 812×375), la barra estrecha
-  // enseña solo los iconos para que quepan todas; el nombre sigue en la etiqueta de accesibilidad.
-  const tight = !full && height < 380 && items.length >= 5;
+  // Si las pestañas no caben a lo alto, se va quitando por orden: el bloque del usuario (solo informa; el perfil está
+  // en Ajustes), el logo y, por último, los nombres bajo los iconos (siguen en la etiqueta de accesibilidad).
+  // Se parte de una estimación y, si aun así la última pestaña se sale, se baja otro paso (medido en pantalla).
+  const estimate = (low ? 128 : 168) + items.length * (full ? 48 : low ? 46 : 66) + 62;
+  const room = height - 20;
+  const startLevel = estimate <= room ? 0 : estimate - 62 <= room ? 1 : estimate - 62 - (low ? 48 : 60) <= room ? 2 : 3;
+  const [fitLevel, setFitLevel] = useState(startLevel);
+  // al cambiar el alto (girar la tablet, cambiar el tamaño de la ventana) se vuelve a empezar desde la estimación
+  useEffect(() => setFitLevel(startLevel), [startLevel, height]);
+  const showUser = fitLevel < 1;
+  const showBrand = fitLevel < 2;
+  const tight = !full && fitLevel >= 3;
 
   const go = (name: string) => {
     const route = state.routes.find(r => r.name === name);
@@ -110,23 +120,41 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
   const activeIdx = items.findIndex(i => isActive(i.name));
   // medidas para el indicador que se desliza entre pestañas
   const [barW, setBarW] = useState(0);
-  // Con cinco pestañas (administradores, con «Gráficos») en un móvil estrecho, la letra baja un punto para que quepan
-  const crowded = items.length >= 5 && barW > 0 && barW < 400;
   const [rows, setRows] = useState<{ y: number; h: number }[]>([]);
+  const [itemsBoxH, setItemsBoxH] = useState(0);
+  // cada medida nueva de la barra lateral; el paso siguiente solo se decide con medidas frescas, no con las de antes
+  const [measureTick, setMeasureTick] = useState(0);
+  const handledTick = useRef(-1);
+  const lastRow = rows[items.length - 1];
+  const sideOverflow = side && itemsBoxH > 0 && !!lastRow && lastRow.y + lastRow.h > itemsBoxH + 1;
+  useEffect(() => {
+    if (measureTick === handledTick.current) return;
+    handledTick.current = measureTick;
+    if (sideOverflow) setFitLevel(l => Math.min(3, l + 1));
+  }, [measureTick, sideOverflow]);
+  // Barra de abajo (móvil): con cinco o seis pestañas, todo más junto; si los nombres no caben (necesitan unos 52 px
+  // a 10 px, por «Referencias»), solo iconos
+  const n = items.length;
+  const dense = n >= 6 || (n >= 5 && barW > 0 && barW < 400);
+  const PAD = dense ? 4 : 6;
+  const GAP = dense ? 2 : 4;
+  const tabW = barW > 0 ? (barW - PAD * 2 - GAP * (n - 1)) / n : 0;
+  const iconsOnly = barW > 0 && tabW < 52;
+  const crowded = barW > 0 && !iconsOnly && tabW < 64;
 
   if (!side) {
     if (pathname.startsWith('/order-form')) return null;
     return (
       <View pointerEvents="box-none" style={[styles.bottomWrap, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         <View
-          style={[styles.bottom, liquidGlass(colors, isDark)]}
+          style={[styles.bottom, liquidGlass(colors, isDark), { padding: PAD, gap: GAP }]}
           onLayout={e => setBarW(e.nativeEvent.layout.width)}
           accessibilityRole={web ? ('navigation' as never) : undefined}
         >
           {activeIdx >= 0 && barW > 0 && (
             <View
               pointerEvents="none"
-              style={[styles.bottomPill, { backgroundColor: colors.primarySoftAlt, width: (barW - 12 - 4 * (items.length - 1)) / items.length, transform: [{ translateX: activeIdx * ((barW - 12 - 4 * (items.length - 1)) / items.length + 4) }] }, slide]}
+              style={[styles.bottomPill, { left: PAD, top: PAD, bottom: PAD, backgroundColor: colors.primarySoftAlt, width: tabW, transform: [{ translateX: activeIdx * (tabW + GAP) }] }, slide]}
             />
           )}
           {items.map(({ name, label, Icon }) => {
@@ -142,9 +170,11 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
                 testID={`nav-${label}`}
               >
                 <View key={active ? 'on' : 'off'} style={active ? enter(0, 'bump') : undefined}>
-                  <Icon size={22} color={active ? colors.primary : colors.text} strokeWidth={active ? 2.3 : 1.8} />
+                  <Icon size={iconsOnly ? 24 : 22} color={active ? colors.primary : colors.text} strokeWidth={active ? 2.3 : 1.8} />
                 </View>
-                <Text numberOfLines={1} style={[styles.bottomLabel, crowded && styles.bottomLabelCrowded, { color: active ? colors.primary : colors.text }, active && { fontWeight: '600' }]}>{label}</Text>
+                {!iconsOnly && (
+                  <Text numberOfLines={1} style={[styles.bottomLabel, crowded && styles.bottomLabelCrowded, { color: active ? colors.primary : colors.text }, active && { fontWeight: '600' }]}>{label}</Text>
+                )}
               </Pressable>
             );
           })}
@@ -171,15 +201,17 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
       ]}
       accessibilityRole={web ? ('navigation' as never) : undefined}
     >
-      <View style={[styles.brand, !full && styles.brandCompact, low && { marginBottom: 2 }]}>
-        <AppIcon />
-        {full && (
-          <View style={{ minWidth: 0 }}>
-            <Text style={[styles.brandText, { color: colors.brand }]}>ALPHAΩMEGA</Text>
-            <Text style={[styles.brandSub, { color: colors.navMuted }]}>Libro de pedidos</Text>
-          </View>
-        )}
-      </View>
+      {showBrand && (
+        <View style={[styles.brand, !full && styles.brandCompact, low && { marginBottom: 2 }]}>
+          <AppIcon />
+          {full && (
+            <View style={{ minWidth: 0 }}>
+              <Text style={[styles.brandText, { color: colors.brand }]}>ALPHAΩMEGA</Text>
+              <Text style={[styles.brandSub, { color: colors.navMuted }]}>Libro de pedidos</Text>
+            </View>
+          )}
+        </View>
+      )}
 
       <Pressable
         onPress={() => router.push('/order-form' as never)}
@@ -198,7 +230,13 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
         {full && <Text style={[styles.newBtnText, { color: colors.onPrimary }]}>Nuevo pedido</Text>}
       </Pressable>
 
-      <View style={styles.items}>
+      <View
+        style={styles.items}
+        onLayout={e => {
+          setItemsBoxH(e.nativeEvent.layout.height);
+          setMeasureTick(t => t + 1);
+        }}
+      >
         {activeIdx >= 0 && rows[activeIdx] && (
           <View
             pointerEvents="none"
@@ -215,12 +253,14 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
               onLayout={e => {
                 const { y, height: h } = e.nativeEvent.layout;
                 setRows(prev => (prev[idx]?.y === y && prev[idx]?.h === h ? prev : Object.assign([...prev], { [idx]: { y, h } })));
+                setMeasureTick(t => t + 1);
               }}
               onPress={() => go(name)}
               style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
                 styles.item,
                 !full && styles.itemCompact,
                 !full && low && { minHeight: 44, paddingVertical: 2, gap: 3 },
+                tight && { minHeight: 40 },
                 !active && hovered ? { backgroundColor: 'rgba(255,255,255,0.06)' } : null,
                 pointer,
               ]}

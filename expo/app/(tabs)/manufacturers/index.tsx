@@ -16,22 +16,27 @@ import {
 import { Building2, Plus, Check, MoreHorizontal, Package, Euro, Layers } from 'lucide-react-native';
 import { PageHeader, PAGE_MAX, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
-import SearchField from '@/components/SearchField';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
 import { canvas, cardShadow, webInputReset } from '@/constants/theme';
 import SelectSheet from '@/components/SelectSheet';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useJumpTarget } from '@/hooks/useJumpTarget';
 import { Manufacturer } from '@/types';
 import { formatCurrency, formatDate } from '@/utils/calculations';
 import * as Haptics from 'expo-haptics';
 
 /** Quita acentos y mayúsculas para buscar */
-const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function ManufacturersScreen() {
-  const { manufacturers, years, orders, addManufacturer, updateManufacturer, deleteManufacturer, duplicateManufacturer } = useData();
+  const { manufacturers, years, orders, isLoading, addManufacturer, updateManufacturer, deleteManufacturer, duplicateManufacturer } = useData();
+  // Desde el Buscador: «?id=<referencia>» la resalta y la trae a la vista
+  const flash = useJumpTarget(
+    useCallback((id: string) => `edit-manufacturer-${id}`, []),
+    useCallback((id: string) => manufacturers.some(m => m.id === id), [manufacturers]),
+    !isLoading,
+  );
   const { isAdmin } = useAuth();
   const { colors, isDark } = useTheme();
   const { width, pad, content, bottomSpace } = usePageLayout();
@@ -42,7 +47,6 @@ export default function ManufacturersScreen() {
   const GAP = 16;
   const cols = Math.max(1, Math.min(4, Math.floor((innerWidth + GAP) / (300 + GAP))));
   const cardWidth = Math.floor((innerWidth - GAP * (cols - 1)) / cols);
-  const [query, setQuery] = useState('');
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -204,12 +208,6 @@ export default function ManufacturersScreen() {
     return { withOrders, orders: orders.length, amount };
   }, [manufacturers, orders, stats]);
 
-  const shown = useMemo(() => {
-    const q = fold(query.trim());
-    if (!q) return manufacturers;
-    return manufacturers.filter(m => fold(`${m.name} ${m.code}`).includes(q));
-  }, [manufacturers, query]);
-
   /** Años asignados a mano (naranja) + años en los que ya tiene pedidos sin estar asignados (gris) */
   const yearChips = useCallback((item: Manufacturer) => {
     const assigned = new Set(item.active_years ?? []);
@@ -260,7 +258,8 @@ export default function ManufacturersScreen() {
         onPress={() => openEdit(item)}
         style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
           styles.card,
-          { width: cardWidth, backgroundColor: colors.surface, borderColor: hovered ? colors.brand : 'transparent' },
+          { width: cardWidth, backgroundColor: colors.surface, borderColor: flash === item.id ? colors.primary : hovered ? colors.brand : 'transparent' },
+          flash === item.id && { borderWidth: 2.5 },
           cardShadow(isDark),
           pressed && { opacity: 0.9 },
           Platform.OS === 'web' && ({ cursor: 'pointer', transitionProperty: 'border-color', transitionDuration: '150ms' } as object),
@@ -308,7 +307,7 @@ export default function ManufacturersScreen() {
         onPress={() => openEdit(item)}
         style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
           styles.mRow,
-          { backgroundColor: (pressed || hovered) ? colors.surfaceAlt : colors.surface },
+          { backgroundColor: flash === item.id ? colors.primarySoft : (pressed || hovered) ? colors.surfaceAlt : colors.surface },
           !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
         ]}
         accessibilityRole="button"
@@ -429,18 +428,12 @@ export default function ManufacturersScreen() {
               <View style={styles.tilesWrap}>{summaryTiles}</View>
             )}
 
-            <SearchField value={query} onChangeText={setQuery} placeholder="Buscar referencia por nombre o código" testID="search-manufacturers" style={{ marginBottom: 12 }} />
             {legend}
 
-            {shown.length === 0 ? (
-              <View style={[styles.noResults, { backgroundColor: colors.surface }]}>
-                <Text style={[styles.emptyTitle, { color: colors.text, fontSize: 17 }]}>Ninguna referencia coincide con «{query}»</Text>
-                <Text style={[styles.emptyDescription, { color: colors.textSecondary }]}>Prueba con otra parte del nombre o con el código.</Text>
-              </View>
-            ) : grid ? (
-              <View style={[styles.cardGrid, { gap: GAP }]}>{shown.map(renderCard)}</View>
+            {grid ? (
+              <View style={[styles.cardGrid, { gap: GAP }]}>{manufacturers.map(renderCard)}</View>
             ) : (
-              <View style={[styles.groupCard, { backgroundColor: colors.surface }, cardShadow(isDark)]}>{shown.map(renderRow)}</View>
+              <View style={[styles.groupCard, { backgroundColor: colors.surface }, cardShadow(isDark)]}>{manufacturers.map(renderRow)}</View>
             )}
           </>
         )}

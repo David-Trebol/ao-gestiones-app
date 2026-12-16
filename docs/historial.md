@@ -76,6 +76,11 @@ Pidió revisar que todo se guarda bien y no se pierde nada («es un libro contab
 - Va parte por parte y pide que le pregunte las dudas.
 - Hecho: Gráficos y el resumen económico de la ficha (venta, coste, beneficio y margen). El beneficio se suma solo con los productos que tienen coste (antes la ficha contaba como beneficio la venta entera de los que no lo tenían); se le explica y puede pedir volver a lo de antes. Ningún producto real tiene aún el coste apuntado. Con cinco pestañas, en un móvil en horizontal muy bajo (menos de 380 px de alto) la barra lateral enseña solo los iconos.
 
+## 16/12/2026 · Buscador único
+
+Vio Gráficos («está muy bien»; aún no salen cifras porque no hay pedidos entregados con coste: lo irán mirando). Pidió quitar todos los buscadores y dejar una sola pestaña «Buscador», «hiper mega conectado», que encuentre cualquier dato (año, referencia, correo, nº de pedido, producto, ubicación, CP, persona…) y lleve a la pestaña de cada cosa: un fabricante, a Fabricantes; un pedido, a su año, su referencia y el pedido.
+- Hecho así: ver «Buscador único» en `docs/PLAN.md`. Llegó por mensaje de voz y no se le pudo preguntar antes; lo decidido por defecto se le cuenta al publicar (pestaña al final, solo iconos en móviles estrechos, los filtros de Pedidos se quedan, clientes y productos afinan la búsqueda porque no tienen pestaña propia).
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |
@@ -85,6 +90,7 @@ Pidió revisar que todo se guarda bien y no se pierde nada («es un libro contab
 | Pausa de Supabase | Llamada a `keepalive()` cada 3 días con GitHub Actions (no plan Pro) |
 | Facturación total | Sin pedidos cancelados |
 | Gráficos | Solo administradores; facturado = solo entregados; por referencia de pedido y por fabricante |
+| Búsqueda | Una sola pestaña «Buscador» para todo; sin buscadores en cada pantalla |
 | Edición simultánea | Bloqueo: un pedido lo edita una persona a la vez |
 | Inactividad | Se cierra la sesión tras 8 horas sin usar la app |
 | Marca | Alpha Omega (azul petróleo, naranja, azul acero, Figtree) |

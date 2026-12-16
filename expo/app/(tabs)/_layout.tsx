@@ -24,7 +24,8 @@ export default function TabLayout() {
       <Tabs.Screen name="suppliers" options={{ title: 'Fabricantes' }} />
       <Tabs.Screen name="graficos" options={{ title: 'Gráficos' }} />
       <Tabs.Screen name="settings" options={{ title: 'Ajustes' }} />
-      {/* La búsqueda vive en Pedidos; la ruta antigua redirige allí */}
+      <Tabs.Screen name="buscador" options={{ title: 'Buscador' }} />
+      {/* Dirección antigua de la búsqueda: lleva al Buscador */}
       <Tabs.Screen name="search" options={{ href: null, title: 'Buscar' }} />
     </Tabs>
   );

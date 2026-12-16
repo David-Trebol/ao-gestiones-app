@@ -131,19 +131,27 @@ function datos(role = 'admin') {
     await ctx.close();
   }
 
-  // Barra de pestañas con 5 entradas: textos enteros en 320 y 390, y barra lateral entera en 844×390
-  for (const [w, h, tag] of [[320, 640, '320'], [390, 844, '390'], [844, 390, '844×390'], [812, 375, '812×375 (solo iconos)'], [1024, 768, '1024']]) {
-    const { ctx, p } = await open(w, h);
-    const res = await p.evaluate(() => ['Pedidos', 'Referencias', 'Fabricantes', 'Gráficos', 'Ajustes'].map(l => {
+  // Barra de pestañas con 6 entradas (administradores, con «Gráficos» y «Buscador»): en el móvil, con nombres desde
+  // 375 px y solo iconos en 320 y 360; en horizontal, la barra lateral entera, sin nada fuera de la pantalla
+  // (usuarios normales: 5 pestañas, sin «Gráficos», con nombres también en 320)
+  const LABELS = ['Pedidos', 'Referencias', 'Fabricantes', 'Gráficos', 'Ajustes', 'Buscador'];
+  for (const [w, h, tag, icons, role] of [[320, 640, '320', true], [360, 740, '360', true], [375, 667, '375', false], [390, 844, '390', false], [844, 390, '844×390', false], [812, 375, '812×375', null], [768, 1024, '768', false], [1024, 768, '1024', false], [1440, 900, '1440', false], [320, 640, '320 usuario', false, 'user'], [844, 390, '844×390 usuario', false, 'user']]) {
+    const { ctx, p } = await open(w, h, role || 'admin');
+    const labels = role ? LABELS.filter(l => l !== 'Gráficos') : LABELS;
+    const res = await p.evaluate(labels => labels.map(l => {
       const el = document.querySelector(`[data-testid="nav-${l}"]`);
-      if (!el) return `${l}: no está`;
+      if (!el) return { l, err: 'no está' };
       const r = el.getBoundingClientRect();
       const texts = [...el.querySelectorAll('div')].filter(d => d.childElementCount === 0 && d.textContent === l);
       const cut = texts.some(t => t.scrollWidth > t.clientWidth + 1);
-      const out = r.bottom > window.innerHeight + 1 || r.right > window.innerWidth + 1;
-      return cut ? `${l}: cortado` : out ? `${l}: fuera de la pantalla` : '';
-    }).filter(Boolean));
-    check(`[${tag}] las 5 pestañas caben y se leen enteras`, res.length === 0, res.join(', '));
+      const out = r.bottom > window.innerHeight + 1 || r.right > window.innerWidth + 1 || r.top < -1;
+      return { l, err: cut ? 'cortado' : out ? 'fuera de la pantalla' : '', label: texts.length > 0, h: Math.round(r.height) };
+    }), labels);
+    const errs = res.filter(x => x.err).map(x => `${x.l}: ${x.err}`);
+    check(`[${tag}] las ${labels.length} pestañas caben${icons === null ? '' : icons ? ' (solo iconos)' : ' y se leen enteras'}`, errs.length === 0, errs.join(', '));
+    if (icons !== null) check(`[${tag}] ${icons ? 'solo iconos' : 'con nombres'}`, res.every(x => x.label === !icons), res.map(x => `${x.l}:${x.label ? 'texto' : 'icono'}`).join(' '));
+    const small = res.filter(x => x.h && x.h < 40);
+    check(`[${tag}] pestañas de 40 px o más de alto`, small.length === 0, small.map(x => `${x.l} ${x.h}px`).join(', '));
     await ctx.close();
   }
 

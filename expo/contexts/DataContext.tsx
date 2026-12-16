@@ -617,6 +617,8 @@ export const [DataProvider, useData] = createContextHook(() => {
     manufacturers,
     years,
     isLoading,
+    // fabricantes cargados (van aparte de pedidos, referencias y años)
+    suppliersLoaded: !isAuthenticated || !suppliersQuery.isLoading,
     loadError: loadError ? (loadError as Error).message : null,
     refresh,
     addOrder,

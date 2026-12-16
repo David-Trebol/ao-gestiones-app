@@ -58,7 +58,7 @@ Pedido del propietario: más color y aprovechar el ancho; que la referencia y lo
 - [x] Paleta de marca (`constants/colors.ts`: `brand`, `reference`, `onPrimary`, `nav*`), Figtree, botón principal naranja con texto azul petróleo (6,3:1), barra lateral azul petróleo.
 - [x] Ancho máximo 1.600 px. Lista: referencia en naranja, cliente, contacto (teléfono y email), población y calle, fabricante y año, estado con retraso en una línea, total.
 - [x] Ficha estilo Excel: cabecera con referencia y total, tarjeta Cliente destacada (teléfono y email con enlace), Pedido y documentos, productos en tabla (≥ 1.200 px), dos columnas sin huecos.
-- [x] Buscadores en «Por año y fabricante»: todos los años, un año y un fabricante (`components/SearchField.tsx`, `matchesQuery`). Prueba: `t12-buscadores.js`.
+- [x] Buscadores en «Por año y fabricante»: todos los años, un año y un fabricante. (Sustituidos el 16/12/2026 por la pestaña «Buscador».)
 - [x] Formulario con la marca: secciones con icono naranja; Cliente en el orden del Excel (rejilla de 3), Documentos debajo; en ordenador, Pedido y Resumen con «Guardar» fijos a la derecha; productos en tabla editable desde 1.680 px (tarjetas por debajo).
 - [x] Fabricantes: resumen (fabricantes, con pedidos, pedidos, importe sin cancelados), buscador, tarjetas en rejilla en ordenador (pedidos, importe, último pedido, años) y lista en móvil; modales de marca.
 - [x] Ajustes: perfil en azul petróleo con «Cerrar sesión», dos columnas en ordenador, resumen en tarjetas de color, modales de marca.
@@ -116,6 +116,16 @@ Decidido con el propietario: pestaña nueva «Gráficos» junto a Pedidos, Refer
 - [x] Resumen económico de la ficha: «Lo que paga el cliente» y «Lo que nos cuesta y lo que ganamos» (venta, coste, beneficio y margen); coste de cada producto en la lista.
 - [ ] Datos: a 16/12/2026 ningún producto tiene apuntado su coste, así que coste, beneficio y margen saldrán cuando se apunten.
 - [ ] Por decidir: fecha de factura (hoy el mes es el de alta del pedido); «Facturación total» de Ajustes solo con entregados, como en Gráficos.
+
+## Buscador único (pedido el 16/12/2026)
+
+Pedido del propietario: quitar los buscadores de cada pantalla y dejar una sola pestaña «Buscador» que encuentre todo (año, referencia, correo del cliente, nº de pedido, producto, población, CP, persona…) y lleve a la pestaña de cada cosa.
+
+- [x] Pestaña «Buscador» (todos los usuarios, la última del menú): busca en todos los datos del pedido y del cliente, productos, fabricantes, referencias de pedido y años; da igual acentos, mayúsculas y espacios en teléfonos y referencias; resalta lo encontrado y enseña el campo donde está si no se ve. Motor en `utils/search.ts`.
+- [x] A dónde lleva: un pedido abre Pedidos en su año y su referencia con la ficha encima; «ESP 2026», esa carpeta; un año, ese año; una referencia, Referencias (resaltada); un fabricante, Fabricantes (desplegado y resaltado); un cliente o un producto, sus pedidos.
+- [x] Quitados los 6 buscadores antiguos (Resumen y lista, todos los años, un año, una referencia, Referencias y Fabricantes); los filtros de Pedidos se quedan.
+- [x] Menú con 6 pestañas: en el móvil, solo iconos por debajo de 375 px de ancho; la barra lateral, si no cabe a lo alto, quita el bloque del usuario, el logo y, por último, los nombres.
+- [ ] Por decidir con él: posición de la pestaña (hoy la última), atajo de teclado (Ctrl+K) y búsquedas recientes.
 
 ## Fase 4 · Propuestas de negocio (solo con aprobación)
 

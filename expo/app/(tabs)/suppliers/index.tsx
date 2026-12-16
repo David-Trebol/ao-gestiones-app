@@ -1,20 +1,19 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronDown, ChevronUp, Factory, Mail, MoreHorizontal, Phone, Plus, User, X } from 'lucide-react-native';
 import { PageHeader, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
-import SearchField from '@/components/SearchField';
 import SelectSheet from '@/components/SelectSheet';
 import { canvas, panel, webInputReset } from '@/constants/theme';
 import { enter, fx } from '@/constants/motion';
 import { SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_STEPS, SUPPLIER_TINT, dmy, supplierSteps } from '@/constants/supplierLog';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
+import { useJumpTarget } from '@/hooks/useJumpTarget';
 import type { ThemeColors } from '@/constants/colors';
 import type { OrderItem, Supplier } from '@/types';
 
-const fold = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const TINT = SUPPLIER_TINT;
 
 type Form = { name: string; contact: string; phone: string; email: string; notes: string };
@@ -26,17 +25,25 @@ const EMPTY: Form = { name: '', contact: '', phone: '', email: '', notes: '' };
  */
 export default function SuppliersScreen() {
   const router = useRouter();
-  const { suppliers, orders, addSupplier, updateSupplier, deleteSupplier } = useData();
+  const { suppliers, orders, addSupplier, updateSupplier, deleteSupplier, suppliersLoaded } = useData();
   const { colors, isDark } = useTheme();
   const { width, content, bottomSpace } = usePageLayout();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const grid = width >= 1024;
-  const [query, setQuery] = useState('');
   const [menuFor, setMenuFor] = useState<Supplier | null>(null);
   const [editing, setEditing] = useState<Supplier | 'new' | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  // Desde el Buscador: «?id=<fabricante>» lo despliega, lo resalta y lo trae a la vista
+  const flash = useJumpTarget(
+    useCallback((id: string) => `supplier-card-${id}`, []),
+    useCallback((id: string) => suppliers.some(x => x.id === id), [suppliers]),
+    suppliersLoaded,
+  );
+  useEffect(() => {
+    if (flash) setOpen(flash);
+  }, [flash]);
 
   /** Productos de los pedidos (no cancelados) de cada fabricante */
   const lines = useMemo(() => {
@@ -52,12 +59,6 @@ export default function SuppliersScreen() {
     }
     return m;
   }, [orders]);
-
-  const shown = useMemo(() => {
-    const q = fold(query.trim());
-    if (!q) return suppliers;
-    return suppliers.filter(x => fold([x.name, x.contact, x.email, x.phone].filter(Boolean).join(' ')).includes(q));
-  }, [suppliers, query]);
 
   const openNew = () => { setForm(EMPTY); setEditing('new'); };
   const openEdit = (x: Supplier) => {
@@ -104,7 +105,11 @@ export default function SuppliersScreen() {
     const toPay = steps.filter(st => !st.paid).length;
     const expanded = open === x.id;
     return (
-      <View key={x.id} style={[s.card, panel(colors, isDark), grid && { width: '49%' as unknown as number }, enter(i, 'rise', { base: 120, step: 45 })]} testID={`supplier-card-${x.id}`}>
+      <View
+        key={x.id}
+        style={[s.card, panel(colors, isDark), grid && { width: '49%' as unknown as number }, enter(i, 'rise', { base: 120, step: 45 }), flash === x.id && { borderColor: colors.primary, borderWidth: 2 }]}
+        testID={`supplier-card-${x.id}`}
+      >
         <View style={s.cardTop}>
           <View style={[s.icon, { backgroundColor: TINT }]}><Factory size={18} color="#FFFFFF" strokeWidth={2.3} /></View>
           <Text style={s.name} numberOfLines={2}>{x.name}</Text>
@@ -198,12 +203,7 @@ export default function SuppliersScreen() {
           </View>
         ) : (
           <>
-            <SearchField value={query} onChangeText={setQuery} placeholder="Buscar fabricante por nombre, contacto o email" testID="search-suppliers" style={{ marginBottom: 14 }} />
-            {shown.length === 0 ? (
-              <View style={[s.empty, panel(colors, isDark)]}><Text style={s.emptyTitle}>Ningún fabricante coincide con «{query}»</Text></View>
-            ) : (
-              <View style={[s.list, grid && s.grid]}>{shown.map(renderCard)}</View>
-            )}
+            <View style={[s.list, grid && s.grid]}>{suppliers.map(renderCard)}</View>
           </>
         )}
       </ScrollView>

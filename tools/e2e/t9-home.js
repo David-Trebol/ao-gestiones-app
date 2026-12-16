@@ -26,9 +26,8 @@ const check = (n, ok, x = '') => results.push((ok ? 'OK  ' : 'FAIL') + ' ' + n +
     await p.getByTestId('counter-shipped').click(); await w(500); t = await txt();
     check(`${tag} contador abre lista filtrada (Enviado · 1)`, /Enviado\W+1/i.test(t) && t.includes('TPG-2026-001'), (t.match(/Enviado\W+\d+/i) || [''])[0]);
     await p.getByTestId('counter-shipped').click(); await w(400);
-    await p.getByTestId('home-search').fill('ruiz'); await w(500); t = await txt();
-    check(`${tag} buscar por cliente`, /Todos los pedidos\W+1/i.test(t) && t.includes('ACM-2025-001'));
-    await p.getByTestId('home-search').fill(''); await w(300);
+    // la búsqueda de texto vive en la pestaña «Buscador» (16/12/2026)
+    check(`${tag} sin buscador propio en Pedidos`, (await p.locator('[data-testid="home-search"]').count()) === 0);
     await p.getByText('Más recientes').click(); await w(400); await p.getByText('Importe: mayor primero', { exact: true }).click(); await w(500);
     const firstRef = await p.evaluate(() => { const el = document.querySelector('[data-testid^="order-row-"],[data-testid^="order-card-"]'); return el ? el.getAttribute('data-testid') : ''; });
     check(`${tag} ordenar por importe`, /o1$/.test(firstRef), firstRef);

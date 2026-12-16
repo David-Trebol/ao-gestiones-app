@@ -16,7 +16,7 @@ import {
   Animated,
   Easing,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronRight, Home, Plus } from 'lucide-react-native';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
@@ -28,8 +28,6 @@ import * as Haptics from 'expo-haptics';
 import OrdersDashboard, { OrderCardItem, OrderTable } from '@/components/home/OrdersDashboard';
 import { CompactTitleBar, PageHeader, PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
-import SearchField from '@/components/SearchField';
-import { matchesQuery } from '@/utils/orderFilters';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
 
 // Vista elegida (se conserva al volver de un pedido)
@@ -50,6 +48,7 @@ export default function HomeScreen() {
 
   const {
     orders,
+    manufacturers,
     years,
     isLoading,
     loadError,
@@ -69,11 +68,6 @@ export default function HomeScreen() {
   const [currentView, setCurrentView] = useState<NavigationView>('years');
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [selectedManufacturer, setSelectedManufacturer] = useState<Manufacturer | null>(null);
-  // Buscador de la vista por año y fabricante: uno por nivel (todos los años, un año, un fabricante)
-  const [scopeQuery, setScopeQuery] = useState('');
-  useEffect(() => {
-    setScopeQuery('');
-  }, [currentView, selectedYear, selectedManufacturer]);
   const [refreshing, setRefreshing] = useState(false);
   const [yearModalOpen, setYearModalOpen] = useState(false);
   const [yearInput, setYearInput] = useState(String(new Date().getFullYear()));
@@ -133,6 +127,33 @@ export default function HomeScreen() {
     setCurrentView('orders');
     animateViewChange();
   }, [animateViewChange]);
+
+  // Desde el Buscador: «/?year=2026&ref=<referencia>&order=<pedido>&t=…» abre «Por año y referencia» en ese año y
+  // esa referencia y, si viene un pedido, su ficha encima (al volver, queda la lista de esa referencia en ese año).
+  const params = useLocalSearchParams<{ year?: string; ref?: string; order?: string; t?: string }>();
+  const handledJump = useRef<string | null>(null);
+  useEffect(() => {
+    const key = params.t ?? null;
+    if (!key || !params.year || handledJump.current === key) return;
+    const y = Number(params.year);
+    if (!Number.isFinite(y)) return;
+    const m = params.ref ? manufacturers.find(x => x.id === params.ref) ?? null : null;
+    // la referencia aún no ha cargado: se espera a tenerla
+    if (params.ref && !m && !manufacturers.length) return;
+    handledJump.current = key;
+    setMode('carpetas');
+    setSelectedYear(y);
+    setSelectedManufacturer(m);
+    setCurrentView(m ? 'orders' : 'manufacturers');
+    animateViewChange();
+    const orderId = params.order;
+    // Se espera un momento: al llegar desde otra pestaña, el navegador aún está moviendo su historial y, si la ficha
+    // se abre a la vez, «atrás» del navegador se salía de Pedidos. Primero se limpia la dirección y después la ficha.
+    setTimeout(() => {
+      router.setParams({ year: undefined, ref: undefined, order: undefined, t: undefined });
+      if (orderId) setTimeout(() => router.push(`/order-detail?orderId=${encodeURIComponent(orderId)}` as never), 0);
+    }, 150);
+  }, [params.t, params.year, params.ref, params.order, manufacturers, router, animateViewChange]);
 
   const navigateToOrder = useCallback((order: Order) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -264,38 +285,6 @@ export default function HomeScreen() {
     );
   };
 
-  /** Resultados de búsqueda dentro de un ámbito (todos los años, un año o un fabricante) */
-  const renderResults = (list: Order[]) => {
-    const q = scopeQuery.trim();
-    const found = list.filter(o => matchesQuery(o, q));
-    return (
-      <View style={styles.results}>
-        <View style={styles.resultsHead}>
-          <Text style={[styles.resultsTitle, { color: colors.text }]} accessibilityRole="header">
-            {found.length} {found.length === 1 ? 'resultado' : 'resultados'}
-          </Text>
-          <Pressable onPress={() => setScopeQuery('')} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.clearBtn, hovered && { backgroundColor: colors.fill }]} accessibilityRole="button" testID="clear-scope-search">
-            <Text style={[styles.clearBtnText, { color: colors.primary }]}>Borrar búsqueda</Text>
-          </Pressable>
-        </View>
-        {found.length === 0 ? (
-          <View style={[styles.noResults, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.noResultsTitle, { color: colors.text }]}>Ningún pedido coincide con «{q}»</Text>
-            <Text style={[styles.noResultsText, { color: colors.textSecondary }]}>Prueba con la referencia, el cliente, el email, el NIF o un producto.</Text>
-          </View>
-        ) : useTable ? (
-          <OrderTable orders={found} onOpen={navigateToOrder} />
-        ) : (
-          <View style={twoCols ? [styles.grid, { justifyContent: 'space-between' }] : styles.list}>
-            {found.map(order => (
-              <OrderCardItem key={order.id} order={order} onOpen={navigateToOrder} twoCols={twoCols} />
-            ))}
-          </View>
-        )}
-      </View>
-    );
-  };
-
   const renderYearsView = () => {
     if (allYears.length === 0) {
       return (
@@ -318,8 +307,6 @@ export default function HomeScreen() {
             onAction={handleAddYear}
           />
         </Animated.View>
-        <SearchField value={scopeQuery} onChangeText={setScopeQuery} placeholder="Buscar en todos los años" testID="search-years" style={styles.scopeSearch} />
-        {scopeQuery.trim() ? renderResults(orders) : (
         <View style={styles.grid}>
           {allYears.map((year, index) => {
             const yearOrders = getOrdersByYear(year);
@@ -341,7 +328,6 @@ export default function HomeScreen() {
             );
           })}
         </View>
-        )}
       </>
     );
   };
@@ -350,19 +336,13 @@ export default function HomeScreen() {
     if (selectedYear === null) return null;
     const manufacturersForYear = getManufacturersForYear(selectedYear);
     const yearOrders = getOrdersByYear(selectedYear);
-    const search = <SearchField value={scopeQuery} onChangeText={setScopeQuery} placeholder={`Buscar en ${selectedYear}`} testID="search-year" style={styles.scopeSearch} />;
 
     if (manufacturersForYear.length === 0) {
       return (
-        <>
-          {yearOrders.length > 0 && search}
-          {scopeQuery.trim() ? renderResults(yearOrders) : (
-            <EmptyState
-              title={`No hay referencias de pedido en ${selectedYear}`}
-              description="Añade una referencia a este año desde «Referencias de pedido»"
-            />
-          )}
-        </>
+        <EmptyState
+          title={`No hay referencias de pedido en ${selectedYear}`}
+          description="Añade una referencia a este año desde «Referencias de pedido»"
+        />
       );
     }
 
@@ -372,8 +352,6 @@ export default function HomeScreen() {
           title={String(selectedYear)}
           subtitle="Elige una referencia para ver sus pedidos"
         />
-        {search}
-        {scopeQuery.trim() ? renderResults(yearOrders) : (
         <View style={styles.grid}>
           {manufacturersForYear.map((manufacturer, index) => {
             const mfOrders = yearOrders.filter(o => o.manufacturer_id === manufacturer.id);
@@ -392,7 +370,6 @@ export default function HomeScreen() {
             );
           })}
         </View>
-        )}
       </>
     );
   };
@@ -420,8 +397,7 @@ export default function HomeScreen() {
           actionLabel="Nuevo"
           onAction={() => router.push(`/order-form?manufacturerId=${selectedManufacturer.id}&year=${selectedYear}` as any)}
         />
-        <SearchField value={scopeQuery} onChangeText={setScopeQuery} placeholder={`Buscar en ${selectedManufacturer.name} · ${selectedYear}`} testID="search-manufacturer" style={styles.scopeSearch} />
-        {scopeQuery.trim() ? renderResults(filteredOrders) : useTable ? (
+        {useTable ? (
           <OrderTable orders={filteredOrders} onOpen={navigateToOrder} />
         ) : (
           <View style={twoCols ? [styles.grid, { justifyContent: 'space-between' }] : styles.list}>
@@ -606,49 +582,6 @@ const styles = StyleSheet.create({
   gridItem: {},
   list: {
     gap: 12,
-  },
-  scopeSearch: {
-    marginBottom: 16,
-  },
-  results: {
-    gap: 12,
-  },
-  resultsHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  resultsTitle: {
-    fontSize: 20,
-    fontWeight: '700' as const,
-    letterSpacing: -0.4,
-    paddingHorizontal: 2,
-  },
-  clearBtn: {
-    minHeight: 44,
-    paddingHorizontal: 10,
-    justifyContent: 'center',
-    borderRadius: 10,
-  },
-  clearBtnText: {
-    fontSize: 15,
-    fontWeight: '600' as const,
-  },
-  noResults: {
-    borderRadius: 14,
-    padding: 24,
-    alignItems: 'center',
-    gap: 6,
-  },
-  noResultsTitle: {
-    fontSize: 17,
-    fontWeight: '600' as const,
-    textAlign: 'center',
-  },
-  noResultsText: {
-    fontSize: 14,
-    textAlign: 'center',
   },
   modalOverlay: {
     flex: 1,

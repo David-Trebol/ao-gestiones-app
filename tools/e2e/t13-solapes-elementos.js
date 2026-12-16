@@ -23,7 +23,11 @@ const PAGES = [
   ['fabricantes', '/suppliers'],
   ['ajustes', '/settings'],
   ['gráficos', '/graficos'],
-].filter(([tag]) => !process.env.PAGES || process.env.PAGES.split(',').includes(tag)); // PAGES=gráficos,ficha para revisar solo esas
+  ['buscador', '/buscador'],
+  ['buscador con resultados', '/buscador?q=garcia'],
+// PAGES=gráficos,ficha para revisar solo esas («inicio» siempre va: es donde se entra; sin ella, el resto de pantallas
+// enseñaría la de entrada y no se revisaría nada)
+].filter(([tag]) => !process.env.PAGES || tag === 'inicio' || process.env.PAGES.split(',').includes(tag));
 
 /** Se ejecuta en la página: devuelve los pares que se pisan y lo que se sale de la ventana */
 function audit() {

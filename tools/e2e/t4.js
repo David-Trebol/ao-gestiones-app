@@ -25,15 +25,14 @@ const mkOrder = (id, ref, m, year, extra = {}) => ({ id, reference_number: ref, 
   check('copias pendientes y sin factura', y27.every(o => o.status === 'pending' && o.customer.numero_factura === ''));
   check('año 2027 creado', db.years.some(y => y.year === 2027));
   const okb = p.getByTestId('web-alert-btn-OK'); if (await okb.count()) await okb.click(); await wait(500);
-  // Búsqueda
-  // La pestaña Buscar se retiró (fase 1): el buscador de Pedidos busca en todo
-  await p.getByTestId('home-mode-lista').click(); await wait(800);
-  await p.getByTestId('home-search').fill('garcía'); await wait(1200);
-  const st = await text();
-  check('búsqueda por contacto (6 pedidos)', /PEDIDOS\W+6\b/i.test(st), (st.match(/PEDIDOS\W+\d+/i) || [''])[0]);
-  await p.getByTestId('home-search').fill('F-o1'); await wait(1000);
-  check('búsqueda por nº factura (1 pedido)', /PEDIDOS\W+1\b/i.test(await text()), ((await text()).match(/PEDIDOS\W+\d+/i) || [''])[0]);
-  await p.getByTestId('home-search').fill(''); await wait(600);
+  // Búsqueda: la pestaña «Buscador» busca en todo (16/12/2026; antes, el buscador de Pedidos)
+  await tab('Buscador');
+  await p.getByTestId('global-search').fill('garcía'); await wait(1000);
+  const nFound = async () => p.locator('[data-testid^="search-order-"]').count();
+  check('búsqueda por contacto (6 pedidos)', (await nFound()) === 6, String(await nFound()));
+  await p.getByTestId('global-search').fill('F-o1'); await wait(800);
+  check('búsqueda por nº factura (1 pedido)', (await nFound()) === 1, String(await nFound()));
+  await p.getByTestId('global-search').fill(''); await wait(400);
   // Fabricantes: editar nombre se propaga a pedidos
   await tab('Referencias');
   await p.getByTestId('edit-manufacturer-m1').click(); await wait(800);

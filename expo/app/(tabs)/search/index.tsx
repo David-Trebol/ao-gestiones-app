@@ -1,6 +1,7 @@
-import { Redirect } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 
-// La búsqueda está en la pantalla de Pedidos (busca por referencia, cliente, NIF, producto, factura…)
+// Dirección antigua: ahora todo se busca en la pestaña «Buscador»
 export default function SearchRedirect() {
-  return <Redirect href="/" />;
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  return <Redirect href={(typeof q === 'string' && q ? `/buscador?q=${encodeURIComponent(q)}` : '/buscador') as never} />;
 }

@@ -14,6 +14,9 @@ expo/
     (tabs)/manufacturers/  Referencias de pedido (tabla manufacturers)
     (tabs)/suppliers/      Fabricantes reales (tabla suppliers); el fabricante y el registro de cada producto se editan en editor/ItemTrackingEditor
     (tabs)/graficos/       Gráficos (solo administradores): lo facturado (entregados) por mes, referencia, fabricante y producto
+    (tabs)/buscador/       Buscador único: pedidos (con todos sus datos), clientes, productos, referencias, fabricantes y años;
+                           cada resultado lleva a su pestaña (Pedidos en su año y referencia, Referencias, Fabricantes)
+    (tabs)/search/         dirección antigua: redirige a /buscador (conserva ?q=)
     (tabs)/settings/       Ajustes: perfil, tema, resumen, usuarios (admin), cambiar contraseña, Excel, copia de seguridad (admin), borrar todo;
                            papelera.tsx = Papelera de pedidos (recuperar borrados)
   components/              StatusBadge, SelectSheet, DocumentReview, DateField, WebAlertHost (Alert en web), home/OrdersDashboard…
@@ -23,7 +26,7 @@ expo/
     charts/                Charts.tsx: columnas por periodo, barras ordenadas, tabla y selector segmentado (vistas normales, sin librería)
     order/                 HistoryList (historial de cambios de la ficha, con «Restaurar»)
   hooks/                   useOrderHistory (lee order_history y calcula qué cambió en cada versión), useOrderEditLock (bloqueo de edición),
-                           useDeletedOrders (papelera), useResponsive
+                           useDeletedOrders (papelera), useJumpTarget (llegar desde el Buscador: resaltar y enseñar un elemento), useResponsive
   contexts/                AuthContext (sesión, perfil, usuarios), DataContext (todas las lecturas y escrituras), ThemeContext
   constants/               colors.ts (paleta claro/oscuro), theme.ts (tipos, radios, sombras), animation.ts, navigation.ts
   utils/
@@ -37,6 +40,7 @@ expo/
     numbers.ts             lectura de importes escritos a mano (coma decimal, punto de miles)
     activity.ts            última actividad (renovar el bloqueo de edición; cerrar sesión tras 8 h sin uso)
     backup.ts              copia de seguridad completa en JSON (solo admin)
+    search.ts              motor del Buscador: índice de todo, búsqueda sin acentos ni espacios, trozos resaltados y lo más parecido
     analytics.ts           cifras de Gráficos y de coste/beneficio de la ficha (solo entregados; coste y beneficio solo con coste apuntado)
   public/vendor/           pdf.js y tesseract (núcleo, worker e idioma «spa») servidos por la propia web
 tools/                     pruebas (ver «Pruebas»)
