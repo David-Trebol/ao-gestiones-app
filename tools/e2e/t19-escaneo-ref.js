@@ -1,5 +1,5 @@
 // Lector de documentos: elige la «Referencia de pedido» por el código escrito (ACM-620 → ACM y ref. ACM-620),
-// no se confunde con «ESPAÑA», el formulario empieza en «Seleccionar referencia» y el documento queda visible arriba.
+// no se confunde con «ESPAÑA», el formulario empieza en «Seleccionar referencia» y el documento queda en «Archivos del pedido».
 const { chromium } = require('playwright');
 const path = require('path');
 const { createMock, PASSWORD } = require('./mock');
@@ -48,16 +48,27 @@ const HTML = `<html><body style="font-family:Arial;font-size:13px;padding:40px">
     const sel2 = await p.getByTestId('manufacturer-select').innerText();
     check(`[${tag}] formulario: Acme elegida`, /Acme Industries/.test(sel2), sel2);
     check(`[${tag}] formulario: referencia 620 con prefijo ACM-`, (await p.getByTestId('manual-ref-input').inputValue()) === '620' && (await p.getByTestId('manual-ref-prefix').innerText()).trim() === 'ACM-');
-    check(`[${tag}] documento visible arriba`, await p.getByTestId('doc-preview-panel').isVisible() && (await p.getByTestId('doc-preview-page-0').count()) === 1);
-    if (OUT) await p.screenshot({ path: `${OUT}/scan-${w}-formulario.png` });
-    await p.getByTestId('doc-preview-page-0').click(); await wt(500);
-    check(`[${tag}] se amplía al pulsar la página`, await p.getByTestId('doc-preview-close').isVisible());
-    if (OUT) await p.screenshot({ path: `${OUT}/scan-${w}-ampliado.png` });
-    await p.getByTestId('doc-preview-close').click(); await wt(400);
-    await p.getByTestId('doc-preview-toggle').click(); await wt(300);
-    check(`[${tag}] se puede ocultar`, (await p.getByTestId('doc-preview-strip').count()) === 0);
-    await p.getByTestId('doc-preview-remove').click(); await wt(300);
-    check(`[${tag}] se puede quitar`, (await p.getByTestId('doc-preview-panel').count()) === 0);
+    // El documento leído queda como archivo del pedido (se sube al guardar) y, en ordenador, se ve al lado
+    const card = p.locator('[data-testid^="file-card-p:"]');
+    check(`[${tag}] el documento leído queda en «Archivos del pedido»`, (await card.count()) === 1);
+    if (w >= 1440) {
+      check(`[${tag}] y se ve al lado del formulario`, await p.getByTestId('files-panel').isVisible() && (await p.getByTestId('files-panel').getByTestId('doc-page-0').count()) === 1);
+      if (OUT) await p.screenshot({ path: `${OUT}/scan-${w}-formulario.png` });
+      await p.getByTestId('files-panel').getByTestId('doc-page-0').click(); await wt(600);
+      check(`[${tag}] se amplía al pulsar la página`, await p.getByTestId('file-viewer-close').isVisible());
+      if (OUT) await p.screenshot({ path: `${OUT}/scan-${w}-ampliado.png` });
+      await p.getByTestId('file-viewer-close').click(); await wt(400);
+      await p.getByTestId('files-panel-hide').click(); await wt(300);
+      check(`[${tag}] se puede ocultar`, (await p.getByTestId('files-panel').count()) === 0);
+    } else {
+      if (OUT) await p.screenshot({ path: `${OUT}/scan-${w}-formulario.png` });
+      await p.locator('[data-testid^="file-view-p:"]').first().click(); await wt(1200);
+      check(`[${tag}] «Ver» lo amplía`, await p.getByTestId('file-viewer-close').isVisible());
+      if (OUT) await p.screenshot({ path: `${OUT}/scan-${w}-ampliado.png` });
+      await p.getByTestId('file-viewer-close').click(); await wt(400);
+    }
+    await p.locator('[data-testid^="file-remove-p:"]').first().click(); await wt(300);
+    check(`[${tag}] se puede quitar`, (await card.count()) === 0);
     await p.getByLabel('Producto', { exact: true }).first().fill('Motor eléctrico 5HP').catch(() => {});
     await p.getByTestId('submit-order-btn').click(); await wt(2500);
     const o = mock.db.orders.find(x => x.custom_reference === 'ACM-620');

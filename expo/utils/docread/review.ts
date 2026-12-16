@@ -120,7 +120,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 export function buildFields(doc: ParsedDoc, side: 'issuer' | 'recipient', form: OrderFormData): ReviewField[] {
   const party = side === 'issuer' ? doc.issuer : doc.recipient;
   const c = form.customer;
-  const fields: ReviewField[] = CLIENT_FIELDS.map(f => makeField(f.key, f.label, 'cliente', partyValue(party, f.key), c[f.key]));
+  const fields: ReviewField[] = CLIENT_FIELDS.map(f => makeField(f.key, f.label, 'cliente', partyValue(party, f.key), c[f.key] ?? ''));
   const refMap: Record<string, ParsedDoc['refs'][keyof ParsedDoc['refs']] | ParsedDoc['condiciones_pago']> = {
     numero_referencia_pedido: doc.refs.numero_pedido_cliente,
     oferta_proforma: doc.refs.oferta_proforma,
@@ -132,7 +132,7 @@ export function buildFields(doc: ParsedDoc, side: 'issuer' | 'recipient', form: 
   if (doc.docType === 'oferta' || doc.docType === 'proforma') {
     if (!refMap.oferta_proforma && doc.refs.numero_documento) refMap.oferta_proforma = doc.refs.numero_documento;
   }
-  for (const f of REF_FIELDS) fields.push(makeField(f.key, f.label, 'referencias', refMap[f.key] as never, c[f.key]));
+  for (const f of REF_FIELDS) fields.push(makeField(f.key, f.label, 'referencias', refMap[f.key] as never, c[f.key] ?? ''));
   return fields;
 }
 

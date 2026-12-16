@@ -46,6 +46,11 @@ Resumen de todo lo hablado y decidido con el propietario (David) desde que la ap
 - Resultado en `main` (commits `a586334` y `a7508d1`): estilo «vidrio cálido» (reglas en `.claude/skills/estilo-vidrio-ao`), lista en bloques cliente | pedido | productos | total, ficha con cliente, dirección, contacto, productos y total arriba; animaciones que respetan «reducir movimiento»; «Pedidos» en la navegación vuelve siempre a la lista.
 - 24/11/2026: el propietario pidió **olvidarse del vídeo de TikTok** que usó de referencia. No volver a mencionarlo ni tomarlo como referencia.
 
+### 16/12/2026 · Ficha de solo lectura y editor completo
+- Pidió que la ficha del pedido **no deje tocar nada** (para que nada se cambie ni se pierda sin querer), que muestre todo sin pulsar (también el historial con el fabricante), que aproveche mejor el espacio y que **conserve toda la información actual**. Todo se edita en un **editor completo**: referencia, estado, cliente (facturación y entrega), productos con fabricante, estado y registro, envío, IVA, documentos y condiciones, seguimiento, y el PDF de la proforma o factura guardado con el pedido y visible al lado «como en el lector». La pantalla principal, después (le gusta «Por año / referencia»).
+- Decidido con él: guardar los archivos (Storage), dirección de entrega opcional (por defecto la de facturación), historial de cambios con quién y cuándo y poder restaurar, e IVA «que se vea claro, sin cambiar nada».
+- Hecho en la rama `editor-pedido` (parte 1, el editor) con vista previa de Vercel; no se publica en la web hasta que él lo apruebe. Mudanza a Hostinger: aplazada («ahora no»).
+
 ## Estado al 30/11/2026 (traspaso a sesión nueva)
 
 **Hecho y publicado (26–27/11):**

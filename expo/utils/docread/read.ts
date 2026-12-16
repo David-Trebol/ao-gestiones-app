@@ -24,3 +24,7 @@ export async function readDocument(
 }
 
 export async function releaseReader() {}
+
+export async function renderPreviews(_blob: Blob, _maxPages = 20): Promise<{ previews: string[]; aspects: number[]; totalPages: number }> {
+  throw new DocReadError('Los documentos guardados se ven en la versión web de la app (ao-gestiones-pedidos.vercel.app).');
+}

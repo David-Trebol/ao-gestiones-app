@@ -14,23 +14,28 @@ import {
   Animated,
   useWindowDimensions,
 } from 'react-native';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
-import { Building2, CalendarClock, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Euro, FileText, Package, Plus, Trash2, ScanLine, Truck, X } from 'lucide-react-native';
+import { useLocalSearchParams, useNavigation, useRouter, Stack } from 'expo-router';
+import { Building2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Euro, Eye, FileText, Package, Paperclip, Plus, Trash2, ScanLine, Truck, X } from 'lucide-react-native';
 import SelectSheet from '@/components/SelectSheet';
 import { LightColors as StaticColors } from '@/constants/colors';
 import { PAGE_MAX, usePageLayout } from '@/components/Page';
 import { canvas, cardShadow, glass, webInputReset } from '@/constants/theme';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
-import { OrderFormData, OrderFormItem, ShippingFormItem, OrderStatus, Customer } from '@/types';
-import { calculateItemTotals, calculateShippingTotals, formatCurrency } from '@/utils/calculations';
+import { OrderFormData, OrderFormItem, ShippingFormItem, OrderStatus, Customer, DELIVERY_KEYS, type OrderDocKind, type OrderDocument } from '@/types';
+import { calculateItemTotals, calculateShippingTotals, formatCurrency, generateId } from '@/utils/calculations';
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DocumentReview from '@/components/DocumentReview';
 import DateField from '@/components/DateField';
 import ManualRefField from '@/components/ManualRefField';
-import DocPreviewPanel, { type DocPreview } from '@/components/DocPreviewPanel';
+import ItemTrackingEditor, { type TrackingPatch } from '@/components/editor/ItemTrackingEditor';
+import { FilesList, FilesPanel, FileViewerModal, type FileEntry } from '@/components/editor/OrderFiles';
+import ChangesReview from '@/components/editor/ChangesReview';
+import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
+import { diffOrder, formFingerprint, type ChangeLine } from '@/utils/orderDiff';
+import { DOC_ACCEPT, DOC_MAX_BYTES, guessDocKind, mimeOf, prepareForUpload, uploadOrderDocument, type PendingDocument } from '@/utils/orderDocuments';
 import { manualRefOwner, nextManualRef, normalizeManualRef, orderRefLabel } from '@/utils/references';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatISODate, todayISO } from '@/utils/orderFilters';
@@ -100,9 +105,10 @@ export default function OrderFormScreen() {
   // Móviles muy estrechos (320 px): total más pequeño y botón corto para que el importe quepa entero
   const tiny = width < 360;
   // Ordenador ancho: dos columnas (cliente y productos | pedido, total y guardar) y productos en tabla
-  const wideForm = width >= 1200;
+  // (si el documento se ve al lado, el formulario pasa a una columna: ver «split» más abajo)
+  const wideScreen = width >= 1200;
   // La tabla editable de productos necesita ~950 px de columna: solo en pantallas muy anchas; si no, tarjetas
-  const productTable = width >= 1680;
+  const tableScreen = width >= 1680;
   // Mismo ancho máximo que el resto de pantallas
   const insets = useSafeAreaInsets();
 
@@ -135,8 +141,20 @@ export default function OrderFormScreen() {
   const [scan, setScan] = useState<{ step: string; fraction?: number; fileName: string } | null>(null);
   const isExtracting = !!scan;
   const [scanError, setScanError] = useState<string | null>(null);
-  // Documento leído: se queda visible arriba del formulario para contrastar (solo en memoria)
-  const [docPreview, setDocPreview] = useState<DocPreview | null>(null);
+  // Archivos nuevos (aún sin subir: se suben al guardar) y visor
+  const [pendingDocs, setPendingDocs] = useState<PendingDocument[]>([]);
+  const [viewKey, setViewKey] = useState<string | null>(null);
+  const [panelKey, setPanelKey] = useState<string | null>(null);
+  const [panelHidden, setPanelHidden] = useState(false);
+  const [attaching, setAttaching] = useState(false);
+  // Resumen de cambios antes de guardar (solo al editar un pedido que ya existe)
+  const [changes, setChanges] = useState<ChangeLine[] | null>(null);
+  // Dirección de entrega distinta de la de facturación
+  const [showDelivery, setShowDelivery] = useState(false);
+  // Para saber si hay cambios sin guardar: así estaba el formulario al abrirlo
+  const initialPrintRef = useRef<string | null>(null);
+  const leavingRef = useRef(false);
+  const newOrderIdRef = useRef(generateId());
   const [review, setReview] = useState<{ read: ReadResult; doc: ParsedDoc; state: ReviewState; fileName: string } | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
   const pulseAnim = useRef(new Animated.Value(0.4)).current;
@@ -171,7 +189,7 @@ export default function OrderFormScreen() {
     if (initializedRef.current === initKey) return;
     if (editingOrder) {
       initializedRef.current = initKey;
-      setFormData({
+      const initial: OrderFormData = {
         customer: { ...editingOrder.customer },
         manufacturer_id: editingOrder.manufacturer_id,
         year: editingOrder.year,
@@ -201,15 +219,56 @@ export default function OrderFormScreen() {
           total_sin_iva: s.total_sin_iva,
           vat_percentage: s.vat_percentage,
         })),
-      });
+        documents: [...(editingOrder.documents ?? [])],
+      };
+      setFormData(initial);
+      initialPrintRef.current = formFingerprint(initial);
+      setShowDelivery(DELIVERY_KEYS.some(k => !!editingOrder.customer?.[k]?.trim()));
       const mIdx = manufacturers.findIndex(m => m.id === editingOrder.manufacturer_id);
       setSelectedManufacturerIndex(mIdx);
       const sIdx = STATUS_OPTIONS.findIndex(s => s.value === editingOrder.status);
       setSelectedStatusIndex(sIdx >= 0 ? sIdx : 0);
-    } else {
+    } else if (initialPrintRef.current === null) {
+      initialPrintRef.current = formFingerprint(formRef.current);
     }
     if (!editingOrder && manufacturers.length > 0) initializedRef.current = initKey;
   }, [editingOrder, manufacturerId, manufacturers]);
+
+  // ¿Hay cambios sin guardar? (comparado con cómo estaba al abrirlo)
+  const dirty = initialPrintRef.current !== null && formFingerprint(formData, pendingDocs.map(d => d.id)) !== initialPrintRef.current;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+
+  // Salir con cambios sin guardar (Cancelar, «Pedidos», volver atrás): se pregunta antes
+  const navigation = useNavigation();
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove', e => {
+      if (leavingRef.current || !dirtyRef.current) return;
+      e.preventDefault();
+      Alert.alert('¿Salir sin guardar?', 'Has cambiado datos de este pedido y todavía no están guardados. Si sales ahora, se pierden esos cambios.', [
+        { text: 'Seguir editando', style: 'cancel' },
+        {
+          text: 'Salir sin guardar',
+          style: 'destructive',
+          onPress: () => {
+            leavingRef.current = true;
+            navigation.dispatch(e.data.action);
+          },
+        },
+      ]);
+    });
+    return unsubscribe;
+  }, [navigation]);
+  // En la web, también al cerrar la pestaña o recargar
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !dirty) return;
+    const warn = (ev: BeforeUnloadEvent) => {
+      ev.preventDefault();
+      ev.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   // Si el pedido llegó antes que la lista de fabricantes, marcar su fabricante en cuanto llegue
   useEffect(() => {
@@ -269,6 +328,91 @@ export default function OrderFormScreen() {
       ...prev,
       shipping_items: prev.shipping_items.filter((_, i) => i !== index),
     }));
+  }, []);
+
+  /** Estado, fabricante y registro de un producto (se guardan con el resto al pulsar «Guardar») */
+  const updateItemTracking = useCallback((index: number, patch: TrackingPatch) => {
+    setFormData(prev => {
+      const items = [...prev.items];
+      const next: OrderFormItem = { ...items[index], ...patch };
+      // lo que se deja vacío se quita (sin estado, sin fabricante)
+      (Object.keys(patch) as (keyof TrackingPatch)[]).forEach(k => {
+        if (patch[k] === undefined) delete next[k];
+      });
+      items[index] = next;
+      return { ...prev, items };
+    });
+  }, []);
+
+  /** Activar o quitar la dirección de entrega aparte (al quitarla se vacían sus campos) */
+  const toggleDelivery = useCallback(() => {
+    if (showDelivery) {
+      setFormData(prev => {
+        const c = { ...prev.customer };
+        DELIVERY_KEYS.forEach(k => {
+          delete c[k];
+        });
+        return { ...prev, customer: c };
+      });
+    }
+    setShowDelivery(!showDelivery);
+  }, [showDelivery]);
+
+  // ---------- Archivos del pedido
+  const addPendingDoc = useCallback((doc: PendingDocument) => {
+    setPendingDocs(prev => (prev.some(d => d.name === doc.name && d.size === doc.size) ? prev : [...prev, doc]));
+    setPanelKey(`p:${doc.id}`);
+    setPanelHidden(false);
+  }, []);
+
+  /** Prepara un archivo elegido (o leído) para guardarlo con el pedido */
+  const makePending = useCallback(async (raw: Blob, name: string, givenMime?: string, extra?: Partial<PendingDocument>): Promise<PendingDocument | string> => {
+    const mime = mimeOf(raw, name, givenMime);
+    if (!DOC_ACCEPT.includes(mime)) return `«${name}»: formato no admitido. Usa PDF o una foto (JPG, PNG, WEBP).`;
+    const prepared = await prepareForUpload(raw, name, mime);
+    if (prepared.blob.size > DOC_MAX_BYTES) return `«${name}» pesa ${(prepared.blob.size / 1048576).toFixed(1)} MB. El máximo es 25 MB.`;
+    return { id: generateId(), name: prepared.name, mime: prepared.mime, size: prepared.blob.size, kind: guessDocKind(name), blob: prepared.blob, ...extra };
+  }, []);
+
+  const handleAttach = useCallback(async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true, multiple: true });
+      if (result.canceled || !result.assets?.length) return;
+      setAttaching(true);
+      const problems: string[] = [];
+      for (const asset of result.assets) {
+        const raw: Blob = (asset as { file?: File }).file ?? (await (await fetch(asset.uri)).blob());
+        const made = await makePending(raw, asset.name || 'documento', asset.mimeType ?? undefined);
+        if (typeof made === 'string') problems.push(made);
+        else addPendingDoc(made);
+      }
+      if (problems.length) Alert.alert('No se pudo añadir', problems.join('\n'));
+    } catch {
+      Alert.alert('No se pudo añadir', 'No se pudo abrir el archivo.');
+    } finally {
+      setAttaching(false);
+    }
+  }, [makePending, addPendingDoc]);
+
+  const fileEntries: FileEntry[] = useMemo(
+    () => [
+      ...(formData.documents ?? []).map(d => ({ key: `s:${d.id}`, saved: d })),
+      ...pendingDocs.map(d => ({ key: `p:${d.id}`, pending: d })),
+    ],
+    [formData.documents, pendingDocs],
+  );
+
+  const setFileKind = useCallback((key: string, kind: OrderDocKind) => {
+    const id = key.slice(2);
+    if (key.startsWith('s:')) setFormData(prev => ({ ...prev, documents: (prev.documents ?? []).map(d => (d.id === id ? { ...d, kind } : d)) }));
+    else setPendingDocs(prev => prev.map(d => (d.id === id ? { ...d, kind } : d)));
+  }, []);
+
+  const removeFile = useCallback((key: string) => {
+    const id = key.slice(2);
+    if (key.startsWith('s:')) setFormData(prev => ({ ...prev, documents: (prev.documents ?? []).filter(d => d.id !== id) }));
+    else setPendingDocs(prev => prev.filter(d => d.id !== id));
+    setViewKey(k => (k === key ? null : k));
   }, []);
 
   const selectManufacturer = useCallback((index: number) => {
@@ -345,17 +489,39 @@ export default function OrderFormScreen() {
     if (form.manufacturer_id !== formRef.current.manufacturer_id) {
       setSelectedManufacturerIndex(manufacturers.findIndex(m => m.id === form.manufacturer_id));
     }
-    if (review.read.previews.length) {
-      setDocPreview({
-        fileName: review.fileName,
-        previews: review.read.previews,
-        aspects: review.read.previews.map((_, i) => { const pg = review.read.pages[i]; return pg?.width && pg?.height ? pg.width / pg.height : 0.707; }),
-      });
-    }
+    // El documento leído se queda como archivo del pedido (se sube al guardar; se puede quitar)
+    const input = lastFileRef.current;
+    const read = review.read;
+    const detected = review.doc.docType;
     setReview(null);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    Alert.alert('Datos aplicados', `Se han aplicado ${summary}. Revisa el pedido y pulsa «Guardar» para guardarlo.`);
-  }, [review, manufacturers]);
+    void (async () => {
+      let kept = false;
+      if (input) {
+        try {
+          const raw = await (await fetch(input.uri)).blob();
+          const made = await makePending(raw, input.name || review.fileName, input.mimeType, {
+            kind: guessDocKind(input.name || review.fileName, detected),
+            previews: read.previews,
+            aspects: read.previews.map((_, i) => {
+              const pg = read.pages[i];
+              return pg?.width && pg?.height ? pg.width / pg.height : 0.707;
+            }),
+          });
+          if (typeof made !== 'string') {
+            addPendingDoc(made);
+            kept = true;
+          }
+        } catch {
+          // si no se puede guardar el archivo, los datos aplicados siguen ahí
+        }
+      }
+      Alert.alert(
+        'Datos aplicados',
+        `Se han aplicado ${summary}.${kept ? ' El documento queda en «Archivos del pedido» y se guardará con él.' : ''} Revisa el pedido y pulsa «Guardar» para guardarlo.`,
+      );
+    })();
+  }, [review, manufacturers, makePending, addPendingDoc]);
 
   const totals = useMemo(() => {
     const itemTotals = formData.items.map(item => calculateItemTotals(item));
@@ -425,22 +591,56 @@ export default function OrderFormScreen() {
   }, [orders, formData.customer.nombre_empresa, editOrderId]);
 
   const pickCustomer = useCallback((o: (typeof orders)[number]) => {
-    const keys: (keyof Customer)[] = ['contacto', 'departamento', 'direccion_1', 'direccion_2', 'codigo_postal', 'provincia', 'pais', 'telefono_1', 'telefono_2', 'email', 'nif'];
+    const keys: (keyof Customer)[] = ['contacto', 'departamento', 'direccion_1', 'direccion_2', 'codigo_postal', 'provincia', 'pais', 'telefono_1', 'telefono_2', 'email', 'nif', ...DELIVERY_KEYS];
     let n = 0;
     setFormData(prev => {
       const c = { ...prev.customer, nombre_empresa: o.customer.nombre_empresa };
       for (const k of keys) {
         const empty = !c[k]?.trim() || (k === 'pais' && c[k] === 'España' && !prev.customer.direccion_1);
         if (empty && o.customer[k]?.trim() && c[k] !== o.customer[k]) {
-          c[k] = o.customer[k];
+          c[k] = o.customer[k] as string;
           n++;
         }
       }
       return { ...prev, customer: c };
     });
+    if (DELIVERY_KEYS.some(k => !!o.customer[k]?.trim())) setShowDelivery(true);
     setEmpresaFocused(false);
     setTimeout(() => setAutofillNote(n ? `Se han completado ${n} campos vacíos con los datos del pedido ${o.reference_number}. Los que ya tenías no se han cambiado.` : `Cliente elegido. No había campos vacíos que completar.`), 0);
   }, []);
+
+  /** Sube los archivos nuevos y guarda el pedido */
+  const persist = useCallback(async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const orderId = editingOrder?.id ?? newOrderIdRef.current;
+      const uploaded: OrderDocument[] = [];
+      for (const d of pendingDocs) {
+        const up = await uploadOrderDocument(orderId, d, currentUser?.displayName || undefined);
+        uploaded.push(up);
+        // si algo falla después, este archivo no se vuelve a subir al reintentar
+        setPendingDocs(prev => prev.map(x => (x.id === d.id ? { ...x, uploaded: up } : x)));
+      }
+      const toSave: OrderFormData = {
+        ...formData,
+        custom_reference: normalizeManualRef(formData.custom_reference, refCode),
+        documents: [...(formData.documents ?? []), ...uploaded],
+      };
+      if (editingOrder) await updateOrder(editingOrder.id, toSave);
+      else await addOrder(toSave, { id: orderId });
+      leavingRef.current = true;
+      setChanges(null);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
+    } catch (e) {
+      setChanges(null);
+      Alert.alert('No se pudo guardar', `${(e as Error).message}\n\nNo se ha perdido nada: tus cambios siguen en el formulario.`);
+    } finally {
+      setSaving(false);
+    }
+  }, [saving, editingOrder, pendingDocs, formData, refCode, updateOrder, addOrder, router, currentUser]);
 
   const handleSubmit = useCallback(async () => {
     if (Object.keys(errors).length) {
@@ -448,25 +648,18 @@ export default function OrderFormScreen() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
-
     if (saving) return;
-    setSaving(true);
-    const toSave = { ...formData, custom_reference: normalizeManualRef(formData.custom_reference, refCode) };
-    try {
-      if (editingOrder) {
-        await updateOrder(editingOrder.id, toSave);
-      } else {
-        await addOrder(toSave);
-      }
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (router.canGoBack()) router.back();
-      else router.replace('/');
-    } catch (e) {
-      Alert.alert('No se pudo guardar', (e as Error).message);
-    } finally {
-      setSaving(false);
+    if (editingOrder) {
+      // Antes de guardar un pedido que ya existe, se enseña qué cambia
+      const toSave = { ...formData, custom_reference: normalizeManualRef(formData.custom_reference, refCode) };
+      const list = diffOrder(editingOrder, toSave, { manufacturers, newDocuments: pendingDocs.map(d => ({ name: d.name, kind: d.kind })), grandTotal: totals.grandTotal });
+      // Por si cambió algo que el resumen no sabe describir: nunca impedir guardar
+      if (!list.length && dirty) list.push({ section: 'Pedido', label: 'Otros datos del pedido', before: 'Como estaban', after: 'Cambiados' });
+      setChanges(list);
+      return;
     }
-  }, [formData, errors, editingOrder, addOrder, updateOrder, router, saving, refCode]);
+    await persist();
+  }, [formData, errors, editingOrder, saving, refCode, manufacturers, pendingDocs, totals.grandTotal, persist, dirty]);
 
   const docsList = [
     formData.customer.numero_referencia_pedido && `Pedido ${formData.customer.numero_referencia_pedido}`,
@@ -500,6 +693,45 @@ export default function OrderFormScreen() {
       </View>
       <FormField label="Condiciones de entrega" value={formData.customer.condiciones_entrega} onChangeText={(v) => updateCustomer('condiciones_entrega', v)} multiline placeholder="Ej.: 3-4 semanas, portes pagados" />
       <FormField label="Condiciones de pago" value={formData.customer.condiciones_pago} onChangeText={(v) => updateCustomer('condiciones_pago', v)} multiline placeholder="Ej.: transferencia a 30 días" />
+    </FormSection>
+  );
+
+  // Ordenador ancho con archivos: el documento a la izquierda y el formulario a la derecha (como en el lector)
+  const navWidth = width >= NAV_FULL_MIN ? NAV_WIDTH_FULL : width >= NAV_SIDE_MIN ? NAV_WIDTH_COMPACT : 0;
+  const canSplit = Platform.OS === 'web' && width >= 1440 && !compact;
+  const split = canSplit && fileEntries.length > 0 && !panelHidden;
+  const panelWidth = Math.round(Math.min(680, Math.max(420, (width - navWidth) * 0.4)));
+  const wideForm = wideScreen && !split;
+  const productTable = tableScreen && !split;
+  // Ancho útil de la columna de productos: con sitio, el seguimiento de cada producto va en dos columnas
+  const areaW = width - navWidth;
+  const formColW = (split ? Math.min(980, areaW - panelWidth - pad) : Math.min(PAGE_MAX, areaW)) - pad * 2;
+  const cardWide = (wideForm ? ((formColW - 20) * 1.9) / 2.9 : formColW) >= 820;
+  const bigScanVisible = DOC_READ_SUPPORTED && !editingOrder && !scan && fileEntries.length === 0;
+
+  const filesSection = (
+    <FormSection
+      title={fileEntries.length ? `Archivos del pedido · ${fileEntries.length}` : 'Archivos del pedido'}
+      subtitle="Oferta, proforma, factura o albarán. Se guardan con el pedido al pulsar «Guardar»."
+      icon={Paperclip}
+      action={
+        canSplit && panelHidden && fileEntries.length > 0 ? (
+          <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.addBtn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft }]} onPress={() => setPanelHidden(false)} accessibilityRole="button" testID="files-panel-show">
+            <Eye size={14} color={colors.primary} />
+            <Text style={[styles.addBtnText, { color: colors.primary }]}>Ver al lado</Text>
+          </Pressable>
+        ) : undefined
+      }
+    >
+      <FilesList
+        entries={fileEntries}
+        onKind={setFileKind}
+        onRemove={removeFile}
+        onView={key => (split ? setPanelKey(key) : setViewKey(key))}
+        onAttach={() => void handleAttach()}
+        onRead={DOC_READ_SUPPORTED && !bigScanVisible ? handleScanAction : undefined}
+        busy={attaching || !!scan}
+      />
     </FormSection>
   );
 
@@ -564,8 +796,15 @@ export default function OrderFormScreen() {
         style={{ flex: 1 }}
         keyboardVerticalOffset={100}
       >
+        <View style={styles.splitRow}>
+        {split && (
+          <View style={[styles.splitPanel, { width: panelWidth + pad, paddingLeft: pad }]}>
+            <FilesPanel entries={fileEntries} activeKey={panelKey} onSelect={setPanelKey} onHide={() => setPanelHidden(true)} width={panelWidth} />
+          </View>
+        )}
         <ScrollView
-          contentContainerStyle={[styles.scrollContent, { maxWidth: PAGE_MAX, alignSelf: 'center' as const, width: '100%' as any, paddingHorizontal: pad }]}
+          style={{ flex: 1 }}
+          contentContainerStyle={[styles.scrollContent, { maxWidth: split ? 980 : PAGE_MAX, alignSelf: 'center' as const, width: '100%' as any, paddingHorizontal: pad }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -613,7 +852,7 @@ export default function OrderFormScreen() {
             </View>
           )}
 
-          {DOC_READ_SUPPORTED && !editingOrder && !scan && !docPreview && (
+          {bigScanVisible && (
             <Pressable
               onPress={handleScanAction}
               style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [styles.scanBtn, { backgroundColor: hovered || pressed ? colors.primarySoftAlt : colors.primarySoft }]}
@@ -626,7 +865,7 @@ export default function OrderFormScreen() {
               </View>
               <View style={styles.scanBtnTextWrap}>
                 <Text style={[styles.scanBtnTitle, { color: colors.text }]}>Rellenar desde PDF o foto</Text>
-                <Text style={[styles.scanBtnSubtitle, { color: colors.textSecondary }]}>Sube la oferta, proforma o factura y se rellena solo. Se lee en tu dispositivo.</Text>
+                <Text style={[styles.scanBtnSubtitle, { color: colors.textSecondary }]}>Sube la oferta, proforma o factura y se rellena solo. Se lee en tu dispositivo y el archivo se guarda con el pedido.</Text>
               </View>
               <ChevronRight size={18} color={colors.primary} />
             </Pressable>
@@ -635,8 +874,6 @@ export default function OrderFormScreen() {
           <Text style={[styles.legend, { color: colors.textSecondary }]}>
             Los campos con <Text style={{ color: colors.error }}>*</Text> son obligatorios.
           </Text>
-
-          {docPreview && <DocPreviewPanel doc={docPreview} onRemove={() => setDocPreview(null)} />}
 
           {(() => {
             // ---------- Pedido: fabricante, año, ref. manual y estado
@@ -745,7 +982,7 @@ export default function OrderFormScreen() {
                   <FormField label="Contacto" value={formData.customer.contacto} onChangeText={(v) => updateCustomer('contacto', v)} grid autoComplete="name" />
                   <FormField label="Departamento" value={formData.customer.departamento} onChangeText={(v) => updateCustomer('departamento', v)} grid />
                   <FormField label="Nº pedido del cliente" value={formData.customer.numero_referencia_pedido} onChangeText={(v) => updateCustomer('numero_referencia_pedido', v)} grid />
-                  <FormField label="Dirección" value={formData.customer.direccion_1} onChangeText={(v) => updateCustomer('direccion_1', v)} placeholder="Calle y número" autoComplete="street-address" grid />
+                  <FormField label="Dirección de facturación" value={formData.customer.direccion_1} onChangeText={(v) => updateCustomer('direccion_1', v)} placeholder="Calle y número" autoComplete="street-address" grid />
                   <FormField label="Dirección (2)" value={formData.customer.direccion_2} onChangeText={(v) => updateCustomer('direccion_2', v)} placeholder="Piso, nave, población…" grid />
                   <FormField label="Código postal" value={formData.customer.codigo_postal} onChangeText={(v) => updateCustomer('codigo_postal', v)} keyboardType="number-pad" autoComplete="postal-code" grid />
                   <FormField label="Provincia" value={formData.customer.provincia} onChangeText={(v) => updateCustomer('provincia', v)} grid />
@@ -755,6 +992,42 @@ export default function OrderFormScreen() {
                   <FormField label="Teléfono 2" value={formData.customer.telefono_2} onChangeText={(v) => updateCustomer('telefono_2', v)} keyboardType="phone-pad" grid />
                   <FormField label="Email" value={formData.customer.email} onChangeText={(v) => updateCustomer('email', v.trim())} keyboardType="email-address" autoCapitalize="none" autoComplete="email" hint={warnings.email} grid />
                 </View>
+                {/* Dirección de entrega: solo si es distinta de la de facturación */}
+                <Pressable
+                  onPress={toggleDelivery}
+                  style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.checkRow, { borderColor: showDelivery ? colors.primary : colors.border, backgroundColor: hovered ? colors.fill : 'transparent' }]}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: showDelivery }}
+                  testID="delivery-toggle"
+                >
+                  <View style={[styles.checkBox, showDelivery ? { backgroundColor: colors.primary, borderColor: colors.primary } : { borderColor: colors.textTertiary }]}>
+                    {showDelivery && <Check size={15} color="#FFFFFF" strokeWidth={3} />}
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={[styles.checkTitle, { color: colors.text }]}>Se entrega en otra dirección</Text>
+                    <Text style={[styles.help, { color: colors.textSecondary }]}>
+                      {showDelivery ? 'Si la quitas, se borran estos datos de entrega.' : 'Si no la marcas, se entrega en la dirección de facturación.'}
+                    </Text>
+                  </View>
+                </Pressable>
+                {showDelivery && (
+                  <View style={[styles.deliveryBox, { borderColor: colors.border, backgroundColor: colors.background }]} testID="delivery-fields">
+                    <View style={styles.deliveryHead}>
+                      <Truck size={16} color={colors.textSecondary} />
+                      <Text style={[styles.checkTitle, { color: colors.text }]}>Dirección de entrega</Text>
+                    </View>
+                    <View style={styles.fieldGrid}>
+                      <FormField label="Empresa o destinatario" value={formData.customer.entrega_nombre ?? ''} onChangeText={(v) => updateCustomer('entrega_nombre', v)} placeholder={formData.customer.nombre_empresa || 'Quién recibe'} grid testID="delivery-name" />
+                      <FormField label="Persona que recibe" value={formData.customer.entrega_contacto ?? ''} onChangeText={(v) => updateCustomer('entrega_contacto', v)} grid />
+                      <FormField label="Teléfono de entrega" value={formData.customer.entrega_telefono ?? ''} onChangeText={(v) => updateCustomer('entrega_telefono', v)} keyboardType="phone-pad" grid />
+                      <FormField label="Dirección de entrega" value={formData.customer.entrega_direccion_1 ?? ''} onChangeText={(v) => updateCustomer('entrega_direccion_1', v)} placeholder="Calle y número" grid testID="delivery-address" />
+                      <FormField label="Dirección de entrega (2)" value={formData.customer.entrega_direccion_2 ?? ''} onChangeText={(v) => updateCustomer('entrega_direccion_2', v)} placeholder="Piso, nave, población…" grid />
+                      <FormField label="Código postal" value={formData.customer.entrega_codigo_postal ?? ''} onChangeText={(v) => updateCustomer('entrega_codigo_postal', v)} keyboardType="number-pad" grid />
+                      <FormField label="Provincia" value={formData.customer.entrega_provincia ?? ''} onChangeText={(v) => updateCustomer('entrega_provincia', v)} grid />
+                      <FormField label="País" value={formData.customer.entrega_pais ?? ''} onChangeText={(v) => updateCustomer('entrega_pais', v)} grid />
+                    </View>
+                  </View>
+                )}
               </FormSection>
             );
 
@@ -788,7 +1061,8 @@ export default function OrderFormScreen() {
                     {formData.items.map((item, index) => {
                       const calc = calculateItemTotals(item);
                       return (
-                        <View key={index} style={[styles.tRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider }]}>
+                        <View key={index} style={index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider }} testID={`item-row-${index}`}>
+                        <View style={styles.tRow}>
                           <View style={styles.tQty}>
                             <NumberFormField bare align="center" label="Cantidad" required value={item.quantity} onChangeValue={(n) => updateItem(index, 'quantity', n)} integer emptyValue={1} error={err(`item_qty_${index}`)} />
                           </View>
@@ -817,6 +1091,10 @@ export default function OrderFormScreen() {
                               </Pressable>
                             )}
                           </View>
+                        </View>
+                        <View style={styles.tSub}>
+                          <ItemTrackingEditor wide item={item} index={index} onChange={(p) => updateItemTracking(index, p)} />
+                        </View>
                         </View>
                       );
                     })}
@@ -854,6 +1132,7 @@ export default function OrderFormScreen() {
                               </Text>
                             )}
                           </View>
+                          <ItemTrackingEditor wide={cardWide} item={item} index={index} onChange={(p) => updateItemTracking(index, p)} />
                         </View>
                       );
                     })}
@@ -909,6 +1188,7 @@ export default function OrderFormScreen() {
               // Ordenador: cliente y productos a la izquierda; pedido, total y guardar a la derecha (fijos al desplazarse)
               <View style={styles.formCols}>
                 <View style={styles.formMain}>
+                  {filesSection}
                   {clienteSection}
                   {documentsSection}
                   {productosSection}
@@ -999,6 +1279,7 @@ export default function OrderFormScreen() {
             ) : (
               <>
                 {pedidoSection}
+                {filesSection}
                 {clienteSection}
                 {productosSection}
                 <FormSection
@@ -1085,6 +1366,7 @@ export default function OrderFormScreen() {
             );
           })()}
         </ScrollView>
+        </View>
         {!compact && !wideForm && (
         <View style={[styles.saveBar, { borderTopColor: colors.divider, paddingBottom: 10 + insets.bottom, paddingHorizontal: pad }, glass(colors.headerBackground, 24)]}>
           <View style={[styles.saveBarInner, { maxWidth: PAGE_MAX - pad * 2 }]}>
@@ -1105,6 +1387,8 @@ export default function OrderFormScreen() {
         </View>
         )}
       </KeyboardAvoidingView>
+      <FileViewerModal entry={fileEntries.find(e => e.key === viewKey) ?? null} onClose={() => setViewKey(null)} />
+      <ChangesReview visible={!!changes} changes={changes ?? []} saving={saving} onCancel={() => setChanges(null)} onConfirm={() => void persist()} />
       <SelectSheet
         visible={mfSheetOpen}
         title="Referencia de pedido"
@@ -1717,6 +2001,14 @@ const styles = StyleSheet.create({
   selectField: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 10, borderWidth: 1.5, paddingHorizontal: 12, marginBottom: 14 },
   selectText: { flex: 1, minWidth: 0, fontSize: 16, letterSpacing: -0.2 },
   formCols: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
+  splitRow: { flex: 1, flexDirection: 'row' },
+  splitPanel: { paddingTop: 16, paddingBottom: 16 },
+  tSub: { paddingHorizontal: 12, paddingBottom: 12 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginTop: 4, minHeight: 52 },
+  checkBox: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  checkTitle: { fontSize: 15, fontWeight: '600' as const },
+  deliveryBox: { borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 10, gap: 8 },
+  deliveryHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
   formMain: { flex: 1.9, minWidth: 0 },
   formSide: { flex: 1, minWidth: 320, maxWidth: 440 },
   totalsHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },

@@ -31,6 +31,7 @@ function normalizeOrder(row: any): Order {
     expected_date: row.expected_date ?? null,
     owner: row.owner ?? '',
     next_action: row.next_action ?? '',
+    documents: Array.isArray(row.documents) ? row.documents : [],
   } as Order;
 }
 
@@ -179,13 +180,14 @@ export const [DataProvider, useData] = createContextHook(() => {
 
   // ---------- Pedidos ----------
 
-  const addOrder = useCallback(async (formData: OrderFormData): Promise<Order> => {
+  /** Crea un pedido. `opts.id` permite fijar el id antes (para subir antes sus archivos a su carpeta). */
+  const addOrder = useCallback(async (formData: OrderFormData, opts?: { id?: string }): Promise<Order> => {
     const manufacturer = manufacturers.find(m => m.id === formData.manufacturer_id);
     if (!manufacturer) throw new Error('Selecciona una referencia de pedido válida');
     await ensureYear(formData.year);
     const now = new Date().toISOString();
     const created = await insertOrderWithReference({
-      id: generateId(),
+      id: opts?.id || generateId(),
       custom_reference: formData.custom_reference.trim(),
       manufacturer_id: manufacturer.id,
       manufacturer_name: manufacturer.name,
@@ -196,6 +198,7 @@ export const [DataProvider, useData] = createContextHook(() => {
       expected_date: formData.expected_date || null,
       owner: (formData.owner ?? '').trim(),
       next_action: (formData.next_action ?? '').trim(),
+      documents: formData.documents ?? [],
       ...computeTotals(formData),
       created_at: now,
       updated_at: now,
@@ -224,6 +227,8 @@ export const [DataProvider, useData] = createContextHook(() => {
       next_action: (formData.next_action ?? '').trim(),
       ...computeTotals(formData),
     };
+    // Los archivos solo se tocan si el formulario los trae (así nada antiguo los vacía por error)
+    if (formData.documents) changes.documents = formData.documents;
 
     // Si cambia el fabricante o el año, la referencia pasa a la serie correcta
     const seriesChanged = !existing || existing.manufacturer_id !== manufacturer.id || existing.year !== formData.year;
@@ -351,6 +356,8 @@ export const [DataProvider, useData] = createContextHook(() => {
       // Se mantiene el responsable; la fecha prevista y la siguiente acción son del pedido original
       expected_date: null,
       next_action: '',
+      // los archivos (proforma, factura…) son del pedido original
+      documents: [],
       created_at: now,
       updated_at: now,
     }, code, year);

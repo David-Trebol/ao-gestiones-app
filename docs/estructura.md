@@ -15,6 +15,8 @@ expo/
     (tabs)/suppliers/      Fabricantes reales (tabla suppliers); su registro por producto está en components/SupplierLogSheet.tsx
     (tabs)/settings/       Ajustes: perfil, tema, resumen, usuarios (admin), cambiar contraseña, borrar todo
   components/              StatusBadge, SelectSheet, DocumentReview, DateField, WebAlertHost (Alert en web), home/OrdersDashboard…
+    editor/                piezas del editor del pedido: ItemTrackingEditor (estado, fabricante y registro de cada producto),
+                           OrderFiles (archivos del pedido, visor a pantalla completa y panel al lado), ChangesReview (resumen antes de guardar)
   contexts/                AuthContext (sesión, perfil, usuarios), DataContext (todas las lecturas y escrituras), ThemeContext
   constants/               colors.ts (paleta claro/oscuro), theme.ts (tipos, radios, sombras), animation.ts, navigation.ts
   utils/
@@ -22,6 +24,8 @@ expo/
     orderFilters.ts        filtros, orden, reglas de «requieren atención» y retrasos
     docread/               lectura local de documentos (ver abajo)
     exportExcel.ts         exportar a .xlsx (rama fase-1-estructura)
+    orderDocuments.ts      subir, descargar y preparar los archivos del pedido (Storage, cubo order-documents)
+    orderDiff.ts           lista de cambios «antes → ahora» que se enseña antes de guardar
   public/vendor/           pdf.js y tesseract (núcleo, worker e idioma «spa») servidos por la propia web
 tools/                     pruebas (ver «Pruebas»)
 docs/PLAN.md               plan por fases, estado y decisiones pendientes

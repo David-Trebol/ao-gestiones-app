@@ -1,4 +1,4 @@
-// Simulador mínimo de Supabase (Auth + PostgREST + Functions) para probar la interfaz en local
+// Simulador mínimo de Supabase (Auth + PostgREST + Functions + Storage) para probar la interfaz en local
 const B64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const USER = { id: '11111111-1111-1111-1111-111111111111', email: 'admin@ao-gestiones.test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
 const TOKEN = `${B64({ alg: 'HS256', typ: 'JWT' })}.${B64({ sub: USER.id, email: USER.email, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 36000 })}.sig`;
@@ -7,7 +7,9 @@ exports.PASSWORD = 'ClaveSegura123';
 exports.createMock = () => {
   const db = {
     profiles: [{ id: USER.id, email: USER.email, display_name: 'David', role: 'admin', active: true, created_at: new Date().toISOString() }],
-    years: [], manufacturers: [], orders: [], suppliers: [],
+    years: [], manufacturers: [], orders: [], suppliers: [], order_history: [],
+    // Archivos subidos: 'bucket/ruta' → { buf, type }
+    storage: {},
   };
   const calls = [];
   const pk = { years: 'year' };
@@ -29,6 +31,23 @@ exports.createMock = () => {
     }
     return rows;
   };
+  // Saca el archivo de un envío multipart (así sube supabase-js un Blob)
+  const fileFromMultipart = (buf, contentType) => {
+    const bm = /boundary="?([^";]+)"?/i.exec(contentType || '');
+    if (!bm || !buf) return null;
+    const sep = Buffer.from('--' + bm[1]);
+    let pos = buf.indexOf(sep);
+    while (pos !== -1) {
+      const next = buf.indexOf(sep, pos + sep.length);
+      if (next === -1) break;
+      const part = buf.subarray(pos + sep.length + 2, next - 2);
+      const headEnd = part.indexOf('\r\n\r\n');
+      const head = part.subarray(0, headEnd).toString();
+      if (/filename=/i.test(head)) return { buf: Buffer.from(part.subarray(headEnd + 4)), type: (/content-type:\s*([^\r\n]+)/i.exec(head) || [])[1] || 'application/octet-stream' };
+      pos = next;
+    }
+    return null;
+  };
   const handler = async (route) => {
     const req = route.request(); const url = new URL(req.url()); const method = req.method(); const path = url.pathname;
     const raw = req.postData();
@@ -45,6 +64,28 @@ exports.createMock = () => {
     if (path === '/auth/v1/logout') return route.fulfill({ status: 204, headers: cors });
     if (path.startsWith('/functions/v1/setup-admin')) return json(200, { needsSetup: false });
     if (path.startsWith('/functions/v1/extract-order')) return json(503, { error: 'La lectura con IA aún no está activada: falta configurar la clave de IA en el servidor.' });
+    const sm = path.match(/^\/storage\/v1\/object\/([^/]+)\/(.+)$/);
+    if (sm) {
+      const key = `${sm[1]}/${decodeURIComponent(sm[2])}`;
+      if (method === 'POST' || method === 'PUT') {
+        if (method === 'POST' && db.storage[key] && req.headers()['x-upsert'] !== 'true') return json(400, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' });
+        const ct = req.headers()['content-type'] || '';
+        // Playwright no deja leer el contenido de un Blob enviado en multipart: si no llega, se apunta igual
+        // y al descargarlo se sirve el archivo que la prueba indique en mock.uploadFallback
+        const raw = req.postDataBuffer();
+        const part = fileFromMultipart(raw, ct);
+        const file = (part && part.buf.length ? part : null) || (!raw || !raw.length || ct.startsWith('multipart/') ? { buf: null, type: 'application/octet-stream', bodyHidden: true, rawLength: raw ? raw.length : 0 } : { buf: raw || Buffer.alloc(0), type: ct || 'application/octet-stream' });
+        db.storage[key] = file;
+        return json(200, { Key: key, Id: key });
+      }
+      if (method === 'GET') {
+        const o = db.storage[key];
+        if (!o) return json(400, { statusCode: '404', error: 'not_found', message: 'Object not found' });
+        const fb = o.buf ? null : api.uploadFallback;
+        return route.fulfill({ status: 200, headers: { ...cors, 'content-type': fb ? fb.type : o.type }, body: o.buf || (fb ? fb.buf : Buffer.alloc(0)) });
+      }
+      return json(405, {});
+    }
     const m = path.match(/^\/rest\/v1\/(\w+)/);
     if (!m) return json(404, { message: 'not mocked ' + path });
     const table = m[1]; const params = [...url.searchParams.entries()];
@@ -76,7 +117,10 @@ exports.createMock = () => {
     }
     if (method === 'PATCH') {
       const target = applyFilters(rows, params);
-      target.forEach(r => { Object.assign(r, body); if (table === 'orders') r.updated_at = new Date().toISOString(); });
+      target.forEach(r => {
+        if (table === 'orders') db.order_history.push({ id: db.order_history.length + 1, order_id: r.id, action: 'update', snapshot: JSON.parse(JSON.stringify(r)), changed_by: USER.id, changed_by_name: 'David', changed_at: new Date().toISOString() });
+        Object.assign(r, body); if (table === 'orders') r.updated_at = new Date().toISOString();
+      });
       if (!prefer.includes('return=representation')) return route.fulfill({ status: 204, headers: cors });
       return json(200, single ? target[0] : target);
     }
@@ -88,5 +132,6 @@ exports.createMock = () => {
     }
     return json(405, {});
   };
-  return { db, calls, handler };
+  const api = { db, calls, handler, uploadFallback: null };
+  return api;
 };

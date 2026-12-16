@@ -59,7 +59,8 @@ const check = (n, ok, x = '') => results.push((ok ? 'OK  ' : 'FAIL') + ' ' + n +
     await p.getByTestId('edit-order-btn').click(); await w(1800);
     await p.locator('input[type="date"]').first().fill('2027-01-15'); await w(300);
     await p.getByLabel('Responsable', { exact: true }).fill('Laura'); await p.getByLabel('Siguiente acción', { exact: true }).fill('Enviar proforma');
-    await p.getByTestId('submit-order-btn').click(); await w(2200);
+    await p.getByTestId('submit-order-btn').click(); await w(800);
+    await p.getByTestId('changes-confirm').click(); await w(2200);
     const o2 = mock.db.orders.find(o => o.id === 'o2');
     check(`${tag} guarda fecha prevista, responsable y siguiente acción`, o2.expected_date === '2027-01-15' && o2.owner === 'Laura' && o2.next_action === 'Enviar proforma', `${o2.expected_date} ${o2.owner} ${o2.next_action}`);
     check(`${tag} no toca otros datos al guardar`, o2.reference_number === 'ACM-2026-002' && o2.total_with_vat > 0 && o2.customer.nombre_empresa === 'Instalaciones López');

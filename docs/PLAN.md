@@ -88,6 +88,14 @@ Pedido del propietario: más color y aprovechar el ancho; que la referencia y lo
 - [ ] Revisar estados vacíos, de carga y de error.
 - [ ] Importes siempre con punto de miles (2.670,47 €) **si el propietario lo aprueba**.
 
+## Rediseño de pedidos (pedido el 16/12/2026)
+
+El propietario quiere que la ficha sea **solo para ver** (que nada se cambie sin querer) y que todo se edite en un **editor completo**. Decidido con él: guardar los archivos del pedido, dirección de entrega opcional, historial de cambios con «restaurar» e IVA visible sin cambiar fórmulas.
+
+- [x] **Parte 1 · Editor completo** (rama `editor-pedido`, vista previa antes de publicar): estado, fabricante y registro de cada producto; dirección de entrega; archivos del pedido (se suben al guardar; en ordenador ≥1440 px se ven al lado del formulario); resumen «antes → ahora» antes de guardar; aviso al salir sin guardar. Base de datos: `orders.documents`, cubo `order-documents`, `order_history`.
+- [ ] **Parte 2 · Ficha de solo lectura**: todo a la vista sin pulsar nada (también el registro con el fabricante), mejor uso del espacio, «Editar» por bloque que abre el editor en esa parte, «Con IVA 21 %» / «Sin IVA», archivos e historial de cambios con «restaurar». Duplicar y Eliminar en el menú «…» con confirmación.
+- [ ] **Parte 3 · Pantalla principal** (se mantiene la vista «Por año / referencia», que le gusta).
+
 ## Fase 4 · Propuestas de negocio (solo con aprobación)
 
 - [ ] Fichas de clientes reutilizables (hoy el cliente se copia en cada pedido).

@@ -222,6 +222,46 @@ export interface ReadInput {
   name?: string;
 }
 
+/**
+ * Dibuja las páginas de un archivo guardado (PDF o imagen) para verlo dentro de la app,
+ * sin leer su texto. Máximo `maxPages` páginas.
+ */
+export async function renderPreviews(blob: Blob, maxPages = 20): Promise<{ previews: string[]; aspects: number[]; totalPages: number }> {
+  const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
+  const isPdf = head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46; // %PDF
+  const previews: string[] = [];
+  const aspects: number[] = [];
+  if (isPdf) {
+    const pdfjsLib = await getPdfJs();
+    let pdf: any;
+    try {
+      pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+    } catch (e: any) {
+      if (e?.name === 'PasswordException') throw new DocReadError('El PDF está protegido con contraseña: descárgalo para abrirlo.');
+      throw new DocReadError('El PDF está dañado o no se puede abrir.');
+    }
+    const n = Math.min(pdf.numPages, maxPages);
+    for (let p = 1; p <= n; p++) {
+      const page = await pdf.getPage(p);
+      const viewport = page.getViewport({ scale: 1.6 });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      const cctx = canvas.getContext('2d')!;
+      cctx.fillStyle = '#fff';
+      cctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: cctx, viewport }).promise;
+      previews.push(canvasToPreview(canvas, 1400));
+      aspects.push(canvas.width / canvas.height);
+    }
+    return { previews, aspects, totalPages: pdf.numPages };
+  }
+  const canvas = await blobToCanvas(blob);
+  previews.push(canvasToPreview(canvas, 1400));
+  aspects.push(canvas.width / canvas.height);
+  return { previews, aspects, totalPages: 1 };
+}
+
 export async function readDocument(
   input: ReadInput,
   ctx: ParseContext,

@@ -66,7 +66,10 @@ const check = (name, ok, extra = '') => { results.push((ok ? 'OK  ' : 'FAIL') + 
   await p.getByTestId('edit-order-btn').click(); await wait(1800);
   await p.getByLabel('Empresa', { exact: true }).first().fill('Cliente Editado SL');
   await p.getByTestId('manufacturer-select').click(); await wait(500); await p.getByText('TechParts Global (TPG)').last().click(); await wait(400);
-  await p.getByTestId('submit-order-btn').click(); await wait(2500);
+  // Al guardar una edición sale primero el resumen de cambios
+  await p.getByTestId('submit-order-btn').click(); await wait(800);
+  check('resumen de cambios antes de guardar', /Referencia de pedido/.test(await p.getByTestId('changes-review').innerText()) && db().orders[0].customer.nombre_empresa !== 'Cliente Editado SL');
+  await p.getByTestId('changes-confirm').click(); await wait(2500);
   o = db().orders[0];
   check('editar cliente', o.customer.nombre_empresa === 'Cliente Editado SL');
   check('cambiar fabricante re-numera referencia a TPG-2026-001', o.reference_number === 'TPG-2026-001' && o.manufacturer_code === 'TPG', o.reference_number);

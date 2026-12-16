@@ -19,6 +19,59 @@ export interface Customer {
   condiciones_pago: string;
   numero_factura: string;
   numero_recibo: string;
+  /**
+   * Dirección de entrega (opcional, 16/12/2026). Si está vacía, se entrega en la dirección
+   * de facturación (la de arriba). Se guarda dentro de `customer`, sin cambiar la tabla.
+   */
+  entrega_nombre?: string;
+  entrega_contacto?: string;
+  entrega_telefono?: string;
+  entrega_direccion_1?: string;
+  entrega_direccion_2?: string;
+  entrega_codigo_postal?: string;
+  entrega_provincia?: string;
+  entrega_pais?: string;
+}
+
+/** Campos de la dirección de entrega, en el orden en que se muestran */
+export const DELIVERY_KEYS = [
+  'entrega_nombre',
+  'entrega_contacto',
+  'entrega_telefono',
+  'entrega_direccion_1',
+  'entrega_direccion_2',
+  'entrega_codigo_postal',
+  'entrega_provincia',
+  'entrega_pais',
+] as const;
+export type DeliveryKey = (typeof DELIVERY_KEYS)[number];
+
+/** Tipo de documento guardado con un pedido */
+export type OrderDocKind = 'oferta' | 'proforma' | 'pedido' | 'factura' | 'albaran' | 'otro';
+
+/** Documento guardado con el pedido (el archivo está en el almacenamiento «order-documents») */
+export interface OrderDocument {
+  id: string;
+  /** nombre original del archivo */
+  name: string;
+  /** ruta dentro del almacenamiento: <id del pedido>/<id>-<nombre> */
+  path: string;
+  mime: string;
+  size: number;
+  kind: OrderDocKind;
+  uploaded_at: string;
+  uploaded_by?: string;
+}
+
+/** Copia de cómo estaba un pedido antes de un cambio o un borrado (tabla order_history) */
+export interface OrderHistoryEntry {
+  id: number;
+  order_id: string;
+  action: 'update' | 'delete';
+  snapshot: Order;
+  changed_by: string | null;
+  changed_by_name: string | null;
+  changed_at: string;
 }
 
 /** Estado de cada producto dentro del pedido (opcional; sin valor = sin empezar) */
@@ -99,6 +152,9 @@ export interface Order {
   expected_date: string | null;
   owner: string;
   next_action: string;
+  /** Documentos guardados (proforma, factura, albarán…); lista vacía si no hay */
+  /** Archivos guardados con el pedido (los pedidos antiguos no tienen) */
+  documents?: OrderDocument[];
   created_at: string;
   updated_at: string;
 }
@@ -138,6 +194,8 @@ export interface OrderFormData {
   expected_date: string | null;
   owner: string;
   next_action: string;
+  /** Documentos ya guardados del pedido (los nuevos se suben al pulsar «Guardar») */
+  documents?: OrderDocument[];
 }
 
 export interface OrderFormItem extends ItemSupplierFields {
