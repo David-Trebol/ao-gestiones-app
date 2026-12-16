@@ -16,7 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 
 const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 
-function normalizeOrder(row: any): Order {
+export function normalizeOrder(row: any): Order {
   return {
     ...row,
     year: Number(row.year),

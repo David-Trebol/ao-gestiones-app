@@ -1,5 +1,5 @@
 // Fabricantes (proveedores reales) y registro por producto: alta/edición en «Fabricantes», elegir fabricante
-// en cada producto, registro pedido/recibido/pagado con fechas, la lista lo muestra y el formulario lo conserva.
+// en cada producto y registro pedido/recibido/pagado con fechas desde el editor; la ficha y la lista lo muestran.
 // También: «Fabricantes» antiguo se llama ahora «Referencias de pedido».
 const { chromium } = require('playwright');
 const { createMock, PASSWORD } = require('./mock');
@@ -53,62 +53,66 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} $
     check(`[${tag}] se edita un fabricante`, mock.db.suppliers[0].email === 'pedidos@pepito.es');
     await shot('lista');
 
-    // Ficha: elegir fabricante del producto 0
-    await p.goto(base + '/order-detail?orderId=o1', { waitUntil: 'networkidle' }); await wt(2500);
+    // Editor del pedido (la ficha ya no cambia nada): elegir el fabricante del producto 0
     const o1 = () => mock.db.orders.find(o => o.id === 'o1');
     const total0 = o1().total_with_vat;
-    await p.getByTestId('item-supplier-0').first().click(); await wt(700);
-    check(`[${tag}] al pulsar el fabricante se abre la ventana con la lista dentro`, await p.getByTestId('supplier-log-sheet').isVisible() && await p.getByTestId('supplier-inline-list').isVisible());
-    await p.getByTestId('supplier-option-' + sup.id).click(); await wt(1200);
-    check(`[${tag}] se elige el fabricante del producto`, o1().items[0].supplier_id === sup.id && o1().items[0].supplier_name === 'Suministros Pepito');
-    await p.getByTestId('supplier-log-close').click(); await wt(500);
-    check(`[${tag}] no cambia importes`, o1().total_with_vat === total0);
+    await p.goto(base + '/order-detail?orderId=o1', { waitUntil: 'networkidle' }); await wt(2200);
+    await p.getByTestId('edit-block-productos').first().click(); await wt(2800);
+    await p.getByTestId('edit-item-supplier-0').click(); await wt(700);
+    await p.getByText('Suministros Pepito', { exact: true }).last().click(); await wt(500);
+    check(`[${tag}] en el editor se elige el fabricante del producto`, /Suministros Pepito/.test(await p.getByTestId('edit-item-supplier-0').innerText()));
 
     // Registro: pedido → recibido → pagado
-    await p.getByTestId('item-log-0').first().click(); await wt(700);
-    check(`[${tag}] se abre el registro`, await p.getByTestId('supplier-log-sheet').isVisible());
     const add = async (type, date, note) => {
-      await p.getByTestId('supplier-type-' + type).click(); await wt(150);
-      await p.locator('[data-testid="supplier-log-sheet"] input[type="date"]').fill(date);
-      if (note) await p.getByTestId('supplier-note-input').fill(note);
-      await p.getByTestId('supplier-add-entry').click(); await wt(1000);
+      await p.getByTestId('edit-item-log-add-0').click(); await wt(300);
+      await p.getByTestId(`edit-item-log-type-0-${type}`).click(); await wt(150);
+      await p.locator('[data-testid="edit-item-log-form-0"] input[type="date"]').fill(date);
+      if (note) await p.getByTestId('edit-item-log-note-0').fill(note);
+      await p.getByTestId('edit-item-log-save-0').click(); await wt(400);
     };
+    const entries = () => p.locator('[data-testid^="edit-item-log-0-"]').count();
+    const tr0 = () => p.getByTestId('edit-item-tracking-0').innerText();
     await add('ordered', '2026-11-03', 'Pedido nº 55');
     await add('received', '2026-11-06');
     await add('paid', '2026-11-08', 'Transferencia');
-    const log = o1().items[0].supplier_log || [];
-    check(`[${tag}] el registro guarda los tres apuntes con fecha`, log.length === 3 && log.map(e => e.type).join() === 'ordered,received,paid' && log[0].date === '2026-11-03' && log[0].note === 'Pedido nº 55', JSON.stringify(log.map(e => [e.type, e.date])));
-    const stepTxt = await p.getByTestId('supplier-step-paid').innerText();
-    check(`[${tag}] los trámites muestran la fecha`, /08\/11\/2026/.test(stepTxt), stepTxt.replace(/\n/g, ' '));
-    // «Otro» sin nota no se guarda
-    await p.getByTestId('supplier-type-other').click(); await p.getByTestId('supplier-add-entry').click(); await wt(600);
-    check(`[${tag}] «Otro» pide una nota (aviso dentro de la ventana)`, (o1().items[0].supplier_log || []).length === 3 && await p.getByTestId('supplier-log-msg').isVisible());
-    // borrar un apunte (el más reciente arriba: pagado)
-    await p.getByTestId('supplier-entry-del-0').click(); await wt(400);
-    await p.getByTestId('supplier-entry-confirm-0').click(); await wt(1000);
-    check(`[${tag}] se puede borrar un apunte`, (o1().items[0].supplier_log || []).length === 2 && !(o1().items[0].supplier_log || []).some(e => e.type === 'paid'));
+    check(`[${tag}] el registro tiene los tres apuntes con su fecha`, (await entries()) === 3 && /08\/11\/2026/.test(await tr0()) && /Pedido nº 55/.test(await tr0()), (await tr0()).replace(/\n/g, ' | ').slice(0, 300));
+    // «Otro» sin nota no se apunta
+    await p.getByTestId('edit-item-log-add-0').click(); await wt(300);
+    await p.getByTestId('edit-item-log-type-0-other').click(); await p.getByTestId('edit-item-log-save-0').click(); await wt(400);
+    check(`[${tag}] «Otro» pide una nota`, (await entries()) === 3 && /Escribe en la nota/.test(await tr0()));
+    await p.getByTestId('edit-item-log-form-0').getByText('Cancelar', { exact: true }).click(); await wt(300);
+    // quitar un apunte (el más reciente arriba: pagado)
+    await p.getByTestId('edit-item-log-del-0-0').click(); await wt(400);
+    check(`[${tag}] se puede quitar un apunte`, (await entries()) === 2 && /Recibido/.test(await p.getByTestId('edit-item-log-0-0').innerText()));
     await add('payment_pending', '2026-11-07');
-    check(`[${tag}] se apunta «Pendiente de pago»`, (o1().items[0].supplier_log || []).some(e => e.type === 'payment_pending' && e.date === '2026-11-07'));
-    check(`[${tag}] la ventana marca pendiente de pago`, /Pendiente de pago/.test(await p.getByTestId('supplier-step-paid').innerText()));
+    check(`[${tag}] se apunta «Pendiente de pago»`, /Pendiente de pago/.test(await p.getByTestId('edit-item-log-0-0').innerText()));
     await shot('registro');
-    await p.getByTestId('supplier-log-close').click(); await wt(500);
-    const logTxt = await p.getByTestId('item-log-0').first().innerText();
-    check(`[${tag}] el bloque muestra recibido y el pago pendiente`, /Recibido\s*06\/11/.test(logTxt) && await p.getByTestId('item-paypend-0').first().isVisible(), logTxt.replace(/\n/g, ' '));
 
-    // Producto 1: fabricante nuevo desde la ficha
-    await p.getByTestId('item-supplier-1').first().click(); await wt(700);
-    await p.getByTestId('supplier-new').click(); await wt(500);
-    await p.getByTestId('new-supplier-input').fill('Importaciones Lola');
-    await p.getByTestId('new-supplier-save').click(); await wt(1500);
-    check(`[${tag}] se crea un fabricante desde el producto`, mock.db.suppliers.some(x => x.name === 'Importaciones Lola') && o1().items[1].supplier_name === 'Importaciones Lola');
-    await p.getByTestId('supplier-log-close').click(); await wt(400);
+    // Producto 1: fabricante nuevo desde el editor
+    await p.getByTestId('edit-item-supplier-1').click(); await wt(600);
+    await p.getByText('+ Nuevo fabricante…', { exact: true }).first().click(); await wt(400);
+    await p.getByTestId('edit-item-newsupplier-input-1').fill('Importaciones Lola');
+    await p.getByTestId('edit-item-newsupplier-save-1').click(); await wt(1500);
+    check(`[${tag}] se crea un fabricante desde el producto`, mock.db.suppliers.some(x => x.name === 'Importaciones Lola') && /Importaciones Lola/.test(await p.getByTestId('edit-item-supplier-1').innerText()));
+    check(`[${tag}] antes de guardar, el pedido no ha cambiado`, !o1().items[0].supplier_id && !(o1().items[0].supplier_log || []).length);
+
+    // Guardar: resumen y confirmar
+    await p.getByTestId('submit-order-btn').click(); await wt(1200);
+    const rv = await p.getByTestId('changes-review').innerText();
+    check(`[${tag}] el resumen enseña fabricantes y apuntes nuevos`, /Suministros Pepito/.test(rv) && /Importaciones Lola/.test(rv) && /Registro: apunte nuevo/.test(rv), rv.replace(/\n/g, ' | ').slice(0, 300));
+    await p.getByTestId('changes-confirm').click(); await wt(2800);
+    const log = o1().items[0].supplier_log || [];
+    check(`[${tag}] se guardan fabricante y registro`, o1().items[0].supplier_id === sup.id && o1().items[0].supplier_name === 'Suministros Pepito' && o1().items[1].supplier_name === 'Importaciones Lola' && log.length === 3 && log.some(e => e.type === 'ordered' && e.date === '2026-11-03' && e.note === 'Pedido nº 55') && log.some(e => e.type === 'payment_pending' && e.date === '2026-11-07'), JSON.stringify(log.map(e => [e.type, e.date])));
+    check(`[${tag}] no cambia importes`, o1().total_with_vat === total0);
+
+    // La ficha lo enseña todo sin pulsar
+    check(`[${tag}] al guardar vuelve a la ficha`, p.url().includes('/order-detail'), p.url());
+    const supTxt = await p.getByTestId('item-supbox-0').first().innerText();
+    check(`[${tag}] la ficha muestra recibido y el pago pendiente`, /Recibido\s*06\/11/.test(supTxt) && await p.getByTestId('item-paypend-0').first().isVisible(), supTxt.replace(/\n/g, ' '));
+    const logTxt = await p.getByTestId('item-loglist-0').first().innerText();
+    check(`[${tag}] la ficha enseña todo el registro, con notas y fechas`, /Pedido nº 55/.test(logTxt) && /Pendiente de pago/.test(logTxt) && /03\/11\/2026/.test(logTxt), logTxt.replace(/\n/g, ' | '));
     await shot('ficha');
     check(`[${tag}] la ficha muestra la referencia de pedido`, /Referencia de pedido/.test(await body()));
-
-    // El formulario conserva fabricante y registro
-    await p.getByTestId('edit-order-btn').click(); await wt(1800);
-    await p.getByTestId('submit-order-btn').click(); await wt(2200);
-    check(`[${tag}] editar y guardar conserva fabricante y registro`, o1().items[0].supplier_id === sup.id && (o1().items[0].supplier_log || []).length === 3);
 
     // Lista: fabricantes reales del pedido
     await p.goto(base + '/', { waitUntil: 'networkidle' }); await wt(2500);

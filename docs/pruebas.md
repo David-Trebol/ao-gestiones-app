@@ -17,7 +17,8 @@ PORT=8780 node e2e/t12-buscadores.js         # buscadores de todos los años, de
 PORT=8780 node e2e/t13-solapes-elementos.js  # detector de elementos que se pisan o se salen, en 7 tamaños, claro y oscuro (BIG=1 con 300 pedidos; BASE=https://… para la web publicada)
 PORT=8780 node e2e/t20-cabeceras.js         # cabeceras de seguridad (CSP): entrar, leer PDF y foto, Excel (BASE=https://… para las reales)
 PORT=8780 node e2e/t21-permisos.js          # borrar referencias: el admin sí, el usuario normal no ve la opción
-PORT=8780 node e2e/t14-ficha.js              # editar la referencia manual desde la ficha (✓, ✗ y Enter)
+PORT=8780 node e2e/t14-ficha.js              # ficha de solo lectura: nada se cambia desde ella, todo a la vista, menú «…», «Editar» por bloque, referencia en el editor
+PORT=8780 node e2e/t23-historial.js          # historial de cambios en la ficha y «Restaurar» (salir sin guardar no cambia nada)
 PORT=8780 node e2e/t22-editor.js             # editor: seguimiento de productos, entrega, archivos (subida, panel, visor), resumen de cambios, aviso al salir
 node e2e/shots-editor.js                     # capturas del editor en 7 tamaños (DARK=1 oscuro, NOFILE=1 sin archivo → tabla a ≥1680)
 node e2e/shots-dark.js 8780                  # capturas en modo oscuro; también shots-login.js y shots-carpetas.js

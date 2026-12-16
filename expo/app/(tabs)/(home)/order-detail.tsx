@@ -1,63 +1,93 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Briefcase, CalendarDays, Check, ChevronDown, ChevronLeft, Clock, Copy, Euro, Factory, FileText, IdCard, Mail, MapPin, MoreHorizontal, Package, Pencil, Phone, Receipt, Route, Tags, Truck, User, UserRound, X, XCircle } from 'lucide-react-native';
+import { Briefcase, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Euro, Factory, FileText, History, IdCard, Mail, MapPin, MoreHorizontal, Package, Paperclip, Pencil, Phone, Receipt, Route, Tags, Truck, User, UserRound, XCircle } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { CompactTitleBar, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import { canvas, heroFill, panel } from '@/constants/theme';
 import { enter, fx, pulse, sheen, useCountUp } from '@/constants/motion';
-import { ITEM_STATUS_HINT, ITEM_STATUS_LABEL, ITEM_STATUS_ORDER, itemProgress, itemStatusOf, itemTone } from '@/constants/itemStatus';
+import { ITEM_STATUS_LABEL, itemProgress, itemStatusOf, itemTone } from '@/constants/itemStatus';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { ThemeColors } from '@/constants/colors';
-import { STATUS_ICONS, STATUS_ORDER, statusConfig } from '@/components/StatusBadge';
+import { STATUS_ICONS, statusConfig } from '@/components/StatusBadge';
 import SelectSheet from '@/components/SelectSheet';
-import SupplierLogSheet from '@/components/SupplierLogSheet';
-import { SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_PENDING_TINT, SUPPLIER_STEPS, SUPPLIER_TINT, dmy, isPaymentPending, nextSupplierStep, orderSupplierNames, supplierSteps } from '@/constants/supplierLog';
-import type { ItemStatus, OrderItem, OrderStatus } from '@/types';
+import { FileViewerModal, FilesGrid, fileKey, type FileEntry } from '@/components/editor/OrderFiles';
+import HistoryList from '@/components/order/HistoryList';
+import { SUPPLIER_EVENT_ICON, SUPPLIER_EVENT_LABEL, SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_PENDING_TINT, SUPPLIER_STEPS, SUPPLIER_TINT, dmy, isPaymentPending, nextSupplierStep, orderSupplierNames, sortedLog, supplierSteps } from '@/constants/supplierLog';
+import type { Customer, ItemStatus, OrderItem, OrderStatus } from '@/types';
 import { formatCurrency, formatDate } from '@/utils/calculations';
-import { manualRefOwner, nextManualRef, normalizeManualRef, orderRef, orderRefLabel } from '@/utils/references';
-import ManualRefField from '@/components/ManualRefField';
+import { orderRef, orderRefLabel } from '@/utils/references';
 import { addressLine, formatISODate, itemsSummary, overdueDays } from '@/utils/orderFilters';
+import type { EditSection } from '@/utils/orderForm';
+import { buildHistory, useOrderHistory, type HistoryItem } from '@/hooks/useOrderHistory';
 
 /** Pasos del pedido en la barra de progreso (Cancelado va aparte) */
 const STEPS: OrderStatus[] = ['pending', 'processing', 'shipped', 'delivered'];
 
-type Sheet = 'more' | 'status' | null;
+/** Porcentaje escrito como «21 %» o «10,5 %» */
+const pctLabel = (r: number) => `${String(r).replace('.', ',')} %`;
 
+/** Tipos de IVA distintos de unas líneas, de mayor a menor */
+function vatRates(lines: { vat_percentage: number }[]): number[] {
+  return [...new Set(lines.map(l => Number(l.vat_percentage) || 0))].sort((a, b) => b - a);
+}
+
+/** IVA del pedido en palabras: «Con IVA 21 %», «Con IVA 21 % y 10 %» o «Sin IVA». Solo se muestra: no cambia ningún cálculo. */
+function vatLabel(rates: number[]): string {
+  const pos = rates.filter(r => r > 0);
+  if (!pos.length) return 'Sin IVA';
+  return `Con IVA ${pos.map(pctLabel).join(' y ')}${rates.includes(0) ? ' (y líneas sin IVA)' : ''}`;
+}
+
+/** Dirección de entrega en líneas (vacía si se entrega en la de facturación) */
+function deliveryLines(c: Customer): string[] {
+  const has = (v?: string | null): v is string => !!v && !!v.trim();
+  const who = [c.entrega_contacto, c.entrega_telefono].filter(has).join(' · ');
+  const city = [c.entrega_codigo_postal, c.entrega_provincia].filter(has).join(' ');
+  return [c.entrega_nombre, who, c.entrega_direccion_1, c.entrega_direccion_2, city, c.entrega_pais].filter(has);
+}
+
+/**
+ * Ficha del pedido: SOLO PARA VER. Aquí no se cambia nada (ni el estado, ni los fabricantes, ni la referencia),
+ * para que nada se modifique ni se pierda sin querer. Cada bloque tiene «Editar», que abre el editor en esa parte.
+ */
 export default function OrderDetailScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const router = useRouter();
-  const { orders, deleteOrder, updateOrderField, updateItemStatus, duplicateOrder } = useData();
+  const { orders, manufacturers, deleteOrder, duplicateOrder } = useData();
   const { colors, isDark } = useTheme();
   const { width, content, bottomSpace } = usePageLayout();
   const { shown: compactShown, scrollProps } = useCollapsingTitle(90);
   const desktop = width >= 1024;
   const s = useMemo(() => makeStyles(colors), [colors]);
   const order = useMemo(() => orders.find(o => o.id === orderId), [orders, orderId]);
-  const refSuggestion = useMemo(() => (order ? nextManualRef(orders, order.manufacturer_code, order.id) : null), [orders, order]);
   // el total cuenta hasta su valor al abrir el pedido
   const totalShown = useCountUp(order?.total_with_vat ?? 0);
+  // historial de cambios (se vuelve a leer cuando alguien guarda el pedido)
+  const historyQuery = useOrderHistory(order?.id, order?.updated_at);
+  const history = useMemo(() => (order && historyQuery.data ? buildHistory(historyQuery.data, order, manufacturers) : []), [order, historyQuery.data, manufacturers]);
 
-  const [sheet, setSheet] = useState<Sheet>(null);
-  // fabricante de un producto y su registro: todo en la misma ventana
-  const [logSheet, setLogSheet] = useState<{ index: number; pickSupplier?: boolean } | null>(null);
-  // nombres largos de producto: se ven en 2 líneas y se despliegan al pulsarlos
-  const [openNames, setOpenNames] = useState<Record<number, boolean>>({});
-  /** Producto cuyo estado se está cambiando (índice) */
-  const [itemSheet, setItemSheet] = useState<number | 'all' | null>(null);
-  const [editingRef, setEditingRef] = useState(false);
-  const [refValue, setRefValue] = useState('');
-  const refCode = order?.manufacturer_code ?? '';
-  const refOrderId = order?.id;
-  const refDuplicate = useMemo(() => { const o = manualRefOwner(orders, refValue, refCode, refOrderId); return o ? `${orderRefLabel(o)} ya existe (pedido de ${o.customer?.nombre_empresa || 'otro cliente'}). Revisa el número antes de guardar.` : null; }, [orders, refValue, refCode, refOrderId]);
-  const [busy, setBusy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [viewKey, setViewKey] = useState<string | null>(null);
 
   const goBack = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/')), [router]);
 
-  const handleEdit = useCallback(() => {
-    if (order) router.push(`/order-form?editOrderId=${order.id}` as never);
-  }, [order, router]);
+  /** Abre el editor; con `section`, directamente en esa parte */
+  const goEdit = useCallback(
+    (section?: EditSection) => {
+      if (order) router.push(`/order-form?editOrderId=${order.id}${section ? `&section=${section}` : ''}` as never);
+    },
+    [order, router],
+  );
+
+  /** «Restaurar»: abre el editor con el pedido como estaba antes de ese cambio (solo se guarda si se confirma) */
+  const restoreVersion = useCallback(
+    (h: HistoryItem) => {
+      if (order) router.push(`/order-form?editOrderId=${order.id}&restore=${h.entry.id}` as never);
+    },
+    [order, router],
+  );
 
   const handleDuplicate = useCallback(() => {
     if (!order) return;
@@ -101,49 +131,6 @@ export default function OrderDetailScreen() {
     ]);
   }, [order, deleteOrder, goBack]);
 
-  const changeStatus = useCallback(
-    async (st: OrderStatus) => {
-      if (!order || st === order.status) return;
-      setBusy(true);
-      try {
-        await updateOrderField(order.id, 'status', st);
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } catch (e) {
-        Alert.alert('No se pudo cambiar el estado', (e as Error).message);
-      } finally {
-        setBusy(false);
-      }
-    },
-    [order, updateOrderField],
-  );
-
-  const changeItemStatus = useCallback(
-    async (index: number | 'all', st: ItemStatus) => {
-      if (!order) return;
-      if (index === 'all' ? order.items.every(x => itemStatusOf(x) === st) : itemStatusOf(order.items[index] ?? {}) === st) return;
-      try {
-        await updateItemStatus(order.id, index, st);
-        void Haptics.selectionAsync();
-      } catch (e) {
-        Alert.alert(index === 'all' ? 'No se pudo cambiar el estado de los productos' : 'No se pudo cambiar el estado del producto', (e as Error).message);
-      }
-    },
-    [order, updateItemStatus],
-  );
-
-  const saveRef = useCallback(async () => {
-    if (!order) return;
-    setBusy(true);
-    try {
-      await updateOrderField(order.id, 'custom_reference', normalizeManualRef(refValue, order.manufacturer_code));
-      setEditingRef(false);
-    } catch (e) {
-      Alert.alert('No se pudo guardar', (e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }, [order, refValue, updateOrderField]);
-
   if (!order) {
     return (
       <View style={[s.root, s.center]}>
@@ -168,10 +155,11 @@ export default function OrderDetailScreen() {
   const hasFollowUp = !!(order.expected_date || order.owner || order.next_action);
   const mobileTiles = width < 760;
   const narrow = width < 420;
-  const tiny = width < 360; // móviles de 320 px: textos un punto más pequeños para que no se corten // móvil estrecho: cabecera compacta para que el cliente se vea en la primera pantalla
+  const tiny = width < 360; // móviles de 320 px: textos un punto más pequeños para que no se corten
   const phones = [c.telefono_1, c.telefono_2].filter(v => !!v?.trim());
   const cityLine = [c.codigo_postal, c.provincia].filter(Boolean).join(' ');
   const addressLines = [c.direccion_1, c.direccion_2, cityLine, c.pais].filter(v => !!v?.trim());
+  const delivery = deliveryLines(c);
 
   const person = [c.contacto, c.departamento].filter(v => !!v?.trim()).join(' · ');
   const addr = addressLine(c);
@@ -181,6 +169,15 @@ export default function OrderDetailScreen() {
   const st = statusConfig[order.status];
   const StIcon = STATUS_ICONS[order.status];
   const stColor = colors[st.textKey];
+  // IVA a la vista (solo se muestra; los importes son los guardados)
+  const productLines = order.items.filter(x => !!x.product_name?.trim() || Number(x.quantity) > 0);
+  const prodRates = vatRates(productLines).filter(r => r > 0);
+  const prodVatText = prodRates.length ? prodRates.map(pctLabel).join(' y ') : '0 %';
+  const vat = vatLabel(vatRates([...productLines, ...shipLines]));
+  const noVat = vat === 'Sin IVA';
+  // archivos guardados con el pedido (se ven y se descargan; se cambian en «Editar»)
+  const files: FileEntry[] = (order.documents ?? []).map(d => ({ key: fileKey({ saved: d }), saved: d }));
+  const viewEntry = files.find(f => f.key === viewKey) ?? null;
   // color vivo de cada paso (punto y barra): el mismo que los puntos de los productos
   const stepTint = (k: OrderStatus): string =>
     k === 'pending' ? (isDark ? '#FF9F0A' : '#FF9500')
@@ -192,31 +189,34 @@ export default function OrderDetailScreen() {
   // icono encima del amarillo: oscuro para que se lea
   const onDot = order.status === 'processing' ? '#3D2C00' : '#FFFFFF';
 
-  // Botón de estado: una sola píldora sólida (color del estado + flecha), que se lee bien encima del naranja.
-  // En ordenador va arriba a la derecha, encima del total; en móvil, junto a la referencia.
-  const statusPill = (
-      <Pressable
-        key={`st-${order.status}`}
-        onPress={() => setSheet('status')}
-        disabled={busy}
-        style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
-          s.statusBtn,
-          { backgroundColor: isDark ? '#0B2733' : '#FFFFFF' },
-          hovered && { transform: [{ translateY: -1 }] },
-          enter(0, 'bump', { base: 380 }),
-        ]}
-        {...fx('tint')}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={`Estado: ${st.label}. Cambiar estado`}
-        testID="change-status"
-      >
-        <View style={[s.statusIcon, { backgroundColor: stDot }]}>
-          <StIcon size={17} color={onDot} strokeWidth={2.6} />
-        </View>
-        <Text style={[s.statusBtnText, { color: stColor }]}>{st.label}</Text>
-        <ChevronDown size={18} color={stColor} strokeWidth={2.6} />
-      </Pressable>
+  /** «Editar» de un bloque: abre el editor en esa parte (en móviles de 320 px, solo el lápiz) */
+  const editBtn = (section: EditSection, label: string) => (
+    <Pressable
+      onPress={() => goEdit(section)}
+      style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [s.editBtn, { backgroundColor: hovered || pressed ? colors.primarySoftAlt : colors.primarySoft }]}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={`edit-block-${section}`}
+    >
+      <Pencil size={14} color={colors.primary} strokeWidth={2.4} />
+      {!tiny && <Text style={[s.editBtnText, { color: colors.primary }]}>Editar</Text>}
+    </Pressable>
+  );
+
+  // Estado del pedido: solo se ve (se cambia en «Editar»). En ordenador va arriba a la derecha, encima del total; en móvil, junto a la referencia.
+  const statusBadge = (
+    <View
+      key={`st-${order.status}`}
+      style={[s.statusBadge, { backgroundColor: isDark ? '#0B2733' : '#FFFFFF' }, enter(0, 'bump', { base: 380 })]}
+      accessibilityLabel={`Estado del pedido: ${st.label}`}
+      testID="order-status"
+    >
+      <View style={[s.statusIcon, { backgroundColor: stDot }]}>
+        <StIcon size={17} color={onDot} strokeWidth={2.6} />
+      </View>
+      <Text style={[s.statusBtnText, { color: stColor }]}>{st.label}</Text>
+    </View>
   );
 
   let tileN = 0;
@@ -231,54 +231,31 @@ export default function OrderDetailScreen() {
     </View>
   );
 
-  /** Chapa de estado de un producto: se pulsa para cambiarlo */
+  /** Estado de un producto (solo se ve) */
   const itemChip = (i: number, item: OrderItem) => {
     const ist = itemStatusOf(item);
     const tone = itemTone(ist, colors, isDark);
     return (
-      <Pressable
+      <View
         key={`chip-${i}-${ist}`}
-        onPress={() => setItemSheet(i)}
         style={[s.chip, { backgroundColor: tone.bg, borderColor: tone.border }, enter(0, 'bump', { base: 0 })]}
-        {...fx('tint')}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={`Estado del producto: ${ITEM_STATUS_LABEL[ist]}. Cambiar`}
+        accessibilityLabel={`Estado del producto: ${ITEM_STATUS_LABEL[ist]}`}
         testID={`item-status-${i}`}
       >
         <View style={[s.chipDot, { backgroundColor: tone.dot }]} />
         <Text style={[s.chipText, { color: tone.text }]} numberOfLines={1}>{ITEM_STATUS_LABEL[ist]}</Text>
-        <ChevronDown size={13} color={tone.text} strokeWidth={2.6} />
-      </Pressable>
+      </View>
     );
   };
-  /** Botón «Estado de todos»: cambia el estado de todos los productos a la vez */
-  const allBtn = (
-    <Pressable
-      onPress={() => setItemSheet('all')}
-      style={[s.allBtn, { borderColor: colors.border, backgroundColor: colors.fill }]}
-      {...fx('tint')}
-      hitSlop={6}
-      accessibilityRole="button"
-      accessibilityLabel="Cambiar el estado de todos los productos"
-      testID="item-status-all"
-    >
-      <Text style={s.allBtnText} numberOfLines={1}>{tiny ? 'Todos' : 'Estado de todos'}</Text>
-      <ChevronDown size={14} color={colors.text} strokeWidth={2.6} />
-    </Pressable>
-  );
-  /** Fondo y franja de color de la fila según el estado del producto */
   /**
-   * Fabricante y registro del producto en un solo bloque: arriba el fabricante (se pulsa para elegirlo)
-   * y debajo los tres trámites con su color: pedido azul, recibido verde, pagado naranja; el que toca, amarillo.
+   * Fabricante y trámites del producto en un solo bloque: arriba el fabricante y debajo los tres trámites con su color
+   * (pedido azul, recibido verde, pagado naranja; el que toca, amarillo). Solo se ve: se cambia en «Editar».
    */
   const supplierBlock = (i: number, item: OrderItem) => {
     const st = supplierSteps(item);
     const next = nextSupplierStep(item);
     const payPend = isPaymentPending(item);
-    const n = item.supplier_log?.length ?? 0;
     const has = !!item.supplier_name;
-    const lead = !has ? colors.textTertiary : next ? SUPPLIER_PENDING_TINT : SUPPLIER_EVENT_TINT.paid;
     const lastDone = [...SUPPLIER_STEPS].reverse().find(t => st[t]);
     const tone = payPend ? SUPPLIER_EVENT_TINT.payment_pending : lastDone ? SUPPLIER_EVENT_TINT[lastDone] : has ? SUPPLIER_PENDING_TINT : null;
     return (
@@ -286,30 +263,13 @@ export default function OrderDetailScreen() {
         style={[s.supBox, tone ? { borderColor: tone + '59', backgroundColor: tone + (isDark ? '1F' : '12') } : { borderColor: colors.border, backgroundColor: colors.fill }]}
         testID={`item-supbox-${i}`}
       >
-        <Pressable
-          onPress={() => setLogSheet({ index: i, pickSupplier: true })}
-          style={s.supHead}
-          {...fx('tint')}
-          hitSlop={4}
-          accessibilityRole="button"
-          accessibilityLabel={has ? `Fabricante: ${item.supplier_name}. Cambiar` : 'Seleccionar fabricante'}
-          testID={`item-supplier-${i}`}
-        >
+        <View style={s.supHead} accessibilityLabel={has ? `Fabricante: ${item.supplier_name}` : 'Sin fabricante'} testID={`item-supplier-${i}`}>
           <View style={[s.supIcon, { backgroundColor: has ? SUPPLIER_TINT : colors.border }]}>
             <Factory size={13} color="#FFFFFF" strokeWidth={2.4} />
           </View>
-          <Text style={[s.supName, !has && { color: colors.textSecondary, fontWeight: '600' }]} numberOfLines={1}>{item.supplier_name || 'Seleccionar fabricante'}</Text>
-          <ChevronDown size={15} color={lead} strokeWidth={2.6} />
-        </Pressable>
-        <Pressable
-          onPress={() => setLogSheet({ index: i })}
-          style={s.supSteps}
-          {...fx('tint')}
-          hitSlop={4}
-          accessibilityRole="button"
-          accessibilityLabel={`Registro con el fabricante${n ? `: ${n} apuntes` : ''}. Abrir`}
-          testID={`item-log-${i}`}
-        >
+          <Text style={[s.supName, !has && { color: colors.textSecondary, fontWeight: '600' }]} numberOfLines={2}>{item.supplier_name || 'Sin fabricante'}</Text>
+        </View>
+        <View style={s.supSteps}>
           {SUPPLIER_STEPS.map(t => {
             const d = st[t];
             const pp = t === 'paid' && payPend;
@@ -322,10 +282,29 @@ export default function OrderDetailScreen() {
               </View>
             );
           })}
-        </Pressable>
+        </View>
       </View>
     );
   };
+  /** Registro con el fabricante: todos los apuntes a la vista, del más reciente al más antiguo */
+  const logEntries = (i: number, item: OrderItem, chips?: boolean) =>
+    sortedLog(item.supplier_log).map((e, k) => {
+      const Icon = SUPPLIER_EVENT_ICON[e.type];
+      const tint = SUPPLIER_EVENT_TINT[e.type];
+      return (
+        <View key={e.id || k} style={[chips ? s.logChip : s.logEntry, { borderColor: tint + '59', backgroundColor: tint + (isDark ? '1F' : '10') }]} testID={`item-logentry-${i}-${k}`}>
+          <View style={[s.logIcon, { backgroundColor: tint }]}>
+            <Icon size={12} color="#FFFFFF" strokeWidth={2.4} />
+          </View>
+          <Text style={s.logText} selectable>
+            <Text style={s.logType}>{SUPPLIER_EVENT_LABEL[e.type]}</Text>
+            <Text style={s.logDate}>{`  ${dmy(e.date)}`}</Text>
+            {!!e.note && <Text style={s.logNote}>{` · ${e.note}`}</Text>}
+          </Text>
+        </View>
+      );
+    });
+  /** Fondo y franja de color de la fila según el estado del producto */
   const rowTone = (item: OrderItem) => {
     const tone = itemTone(itemStatusOf(item), colors, isDark);
     return { backgroundColor: tone.row, borderLeftWidth: 4, borderLeftColor: itemStatusOf(item) === 'none' ? 'transparent' : tone.dot };
@@ -340,10 +319,7 @@ export default function OrderDetailScreen() {
           <Text style={s.backText}>Pedidos</Text>
         </Pressable>
         <View style={s.topActions}>
-          <Pressable onPress={handleDuplicate} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.roundBtn, (hovered || pressed) && { backgroundColor: colors.primarySoftAlt }]} accessibilityRole="button" accessibilityLabel="Duplicar pedido" testID="duplicate-order-btn">
-            <Copy size={18} color={colors.primary} />
-          </Pressable>
-          <Pressable onPress={() => setSheet('more')} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.roundBtn, (hovered || pressed) && { backgroundColor: colors.primarySoftAlt }]} accessibilityRole="button" accessibilityLabel="Más acciones" testID="more-actions-btn">
+          <Pressable onPress={() => setMenuOpen(true)} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.roundBtn, (hovered || pressed) && { backgroundColor: colors.primarySoftAlt }]} accessibilityRole="button" accessibilityLabel="Más acciones: editar, duplicar o eliminar" testID="more-actions-btn">
             <MoreHorizontal size={20} color={colors.primary} />
           </Pressable>
         </View>
@@ -363,7 +339,7 @@ export default function OrderDetailScreen() {
                 {orderRef(order).manual && <Text style={s.refYear} testID="hero-ref-year">({order.year})</Text>}
               </View>
             </View>
-            {!desktop && statusPill}
+            {!desktop && statusBadge}
           </View>
           <Text style={[s.heroClient, narrow && { fontSize: 24, lineHeight: 29 }]} numberOfLines={2} selectable>
             {c.nombre_empresa || 'Sin nombre de empresa'}
@@ -405,24 +381,32 @@ export default function OrderDetailScreen() {
             </View>
           )}
         </View>
-        <View style={[s.heroSide, desktop ? { alignItems: 'flex-end' } : s.heroSideRow]}>
-          {desktop && <View style={{ marginBottom: 6 }}>{statusPill}</View>}
-          <View style={{ flexShrink: 1, minWidth: 0 }}>
-            <Text style={[s.heroCaption, desktop && { textAlign: 'right' }]}>Total con IVA</Text>
+        {/* En móvil el total va solo en su línea (a todo el ancho, para que no se corte) y debajo IVA, productos y «Editar» */}
+        <View style={[s.heroSide, desktop ? { alignItems: 'flex-end' } : { width: '100%' }]}>
+          {desktop && <View style={{ marginBottom: 6 }}>{statusBadge}</View>}
+          <View style={desktop ? undefined : { width: '100%' }}>
+            <Text style={[s.heroCaption, desktop && { textAlign: 'right' }]}>{noVat ? 'Total' : 'Total con IVA'}</Text>
             <Text style={[s.total, desktop && { textAlign: 'right' }, narrow && { fontSize: 30 }]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Total ${formatCurrency(order.total_with_vat)}`}>
               {formatCurrency(totalShown)}
             </Text>
-            <Text style={[s.heroLine, desktop && { textAlign: 'right' }]}>{it.label}</Text>
           </View>
-          <Pressable
-            onPress={handleEdit}
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.btn, { backgroundColor: hovered ? '#013A4F' : colors.onPrimary, opacity: pressed ? 0.85 : 1 }]}
-            accessibilityRole="button"
-            testID="edit-order-btn"
-          >
-            <Pencil size={16} color="#FFFFFF" />
-            <Text style={[s.btnText, { color: '#FFFFFF' }]}>{narrow ? 'Editar' : 'Editar pedido'}</Text>
-          </Pressable>
+          <View style={desktop ? s.heroSideEnd : s.heroSideRow}>
+            <View style={[{ flexShrink: 1, minWidth: 0 }, desktop && { alignItems: 'flex-end' }]}>
+              <View style={[s.vatPill, desktop && { alignSelf: 'flex-end' }]} testID="vat-badge">
+                <Text style={s.vatPillText} numberOfLines={2}>{vat}</Text>
+              </View>
+              <Text style={[s.heroLine, { marginTop: 4 }, desktop && { textAlign: 'right' }]}>{it.label}</Text>
+            </View>
+            <Pressable
+              onPress={() => goEdit()}
+              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.btn, { backgroundColor: hovered ? '#013A4F' : colors.onPrimary, opacity: pressed ? 0.85 : 1 }]}
+              accessibilityRole="button"
+              testID="edit-order-btn"
+            >
+              <Pencil size={16} color="#FFFFFF" />
+              <Text style={[s.btnText, { color: '#FFFFFF' }]}>{narrow ? 'Editar' : 'Editar pedido'}</Text>
+            </Pressable>
+          </View>
         </View>
       </View>
 
@@ -463,15 +447,12 @@ export default function OrderDetailScreen() {
     <Route size={16} color="#FFFFFF" />,
     <View style={{ gap: 18 }}>
       {order.status === 'cancelled' ? (
-        <View style={[s.cancelBox, { backgroundColor: colors.statusCancelledBg }]}>
+        <View style={[s.cancelBox, { backgroundColor: colors.statusCancelledBg }]} testID="cancelled-box">
           <XCircle size={22} color={colors.statusCancelledText} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[s.cancelTitle, { color: colors.statusCancelledText }]}>Pedido cancelado</Text>
-            <Text style={s.muted}>No cuenta en la facturación. Puedes reactivarlo cambiando el estado.</Text>
+            <Text style={s.muted}>No cuenta en la facturación. Para reactivarlo, cambia el estado con «Editar».</Text>
           </View>
-          <Pressable onPress={() => setSheet('status')} style={[s.smallBtn, { backgroundColor: colors.surface }]} accessibilityRole="button" testID="reactivate-btn">
-            <Text style={[s.smallBtnText, { color: colors.text }]}>Cambiar estado</Text>
-          </Pressable>
         </View>
       ) : (
         <View style={s.steps} accessibilityRole={'list' as never}>
@@ -485,16 +466,7 @@ export default function OrderDetailScreen() {
             const current = k === stepIdx;
             const col = current || done ? stColor : colors.textTertiary;
             return (
-              <Pressable
-                key={step}
-                onPress={() => void changeStatus(step)}
-                disabled={busy || current}
-                style={s.step}
-                accessibilityRole="button"
-                accessibilityState={{ selected: current }}
-                accessibilityLabel={`${cfg.label}${current ? ' (estado actual)' : done ? ' (hecho)' : ''}`}
-                testID={`step-${step}`}
-              >
+              <View key={step} style={s.step} accessibilityLabel={`${cfg.label}${current ? ' (estado actual)' : done ? ' (hecho)' : ''}`} testID={`step-${step}`}>
                 <View
                   key={`${step}-${order.status}`}
                   style={[
@@ -507,7 +479,7 @@ export default function OrderDetailScreen() {
                   {done ? <Check size={16} color={onDot} strokeWidth={3} /> : <Icon size={15} color={current ? onDot : colors.textTertiary} strokeWidth={2.4} />}
                 </View>
                 <Text style={[s.stepLabel, tiny && { fontSize: 11, letterSpacing: -0.2 }, { color: current ? col : done ? colors.text : colors.textSecondary }, current && { fontWeight: '800' }]} numberOfLines={1}>{cfg.label}</Text>
-              </Pressable>
+              </View>
             );
           })}
         </View>
@@ -532,94 +504,91 @@ export default function OrderDetailScreen() {
             ))}
           </View>
           {suggestTo && (
-            <Pressable key={suggestTo} onPress={() => void changeStatus(suggestTo)} style={[s.suggest, { backgroundColor: colors.successBg, borderColor: colors.successBorder }, enter(0, 'pop', { base: 300 })]} accessibilityRole="button" testID={`suggest-${suggestTo}`}>
+            // Aviso: el estado no cambia solo; lleva al editor, donde se cambia y se confirma
+            <Pressable
+              key={suggestTo}
+              onPress={() => goEdit('pedido')}
+              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.suggest, { backgroundColor: colors.successBg, borderColor: colors.successBorder }, hovered && { opacity: 0.85 }, enter(0, 'pop', { base: 300 })]}
+              accessibilityRole="button"
+              testID={`suggest-${suggestTo}`}
+            >
               <Truck size={18} color={colors.success} />
               <Text style={[s.suggestText, { color: colors.success }]}>
-                {suggestTo === 'delivered' ? 'Todos los productos están entregados. Marcar el pedido como «Entregado»' : 'Todos los productos han salido. Marcar el pedido como «Enviado»'}
+                {suggestTo === 'delivered' ? 'Todos los productos están entregados. Cambia el estado del pedido a «Entregado» en el editor.' : 'Todos los productos han salido. Cambia el estado del pedido a «Enviado» en el editor.'}
               </Text>
+              <ChevronRight size={18} color={colors.success} />
             </Pressable>
           )}
         </View>
       )}
     </View>,
-    { tint: stColor, testID: 'progress-card' },
+    { tint: stColor, testID: 'progress-card', grow: true, trailing: editBtn('pedido', 'Editar estado y referencia del pedido') },
   );
 
-  // ---- Cliente (el nombre ya está arriba): datos en bloques cortos
-  const clientCols = width >= 1280 ? 3 : width >= 360 ? 2 : 1;
+  // ---- Cliente (el nombre ya está arriba): datos en bloques cortos. En ordenador, las dos direcciones van juntas
+  // en la columna de la derecha (si no, la de entrega quedaba sola debajo, con un hueco encima).
+  const wideClient = width >= 1024;
+  const clientCols = wideClient ? 2 : width >= 360 ? 2 : 1;
+  const contactCell = <Cell s={s} cols={clientCols} icon={<User size={14} color={colors.accent} />} label="Contacto" value={c.contacto} />;
+  const deptCell = <Cell s={s} cols={clientCols} icon={<Briefcase size={14} color={colors.accent} />} label="Departamento" value={c.departamento} />;
+  const nifCell = <Cell s={s} cols={clientCols} icon={<IdCard size={14} color={colors.accent} />} label="NIF" value={c.nif} />;
+  const phoneCell = (
+    <Cell s={s} cols={clientCols} icon={<Phone size={14} color={colors.accent} />} label={phones.length > 1 ? 'Teléfonos' : 'Teléfono'} value={phones.length ? undefined : ''}>
+      {phones.map(t => (
+        <Text key={t} style={[s.cellValue, s.link]} onPress={() => void Linking.openURL(`tel:${t.replace(/\s/g, '')}`)} accessibilityRole="link" selectable>
+          {t}
+        </Text>
+      ))}
+    </Cell>
+  );
+  const emailCell = (
+    <Cell s={s} cols={clientCols} full={!wideClient} icon={<Mail size={14} color={colors.accent} />} label="Email" value={c.email ? undefined : ''}>
+      {!!c.email && (
+        <Text style={[s.cellValue, s.link]} onPress={() => void Linking.openURL(`mailto:${c.email}`)} accessibilityRole="link" selectable numberOfLines={2}>
+          {c.email}
+        </Text>
+      )}
+    </Cell>
+  );
+  const billingCell = <Cell s={s} cols={clientCols} full icon={<MapPin size={14} color={colors.accent} />} label="Dirección de facturación" value={addressLines.length ? addressLines.join('\n') : ''} />;
+  const deliveryCell = (
+    <Cell s={s} cols={clientCols} full icon={<Truck size={14} color={colors.accent} />} label="Dirección de entrega" value={delivery.length ? delivery.join('\n') : undefined} testID="delivery-cell">
+      <Text style={[s.cellValue, s.empty]}>La misma que la de facturación</Text>
+    </Cell>
+  );
   const client = card(
     'Cliente',
     <UserRound size={16} color="#FFFFFF" />,
-    <View style={s.grid}>
-      <Cell s={s} cols={clientCols} icon={<User size={14} color={colors.accent} />} label="Contacto" value={c.contacto} />
-      <Cell s={s} cols={clientCols} icon={<Briefcase size={14} color={colors.accent} />} label="Departamento" value={c.departamento} />
-      <Cell s={s} cols={clientCols} icon={<IdCard size={14} color={colors.accent} />} label="NIF" value={c.nif} />
-      <Cell s={s} cols={clientCols} icon={<Phone size={14} color={colors.accent} />} label={phones.length > 1 ? 'Teléfonos' : 'Teléfono'} value={phones.length ? undefined : ''}>
-        {phones.map(t => (
-          <Text key={t} style={[s.cellValue, s.link]} onPress={() => void Linking.openURL(`tel:${t.replace(/\s/g, '')}`)} accessibilityRole="link" selectable>
-            {t}
-          </Text>
-        ))}
-      </Cell>
-      <Cell s={s} cols={clientCols} full={clientCols < 3} icon={<Mail size={14} color={colors.accent} />} label="Email" value={c.email ? undefined : ''}>
-        {!!c.email && (
-          <Text style={[s.cellValue, s.link]} onPress={() => void Linking.openURL(`mailto:${c.email}`)} accessibilityRole="link" selectable numberOfLines={2}>
-            {c.email}
-          </Text>
-        )}
-      </Cell>
-      <Cell s={s} cols={clientCols} full={clientCols < 3} icon={<MapPin size={14} color={colors.accent} />} label="Dirección" value={addressLines.length ? addressLines.join('\n') : ''} />
-    </View>,
-    { grow: true, tint: '#3F6E92' },
-  );
-
-  const refRow = editingRef ? (
-    // Editando: una fila normal (no un botón), porque en web un botón desactivado bloqueaba el clic en ✓ y ✗
-    <View style={[s.row, s.rowSep]}>
-      <Text style={s.rowLabel}>Referencia</Text>
-      <View style={s.refEditRow}>
-        <ManualRefField
-          code={order.manufacturer_code}
-          year={order.year}
-          value={refValue}
-          onChange={setRefValue}
-          suggestion={refSuggestion}
-          duplicateOf={refDuplicate}
-          label=""
-          style={s.refField}
-          testID="ref"
-          autoFocus
-          onSubmit={saveRef}
-        />
-        <Pressable onPress={saveRef} disabled={busy} style={[s.iconBtn, { backgroundColor: colors.primaryFill }]} accessibilityRole="button" accessibilityLabel="Guardar referencia manual" testID="ref-save">
-          <Check size={18} color={colors.onPrimary} />
-        </Pressable>
-        <Pressable onPress={() => setEditingRef(false)} style={[s.iconBtn, { backgroundColor: colors.fill }]} accessibilityRole="button" accessibilityLabel="Cancelar" testID="ref-cancel">
-          <X size={18} color={colors.text} />
-        </Pressable>
+    wideClient ? (
+      <View style={s.clientWide}>
+        <View style={[s.grid, s.clientMain]}>
+          {contactCell}
+          {deptCell}
+          {phoneCell}
+          {emailCell}
+          {nifCell}
+        </View>
+        <View style={[s.grid, s.clientSide]}>
+          {billingCell}
+          {deliveryCell}
+        </View>
       </View>
-    </View>
-  ) : (
-    <Pressable
-      onPress={() => {
-        setRefValue(order.custom_reference || '');
-        setEditingRef(true);
-      }}
-      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.row, s.rowSep, hovered && { backgroundColor: colors.fill }]}
-      accessibilityRole="button"
-      accessibilityLabel="Editar referencia manual"
-      testID="ref-edit"
-    >
-      <Text style={s.rowLabel}>Referencia</Text>
-      <View style={s.rowRight}>
-        <Text style={s.rowValue} testID="ref-value">{order.custom_reference ? orderRefLabel(order) : '—'}</Text>
-        <Pencil size={14} color={colors.textSecondary} />
+    ) : (
+      <View style={s.grid}>
+        {contactCell}
+        {deptCell}
+        {nifCell}
+        {phoneCell}
+        {emailCell}
+        {billingCell}
+        {deliveryCell}
       </View>
-    </Pressable>
+    ),
+    { grow: true, tint: '#3F6E92', trailing: editBtn('cliente', 'Editar cliente y direcciones') },
   );
 
   // ---- Pedido y documentos: rejilla de datos cortos, en todos los tamaños
-  const docCols = width >= 1280 ? 2 : width >= 600 ? 3 : 2;
+  const docCols = desktop ? 2 : width >= 600 ? 3 : 2;
   const orderInfo = card(
     'Pedido y documentos',
     <FileText size={16} color="#FFFFFF" />,
@@ -634,9 +603,12 @@ export default function OrderDetailScreen() {
         <Cell s={s} cols={docCols} icon={<CalendarDays size={14} color={colors.accent} />} label="Creado" value={formatDate(order.created_at)} />
         <Cell s={s} cols={docCols} icon={<CalendarDays size={14} color={colors.accent} />} label="Actualizado" value={formatDate(order.updated_at)} />
       </View>
-      {refRow}
+      <View style={[s.row, s.rowSep]}>
+        <Text style={s.rowLabel}>Referencia manual</Text>
+        <Text style={[s.rowValue, !order.custom_reference && s.empty]} selectable testID="ref-value">{order.custom_reference ? orderRefLabel(order) : '—'}</Text>
+      </View>
     </>,
-    { flush: true, grow: true, tint: '#7B5CC4' },
+    { flush: true, grow: true, tint: '#7B5CC4', trailing: editBtn('documentos', 'Editar documentos y condiciones') },
   );
 
   const followUp = card(
@@ -649,9 +621,9 @@ export default function OrderDetailScreen() {
         <InfoRow s={s} label="Siguiente acción" value={order.next_action} stacked />
       </>
     ) : (
-      <Text style={[s.muted, s.pad]}>Sin fecha prevista, responsable ni siguiente acción. Puedes añadirlos en «Editar pedido».</Text>
+      <Text style={[s.muted, s.pad]}>Sin fecha prevista, responsable ni siguiente acción.</Text>
     ),
-    { flush: true, tint: lateTone ? colors.error : '#5B6B73' },
+    { flush: true, grow: true, tint: lateTone ? colors.error : '#5B6B73', trailing: editBtn('seguimiento', 'Editar seguimiento') },
   );
 
   const finance = card(
@@ -659,7 +631,7 @@ export default function OrderDetailScreen() {
     <Euro size={16} color="#FFFFFF" />,
     <>
       <InfoRow s={s} first label="Productos (sin IVA)" value={formatCurrency(order.total_ex_vat)} num />
-      <InfoRow s={s} label="IVA de los productos" value={formatCurrency(order.total_vat)} num />
+      <InfoRow s={s} label={`IVA de los productos (${prodVatText})`} value={formatCurrency(order.total_vat)} num />
       {shipTotal > 0 && <InfoRow s={s} label="Gastos de envío (con IVA)" value={formatCurrency(shipTotal)} num />}
       {order.shipping_cost > 0 && <InfoRow s={s} label="Envío extra (importe fijo)" value={formatCurrency(order.shipping_cost)} num />}
       <View style={[s.row, s.rowSep, s.totalRow]}>
@@ -667,7 +639,7 @@ export default function OrderDetailScreen() {
         <Text style={s.totalRowValue}>{formatCurrency(order.total_with_vat)}</Text>
       </View>
     </>,
-    { flush: true, footer: hasCost ? `Beneficio bruto de los productos: ${formatCurrency(profit)} (venta sin IVA − coste).` : undefined },
+    { flush: true, footer: hasCost ? `Beneficio bruto de los productos: ${formatCurrency(profit)} (venta sin IVA − coste).` : undefined, trailing: <View style={s.vatTag} testID="vat-tag"><Text style={s.vatTagText}>{vat}</Text></View> },
   );
 
   /** Dato pequeño de un producto en móvil: etiqueta arriba, cifra debajo */
@@ -678,7 +650,7 @@ export default function OrderDetailScreen() {
     </View>
   );
 
-  // Móvil y tablet: cada producto es un bloque con su color de estado
+  // Móvil y tablet: cada producto es un bloque con su color de estado, su fabricante y todo su registro
   const products = card(
     'Productos',
     <Package size={16} color="#FFFFFF" />,
@@ -694,6 +666,12 @@ export default function OrderDetailScreen() {
             <Text style={s.itemTotal}>{formatCurrency(x.valor_sin_iva)}</Text>
           </View>
           <View style={s.supRow}>{supplierBlock(i, x)}</View>
+          {(x.supplier_log?.length ?? 0) > 0 && (
+            <View style={s.logList} testID={`item-loglist-${i}`}>
+              <Text style={s.logTitle}>Registro con el fabricante</Text>
+              {logEntries(i, x)}
+            </View>
+          )}
           <View style={s.metrics}>
             {metric('Neto ud.', formatCurrency(x.pvp_neto_sin_iva))}
             {!!x.descuento_porcentaje && metric('Dto.', `${x.descuento_porcentaje} %`)}
@@ -705,7 +683,7 @@ export default function OrderDetailScreen() {
         </View>
       ))}
     </View>,
-    { flush: true, trailing: <View style={s.trailRow}>{order.items.length > 1 && allBtn}<Text style={s.cardCount}>{order.items.length}</Text></View> },
+    { flush: true, trailing: <View style={s.trailRow}><Text style={s.cardCount}>{order.items.length}</Text>{editBtn('productos', 'Editar productos')}</View> },
   );
 
   const shipping = shipLines.length > 0 && card(
@@ -727,12 +705,12 @@ export default function OrderDetailScreen() {
         </View>
       ))}
     </View>,
-    { flush: true, trailing: <Text style={s.cardCount}>{shipLines.length}</Text>, tint: '#22A447' },
+    { flush: true, trailing: <View style={s.trailRow}><Text style={s.cardCount}>{shipLines.length}</Text>{editBtn('envio', 'Editar gastos de envío')}</View>, tint: '#22A447' },
   );
 
   const hasUnitPrice = order.items.some(i => i.tpv_unitario > 0);
   const hasDiscount = order.items.some(i => !!i.descuento_porcentaje);
-  /** Ordenador: productos a todo el ancho, como una factura (líneas con su estado, gastos de envío y totales a la derecha) */
+  /** Ordenador: productos a todo el ancho, como una factura (líneas con su estado y su registro, gastos de envío y totales a la derecha) */
   // columna propia de «Fabricante» solo si hay sitio; si no, va debajo del estado
   const supCol = width >= 1240;
   const invoice = card(
@@ -743,14 +721,7 @@ export default function OrderDetailScreen() {
         <Text style={[s.thText, s.cQty]}>Cant.</Text>
         <Text style={[s.thText, s.cName]}>Equipo y referencia</Text>
         {supCol && <Text style={[s.thText, s.cSup]}>Fabricante</Text>}
-        {order.items.length > 1 ? (
-          <Pressable onPress={() => setItemSheet('all')} style={[s.cState, !supCol && s.cStack, s.thBtn]} accessibilityRole="button" accessibilityLabel="Cambiar el estado de todos los productos" testID="item-status-all-head">
-            <Text style={[s.thText, { color: colors.primary }]}>{supCol ? 'Estado' : 'Estado y fabricante'}</Text>
-            <ChevronDown size={13} color={colors.primary} strokeWidth={2.6} />
-          </Pressable>
-        ) : (
-          <Text style={[s.thText, s.cState, !supCol && s.cStack]}>{supCol ? 'Estado' : 'Estado y fabricante'}</Text>
-        )}
+        <Text style={[s.thText, s.cState, !supCol && s.cStack]}>{supCol ? 'Estado' : 'Estado y fabricante'}</Text>
         {hasUnitPrice && <Text style={[s.thText, s.cNum]}>Precio ud.</Text>}
         {hasDiscount && <Text style={[s.thText, s.cDto]}>Dto.</Text>}
         <Text style={[s.thText, s.cNum]}>Neto sin IVA</Text>
@@ -759,48 +730,59 @@ export default function OrderDetailScreen() {
         <Text style={[s.thText, s.cNum]}>Con IVA</Text>
       </View>
       {order.items.map((x, i) => (
-        <View key={i} style={[s.tr, s.rowSep, rowTone(x), enter(i, 'slide', { base: 520, step: 80 })]} {...fx('tint', 'hl')} testID={`item-row-${i}`}>
-          <Text style={[s.td, s.cQty, s.tdStrong]}>{x.quantity}</Text>
-          <Pressable style={s.cName} onPress={() => setOpenNames(m => ({ ...m, [i]: !m[i] }))} accessibilityRole="button" accessibilityLabel={`${x.product_name || 'Sin nombre'}. ${openNames[i] ? 'Recoger' : 'Ver completo'}`} testID={`item-name-${i}`} {...(Platform.OS === 'web' ? ({ title: x.product_name } as object) : {})}>
-            <Text style={[s.td, s.tdStrong, s.nameCompact]} numberOfLines={openNames[i] ? undefined : 2}>{x.product_name || 'Sin nombre'}</Text>
-            {(x.total_sin_iva > 0 || x.costo_unitario > 0) && (
-              <Text style={s.tdSub} numberOfLines={1}>
-                {[x.total_sin_iva > 0 ? `Importe antes de dto.: ${formatCurrency(x.total_sin_iva)}` : '', x.costo_unitario > 0 ? `coste ud. ${formatCurrency(x.costo_unitario)}` : ''].filter(Boolean).join(' · ')}
+        <View key={i} style={[s.rowSep, rowTone(x), enter(i, 'slide', { base: 520, step: 80 })]} {...fx('tint', 'hl')} testID={`item-row-${i}`}>
+          <View style={s.tr}>
+            <Text style={[s.td, s.cQty, s.tdStrong]}>{x.quantity}</Text>
+            <View style={s.cName}>
+              <Text style={[s.td, s.tdStrong, s.nameCompact]} selectable testID={`item-name-${i}`}>{x.product_name || 'Sin nombre'}</Text>
+              {(x.total_sin_iva > 0 || x.costo_unitario > 0) && (
+                <Text style={s.tdSub}>
+                  {[x.total_sin_iva > 0 ? `Importe antes de dto.: ${formatCurrency(x.total_sin_iva)}` : '', x.costo_unitario > 0 ? `coste ud. ${formatCurrency(x.costo_unitario)}` : ''].filter(Boolean).join(' · ')}
+                </Text>
+              )}
+            </View>
+            {supCol ? (
+              <>
+                <View style={s.cSup}>{supplierBlock(i, x)}</View>
+                <View style={s.cState}>{itemChip(i, x)}</View>
+              </>
+            ) : (
+              <View style={[s.cState, s.cStack, { gap: 6 }]}>{itemChip(i, x)}{supplierBlock(i, x)}</View>
+            )}
+            {hasUnitPrice && <Text style={[s.td, s.cNum, s.noWrap, !(x.tpv_unitario > 0) && s.dim]}>{x.tpv_unitario > 0 ? formatCurrency(x.tpv_unitario) : '—'}</Text>}
+            {hasDiscount && <Text style={[s.td, s.cDto, s.noWrap, !x.descuento_porcentaje && s.dim]}>{x.descuento_porcentaje ? `${x.descuento_porcentaje} %` : '—'}</Text>}
+            <Text style={[s.td, s.cNum, s.noWrap, s.tdStrong]}>{formatCurrency(x.valor_sin_iva)}</Text>
+            <Text style={[s.td, s.cDto, s.noWrap]}>{x.vat_percentage} %</Text>
+            {hasCost && (
+              <Text style={[s.td, s.cNum, s.noWrap, x.costo_unitario > 0 ? { color: x.beneficio_bruto >= 0 ? colors.success : colors.error, fontWeight: '600' } : s.dim]}>
+                {x.costo_unitario > 0 ? formatCurrency(x.beneficio_bruto) : '—'}
               </Text>
             )}
-          </Pressable>
-          {supCol ? (
-            <>
-              <View style={s.cSup}>{supplierBlock(i, x)}</View>
-              <View style={s.cState}>{itemChip(i, x)}</View>
-            </>
-          ) : (
-            <View style={[s.cState, s.cStack, { gap: 6 }]}>{itemChip(i, x)}{supplierBlock(i, x)}</View>
+            <Text style={[s.td, s.cNum, s.noWrap]}>{formatCurrency(x.valor_con_iva)}</Text>
+          </View>
+          {(x.supplier_log?.length ?? 0) > 0 && (
+            <View style={s.logSub} testID={`item-loglist-${i}`}>
+              <Text style={s.logSubTitle}>Registro con el fabricante</Text>
+              {logEntries(i, x, true)}
+            </View>
           )}
-          {hasUnitPrice && <Text style={[s.td, s.cNum, s.noWrap, !(x.tpv_unitario > 0) && s.dim]}>{x.tpv_unitario > 0 ? formatCurrency(x.tpv_unitario) : '—'}</Text>}
-          {hasDiscount && <Text style={[s.td, s.cDto, s.noWrap, !x.descuento_porcentaje && s.dim]}>{x.descuento_porcentaje ? `${x.descuento_porcentaje} %` : '—'}</Text>}
-          <Text style={[s.td, s.cNum, s.noWrap, s.tdStrong]}>{formatCurrency(x.valor_sin_iva)}</Text>
-          <Text style={[s.td, s.cDto, s.noWrap]}>{x.vat_percentage} %</Text>
-          {hasCost && (
-            <Text style={[s.td, s.cNum, s.noWrap, x.costo_unitario > 0 ? { color: x.beneficio_bruto >= 0 ? colors.success : colors.error, fontWeight: '600' } : s.dim]}>
-              {x.costo_unitario > 0 ? formatCurrency(x.beneficio_bruto) : '—'}
-            </Text>
-          )}
-          <Text style={[s.td, s.cNum, s.noWrap]}>{formatCurrency(x.valor_con_iva)}</Text>
         </View>
       ))}
 
       {/* Pie de factura: gastos de envío a la izquierda, totales a la derecha */}
       <View style={[s.invoiceFoot, s.rowSep]}>
         <View style={s.invoiceShip}>
-          <Text style={s.subHead}>Gastos de envío</Text>
+          <View style={s.subHeadRow}>
+            <Text style={[s.subHead, { flex: 1 }]}>Gastos de envío</Text>
+            {editBtn('envio', 'Editar gastos de envío')}
+          </View>
           {shipLines.length === 0 && order.shipping_cost <= 0 ? (
             <Text style={s.muted}>Sin gastos de envío.</Text>
           ) : (
             <>
               {shipLines.map((x, i) => (
                 <View key={i} style={s.shipLine}>
-                  <Text style={[s.td, { flex: 1, minWidth: 0 }]} numberOfLines={2}>
+                  <Text style={[s.td, { flex: 1, minWidth: 0 }]}>
                     {x.quantity > 1 ? `${x.quantity} × ` : ''}{x.description || 'Envío'}
                   </Text>
                   <Text style={[s.tdSub, s.noWrap]}>{formatCurrency(x.valor_sin_iva)} + IVA {x.vat_percentage} %</Text>
@@ -819,23 +801,40 @@ export default function OrderDetailScreen() {
         </View>
         <View style={s.totals}>
           <View style={s.totLine}><Text style={s.totLabel}>Productos (sin IVA)</Text><Text style={s.totValue}>{formatCurrency(order.total_ex_vat)}</Text></View>
-          <View style={s.totLine}><Text style={s.totLabel}>IVA de los productos</Text><Text style={s.totValue}>{formatCurrency(order.total_vat)}</Text></View>
+          <View style={s.totLine}><Text style={s.totLabel}>{`IVA de los productos (${prodVatText})`}</Text><Text style={s.totValue}>{formatCurrency(order.total_vat)}</Text></View>
           {shipTotal > 0 && <View style={s.totLine}><Text style={s.totLabel}>Gastos de envío (con IVA)</Text><Text style={s.totValue}>{formatCurrency(shipTotal)}</Text></View>}
           {order.shipping_cost > 0 && <View style={s.totLine}><Text style={s.totLabel}>Envío extra</Text><Text style={s.totValue}>{formatCurrency(order.shipping_cost)}</Text></View>}
           <View style={[s.totLine, s.totGrand]}>
-            <Text style={s.totalRowLabel}>Total</Text>
+            <Text style={s.totalRowLabel}>{noVat ? 'Total (sin IVA)' : 'Total con IVA'}</Text>
             <Text style={s.totalRowValue}>{formatCurrency(order.total_with_vat)}</Text>
           </View>
         </View>
       </View>
     </View>,
-    { flush: true, trailing: <View style={s.trailRow}>{order.items.length > 1 && allBtn}<Text style={s.cardCount}>{order.items.length}</Text></View> },
+    { flush: true, trailing: <View style={s.trailRow}><Text style={s.cardCount}>{order.items.length}</Text>{editBtn('productos', 'Editar productos')}</View> },
+  );
+
+  // ---- Archivos del pedido (oferta, proforma, factura, albarán): se ven y se descargan
+  const filesCard = card(
+    'Archivos del pedido',
+    <Paperclip size={16} color="#FFFFFF" />,
+    files.length ? (
+      <FilesGrid entries={files} onView={setViewKey} />
+    ) : (
+      <Text style={s.muted}>Sin archivos. Con «Editar» puedes guardar aquí la oferta, la proforma, la factura o el albarán.</Text>
+    ),
+    { tint: '#D97706', testID: 'files-card', trailing: <View style={s.trailRow}>{files.length > 0 && <Text style={s.cardCount}>{files.length}</Text>}{editBtn('archivos', 'Editar archivos del pedido')}</View> },
+  );
+
+  // ---- Historial: quién cambió qué y cuándo, con «Restaurar»
+  const historyCard = card(
+    'Historial de cambios',
+    <History size={16} color="#FFFFFF" />,
+    <HistoryList items={history} createdAt={order.created_at} loading={historyQuery.isLoading} error={historyQuery.error ? (historyQuery.error as Error).message : null} onRestore={restoreVersion} />,
+    { tint: '#5B6B73', testID: 'history-card', trailing: history.length > 0 ? <Text style={s.cardCount}>{history.length}</Text> : undefined },
   );
 
   const sideBySide = width >= 1280;
-  const sheetItem = typeof itemSheet === 'number' ? order.items[itemSheet] : undefined;
-  // en «todos», se marca la opción solo si todos los productos ya tienen el mismo estado
-  const allSame = order.items.length > 0 && order.items.every(x => itemStatusOf(x) === itemStatusOf(order.items[0]!)) ? itemStatusOf(order.items[0]!) : undefined;
 
   return (
     <View style={s.root}>
@@ -844,23 +843,36 @@ export default function OrderDetailScreen() {
       <ScrollView {...scrollProps} contentContainerStyle={[s.content, content, { paddingBottom: bottomSpace }]}>
         {header}
         {desktop ? (
-          // Ordenador: progreso, productos como una factura, y debajo cliente | pedido y documentos, seguimiento
-          <>
-            {progress}
-            {invoice}
-            {sideBySide ? (
+          sideBySide ? (
+            // Ordenador ancho: progreso | seguimiento, productos como una factura, cliente | pedido y documentos, archivos | historial
+            <>
+              <View style={[s.cols, { alignItems: 'stretch' }]}>
+                <View style={s.colMain}>{progress}</View>
+                <View style={s.colSide}>{followUp}</View>
+              </View>
+              {invoice}
               <View style={[s.cols, { alignItems: 'stretch' }]}>
                 <View style={s.colMain}>{client}</View>
                 <View style={s.colSide}>{orderInfo}</View>
               </View>
-            ) : (
-              <>
-                {client}
-                {orderInfo}
-              </>
-            )}
-            {followUp}
-          </>
+              <View style={s.cols}>
+                <View style={s.colMain}>{filesCard}</View>
+                <View style={s.colSide}>{historyCard}</View>
+              </View>
+            </>
+          ) : (
+            <>
+              {progress}
+              {invoice}
+              {client}
+              <View style={[s.cols, { alignItems: 'stretch' }]}>
+                <View style={s.colHalf}>{orderInfo}</View>
+                <View style={s.colHalf}>{followUp}</View>
+              </View>
+              {filesCard}
+              {historyCard}
+            </>
+          )
         ) : (
           <>
             {progress}
@@ -870,55 +882,37 @@ export default function OrderDetailScreen() {
             {client}
             {followUp}
             {orderInfo}
+            {filesCard}
+            {historyCard}
           </>
         )}
       </ScrollView>
 
-      <SupplierLogSheet order={order} index={logSheet?.index ?? null} pickSupplier={logSheet?.pickSupplier} onClose={() => setLogSheet(null)} />
       <SelectSheet
-        visible={sheet === 'status'}
-        title="Cambiar estado del pedido"
-        options={STATUS_ORDER.map(v => ({ value: v, label: statusConfig[v].label }))}
-        selected={order.status}
-        onSelect={v => void changeStatus(v as OrderStatus)}
-        onClose={() => setSheet(null)}
-      />
-      <SelectSheet
-        visible={itemSheet !== null}
-        title={itemSheet === 'all' ? `Estado de los ${order.items.length} productos` : sheetItem ? `Estado de «${sheetItem.product_name || 'producto'}»` : 'Estado del producto'}
-        options={ITEM_STATUS_ORDER.map(v => ({ value: v, label: ITEM_STATUS_LABEL[v], hint: ITEM_STATUS_HINT[v] }))}
-        selected={itemSheet === 'all' ? allSame : sheetItem ? itemStatusOf(sheetItem) : undefined}
-        onSelect={v => {
-          if (itemSheet !== null) void changeItemStatus(itemSheet, v as ItemStatus);
-        }}
-        onClose={() => setItemSheet(null)}
-      />
-      <SelectSheet
-        visible={sheet === 'more'}
+        visible={menuOpen}
         title={orderRefLabel(order)}
         options={[
-          { value: 'status', label: 'Cambiar estado…' },
-          { value: 'ref', label: 'Editar referencia manual' },
-          { value: 'delete', label: 'Eliminar pedido', destructive: true },
+          { value: 'edit', label: 'Editar pedido' },
+          { value: 'duplicate', label: 'Duplicar pedido…', hint: 'Crea una copia como pedido pendiente' },
+          { value: 'delete', label: 'Eliminar pedido…', destructive: true },
         ]}
         onSelect={v => {
-          if (v === 'status') setTimeout(() => setSheet('status'), 50);
-          else if (v === 'ref') {
-            setRefValue(order.custom_reference || '');
-            setEditingRef(true);
-          } else if (v === 'delete') handleDelete();
+          if (v === 'edit') goEdit();
+          else if (v === 'duplicate') handleDuplicate();
+          else if (v === 'delete') handleDelete();
         }}
-        onClose={() => setSheet(prev => (prev === 'more' ? null : prev))}
+        onClose={() => setMenuOpen(false)}
       />
+      <FileViewerModal entry={viewEntry} onClose={() => setViewKey(null)} />
     </View>
   );
 }
 
 /** Celda de una rejilla de datos: icono + etiqueta pequeña encima y valor (o hijos, p. ej. enlaces) */
-function Cell({ s, cols, icon, label, value, children, full, strong }: { s: Styles; cols: number; icon: React.ReactNode; label: string; value?: string; children?: React.ReactNode; full?: boolean; strong?: boolean }) {
+function Cell({ s, cols, icon, label, value, children, full, strong, testID }: { s: Styles; cols: number; icon: React.ReactNode; label: string; value?: string; children?: React.ReactNode; full?: boolean; strong?: boolean; testID?: string }) {
   const empty = value !== undefined && !value.trim();
   return (
-    <View style={[s.cell, { flexBasis: full || cols === 1 ? '100%' : cols === 2 ? '44%' : '29%' }]}>
+    <View style={[s.cell, { flexBasis: full || cols === 1 ? '100%' : cols === 2 ? '44%' : '29%' }]} testID={testID}>
       <View style={s.cellHead}>
         {icon}
         <Text style={s.cellLabel}>{label}</Text>
@@ -966,6 +960,7 @@ function makeStyles(c: ThemeColors) {
     cols: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
     colMain: { flex: 1.7, gap: 20, minWidth: 0 },
     colSide: { flex: 1, gap: 20, minWidth: 0 },
+    colHalf: { flex: 1, gap: 20, minWidth: 0 },
     // cabecera
     top: { gap: 12 },
     topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, marginLeft: -8 },
@@ -983,10 +978,22 @@ function makeStyles(c: ThemeColors) {
     refLine: { flexDirection: 'row', alignItems: 'baseline', gap: 6, minWidth: 0 },
     refYear: { fontSize: 15, fontWeight: '600', color: c.onPrimary, opacity: 0.82, fontVariant: ['tabular-nums'] },
     // la flecha va dentro de la misma píldora que el estado, sobre un vidrio claro para que se lea encima del naranja
-    statusBtn: {
-      flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48, paddingLeft: 6, paddingRight: 14, borderRadius: 999,
-      ...(Platform.OS === 'web' ? ({ boxShadow: '0 6px 18px rgba(0,42,57,0.22), inset 0 1px 0 rgba(255,255,255,0.6)', cursor: 'pointer' } as object) : {}),
+    // estado del pedido (solo se ve): píldora clara que se lee bien encima del naranja
+    statusBadge: {
+      flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48, paddingLeft: 6, paddingRight: 16, borderRadius: 999,
+      ...(Platform.OS === 'web' ? ({ boxShadow: '0 6px 18px rgba(0,42,57,0.22), inset 0 1px 0 rgba(255,255,255,0.6)' } as object) : {}),
     },
+    // IVA del pedido, debajo del total
+    vatPill: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 4, marginTop: 6, maxWidth: '100%' },
+    vatPillText: { fontSize: 13.5, fontWeight: '800', color: c.onPrimary },
+    vatTag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: c.fill, flexShrink: 1 },
+    vatTagText: { fontSize: 12.5, fontWeight: '700', color: c.textSecondary },
+    // «Editar» de cada bloque
+    editBtn: {
+      flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 11, borderRadius: 999, flexShrink: 0,
+      ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : {}),
+    },
+    editBtnText: { fontSize: 13.5, fontWeight: '700' },
     statusIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
     statusBtnText: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
     heroDot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.9)' },
@@ -1003,8 +1010,6 @@ function makeStyles(c: ThemeColors) {
     stepLabel: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
     cancelBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, flexWrap: 'wrap' },
     cancelTitle: { fontSize: 16, fontWeight: '800' },
-    smallBtn: { minHeight: 40, paddingHorizontal: 16, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-    smallBtnText: { fontSize: 14, fontWeight: '700' },
     prodProg: { gap: 10 },
     prodProgHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
     prodProgTitle: { fontSize: 14.5, fontWeight: '700', color: c.text },
@@ -1024,6 +1029,7 @@ function makeStyles(c: ThemeColors) {
     heroItem: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(255,255,255,0.42)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '100%' },
     heroItemText: { fontSize: 13.5, fontWeight: '600', color: c.onPrimary, flexShrink: 1 },
     heroSideRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', width: '100%', gap: 12 },
+    heroSideEnd: { alignItems: 'flex-end', gap: 10 },
     total: { fontSize: 40, fontWeight: '800', color: c.onPrimary, letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
     // cifras clave
     tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
@@ -1044,15 +1050,14 @@ function makeStyles(c: ThemeColors) {
     cardTitle: { flex: 1, fontSize: 18, fontWeight: '800', color: c.text, letterSpacing: -0.3 },
     cardCount: { fontSize: 15, fontWeight: '700', color: c.textSecondary },
     trailRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 },
-    allBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, flexShrink: 1, minWidth: 0 },
-    allBtnText: { fontSize: 13.5, fontWeight: '700', color: c.text, flexShrink: 1 },
-    thBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : {}) },
     cardBody: { paddingHorizontal: 16, paddingBottom: 16 },
     footer: { fontSize: 13, color: c.textSecondary, lineHeight: 18, paddingHorizontal: 16, paddingBottom: 14 },
     pad: { padding: 16, paddingTop: 4 },
     // cliente
-    company: { fontSize: 24, fontWeight: '800', color: c.text, letterSpacing: -0.5, marginBottom: 14 },
     grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 14 },
+    clientWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
+    clientMain: { flex: 2, minWidth: 0 },
+    clientSide: { flex: 1, minWidth: 0 },
     cell: { flexGrow: 1, minWidth: 0, gap: 3 },
     cellHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     cellLabel: { fontSize: 12.5, fontWeight: '600', color: c.textSecondary },
@@ -1069,9 +1074,6 @@ function makeStyles(c: ThemeColors) {
     totalRow: { minHeight: 54, backgroundColor: c.primarySoft },
     totalRowLabel: { flex: 1, fontSize: 17, fontWeight: '700', color: c.text },
     totalRowValue: { fontSize: 22, fontWeight: '800', color: c.text, letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
-    refEditRow: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
-    refField: { flex: 1, minWidth: 0 },
-    iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
     // tabla de productos
     tr: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 48 },
     th: { minHeight: 36, paddingVertical: 8, backgroundColor: c.fill },
@@ -1084,12 +1086,25 @@ function makeStyles(c: ThemeColors) {
     cSup: { width: 262, flexShrink: 0, paddingRight: 10 },
     cStack: { width: 206, paddingRight: 8 },
     supRow: { marginTop: 10 },
+    // registro con el fabricante, a la vista
+    logList: { gap: 6 },
+    logTitle: { fontSize: 12.5, fontWeight: '700', color: c.textSecondary },
+    logEntry: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6 },
+    logChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingLeft: 4, paddingRight: 11, paddingVertical: 3, minHeight: 30, maxWidth: '100%' },
+    logIcon: { width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+    logText: { flexShrink: 1, minWidth: 0, fontSize: 13.5, lineHeight: 19, color: c.text },
+    logType: { fontWeight: '700' },
+    logDate: { fontWeight: '700', color: c.textSecondary, fontVariant: ['tabular-nums'] },
+    logNote: { color: c.textSecondary },
+    // en la tabla de ordenador, debajo de la fila del producto, alineado con «Equipo y referencia»
+    logSub: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingLeft: 72, paddingRight: 16, paddingBottom: 12, marginTop: -4 },
+    logSubTitle: { fontSize: 12.5, fontWeight: '700', color: c.textSecondary, marginRight: 4 },
     nameCompact: { fontSize: 14, lineHeight: 19 },
     supBox: { borderWidth: 1, borderRadius: 14, padding: 6, gap: 6, alignSelf: 'stretch' },
-    supHead: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 30, paddingHorizontal: 2, borderRadius: 9, ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : {}) },
+    supHead: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 30, paddingHorizontal: 2, borderRadius: 9 },
     supIcon: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
     supName: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '800', letterSpacing: -0.2, color: c.text },
-    supSteps: { flexDirection: 'row', gap: 4, borderRadius: 9, ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : {}) },
+    supSteps: { flexDirection: 'row', gap: 4, borderRadius: 9 },
     supStep: { flex: 1, minWidth: 0, minHeight: 36, paddingHorizontal: 4, paddingVertical: 3, borderRadius: 8, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
     supStepLabel: { fontSize: 11.5, fontWeight: '800', letterSpacing: -0.1 },
     supStepDate: { fontSize: 11.5, fontWeight: '600', fontVariant: ['tabular-nums'], opacity: 0.92 },
@@ -1101,6 +1116,7 @@ function makeStyles(c: ThemeColors) {
     invoiceFoot: { flexDirection: 'row', gap: 32, padding: 16, paddingTop: 18, alignItems: 'flex-start' },
     invoiceShip: { flex: 1, minWidth: 0, gap: 6 },
     subHead: { fontSize: 13, fontWeight: '700', color: c.textSecondary, marginBottom: 2 },
+    subHeadRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
     shipLine: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 },
     totals: { width: 360, maxWidth: '45%', gap: 2 },
     totLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: 34 },

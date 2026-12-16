@@ -131,7 +131,21 @@ export function FilesList({ entries, onKind, onRemove, onView, onAttach, onRead,
   );
 }
 
-function FileCard({ entry, onKind, onRemove, onView }: { entry: FileEntry; onKind: () => void; onRemove: () => void; onView: () => void }) {
+/** Archivos del pedido en la ficha: solo para ver y descargar (no se pueden quitar ni cambiar desde ahí) */
+export function FilesGrid({ entries, onView }: { entries: FileEntry[]; onView: (key: string) => void }) {
+  const { colors } = useTheme();
+  const s = useMemo(() => makeStyles(colors), [colors]);
+  return (
+    <View style={s.grid}>
+      {entries.map(e => (
+        <FileCard key={e.key} entry={e} onView={() => onView(e.key)} />
+      ))}
+    </View>
+  );
+}
+
+/** Tarjeta de un archivo. Sin `onKind` ni `onRemove` es solo para ver (ficha del pedido). */
+function FileCard({ entry, onKind, onRemove, onView }: { entry: FileEntry; onKind?: () => void; onRemove?: () => void; onView: () => void }) {
   const { colors, isDark } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const r = useRendered(entry);
@@ -155,10 +169,16 @@ function FileCard({ entry, onKind, onRemove, onView }: { entry: FileEntry; onKin
         )}
       </Pressable>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <Pressable onPress={onKind} style={[s.kind, { backgroundColor: tint + (isDark ? '33' : '1F'), borderColor: tint + '80' }]} accessibilityRole="button" accessibilityLabel={`Tipo: ${DOC_KIND_LABEL[kind]}. Cambiar`} testID={`file-kind-${entry.key}`}>
-          <Text style={[s.kindText, { color: colors.text }]} numberOfLines={1}>{DOC_KIND_LABEL[kind]}</Text>
-          <ChevronDown size={13} color={colors.text} />
-        </Pressable>
+        {onKind ? (
+          <Pressable onPress={onKind} style={[s.kind, { backgroundColor: tint + (isDark ? '33' : '1F'), borderColor: tint + '80' }]} accessibilityRole="button" accessibilityLabel={`Tipo: ${DOC_KIND_LABEL[kind]}. Cambiar`} testID={`file-kind-${entry.key}`}>
+            <Text style={[s.kindText, { color: colors.text }]} numberOfLines={1}>{DOC_KIND_LABEL[kind]}</Text>
+            <ChevronDown size={13} color={colors.text} />
+          </Pressable>
+        ) : (
+          <View style={[s.kind, { backgroundColor: tint + (isDark ? '33' : '1F'), borderColor: tint + '80' }]} testID={`file-kind-${entry.key}`}>
+            <Text style={[s.kindText, { color: colors.text }]} numberOfLines={1}>{DOC_KIND_LABEL[kind]}</Text>
+          </View>
+        )}
         <Text style={s.name} numberOfLines={2} selectable>{nameOf(entry)}</Text>
         <Text style={s.meta} numberOfLines={2}>{meta.filter(Boolean).join(' · ')}</Text>
         <View style={s.cardBtns}>
@@ -172,10 +192,12 @@ function FileCard({ entry, onKind, onRemove, onView }: { entry: FileEntry; onKin
               <Text style={[s.cardBtnText, { color: colors.primary }]}>Descargar</Text>
             </Pressable>
           )}
-          <Pressable onPress={onRemove} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.cardBtn, hovered && { backgroundColor: colors.errorBg }]} accessibilityRole="button" accessibilityLabel={`Quitar ${nameOf(entry)} del pedido`} testID={`file-remove-${entry.key}`}>
-            <Trash2 size={15} color={colors.error} />
-            <Text style={[s.cardBtnText, { color: colors.error }]}>Quitar</Text>
-          </Pressable>
+          {!!onRemove && (
+            <Pressable onPress={onRemove} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.cardBtn, hovered && { backgroundColor: colors.errorBg }]} accessibilityRole="button" accessibilityLabel={`Quitar ${nameOf(entry)} del pedido`} testID={`file-remove-${entry.key}`}>
+              <Trash2 size={15} color={colors.error} />
+              <Text style={[s.cardBtnText, { color: colors.error }]}>Quitar</Text>
+            </Pressable>
+          )}
         </View>
       </View>
     </View>

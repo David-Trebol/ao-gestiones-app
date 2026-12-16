@@ -75,14 +75,15 @@ const check = (name, ok, extra = '') => { results.push((ok ? 'OK  ' : 'FAIL') + 
   check('cambiar fabricante re-numera referencia a TPG-2026-001', o.reference_number === 'TPG-2026-001' && o.manufacturer_code === 'TPG', o.reference_number);
   // 5. Duplicar desde detalle
   
-  await p.getByTestId('duplicate-order-btn').click(); await wait(900); await shot('25-dup');
+  await p.getByTestId('more-actions-btn').click(); await wait(600);
+  await p.getByText('Duplicar pedido…', { exact: true }).last().click(); await wait(900); await shot('25-dup');
   await p.getByText('Duplicar', { exact: true }).last().click(); await wait(2000);
   const d2 = db().orders.find(x => x.id !== o.id);
   check('duplicar crea TPG-2026-002 pendiente sin factura', d2 && d2.reference_number === 'TPG-2026-002' && d2.status === 'pending' && d2.customer.numero_factura === '' && d2.custom_reference === '', d2 && `${d2.reference_number} ${d2.status}`);
   const seguir = p.getByText('Seguir aquí', { exact: true }); if (await seguir.count()) { await seguir.last().click(); await wait(500); }
   // 6. Borrar original y crear otro: no repetir referencia
   await p.getByTestId('more-actions-btn').click(); await wait(600);
-  await p.getByText('Eliminar pedido', { exact: true }).last().click(); await wait(800);
+  await p.getByText('Eliminar pedido…', { exact: true }).last().click(); await wait(800);
   await p.getByText('Eliminar', { exact: true }).last().click(); await wait(2200);
   check('borrar pedido', !db().orders.some(x => x.id === o.id), 'quedan ' + db().orders.map(x => x.reference_number));
   console.log(results.join('\n'));

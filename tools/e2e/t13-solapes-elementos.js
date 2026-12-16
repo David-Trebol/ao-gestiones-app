@@ -5,7 +5,7 @@
 // Uso: PORT=8780 node e2e/t13-solapes-elementos.js   ·   BASE=https://… node e2e/t13-solapes-elementos.js   ·   BIG=1 (300 pedidos)
 const { chromium } = require('playwright');
 const { createMock, PASSWORD } = require('./mock');
-const { seed } = require('./seed');
+const { seed, seedFicha } = require('./seed');
 const { seedBig } = require('./seedbig');
 
 const base = process.env.BASE || `http://localhost:${process.env.PORT || 8780}`;
@@ -126,12 +126,15 @@ function audit() {
 (async () => {
   const b = await chromium.launch();
   let problems = 0;
+  // PDF de muestra para el archivo guardado de la ficha
+  let pdfBuf = null;
+  { const pg = await b.newPage(); await pg.setContent('<html><body style="font-family:Arial;padding:40px"><h2>OFERTA Nº OF-123</h2></body></html>'); pdfBuf = await pg.pdf({ format: 'A4' }); await pg.close(); }
   for (const dark of [false, true]) {
     for (const [w, h, tag] of SIZES) {
       const ctx = await b.newContext({ viewport: { width: w, height: h } });
       if (dark) await ctx.addInitScript(() => localStorage.setItem('@ao_theme_mode', 'dark'));
       const mock = createMock();
-      (big ? seedBig : seed)(mock.db);
+      if (big) seedBig(mock.db); else { seed(mock.db); seedFicha(mock.db, pdfBuf); }
       await ctx.route('https://ixsosbtieclihoizmszq.supabase.co/**', mock.handler);
       await ctx.route('wss://**', r => r.abort());
       const p = await ctx.newPage();

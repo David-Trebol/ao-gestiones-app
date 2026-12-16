@@ -40,13 +40,15 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} $
     check(`[${tag}] ficha: «ACM-628» y «(2026)» aparte`, hr.trim() === 'ACM-628' && hy.trim() === '(2026)', `${hr} | ${hy}`);
     await shot('ficha');
 
-    // Ficha sin referencia: escribir solo el número
+    // Pedido sin referencia propia: en el editor (desde «Editar» de la ficha) se escribe solo el número
     await p.goto(base + '/order-detail?orderId=o5', { waitUntil: 'networkidle' }); await wt(1500);
-    await p.getByTestId('ref-edit').click(); await wt(400);
-    const pre = await p.getByTestId('ref-prefix').innerText().catch(() => '');
-    check(`[${tag}] ficha: prefijo «EUR-» fijo al editar`, pre.trim() === 'EUR-', pre);
-    await p.getByTestId('ref-input').fill('12'); await p.getByTestId('ref-save').click(); await wt(1200);
-    check(`[${tag}] ficha: se guarda «EUR-12»`, byId('o5').custom_reference === 'EUR-12', byId('o5').custom_reference);
+    await p.getByTestId('edit-block-documentos').click(); await wt(2500);
+    const pre = await p.getByTestId('manual-ref-prefix').innerText().catch(() => '');
+    check(`[${tag}] editor: prefijo «EUR-» fijo`, pre.trim() === 'EUR-', pre);
+    await p.getByTestId('manual-ref-input').fill('12'); await wt(300);
+    await p.getByTestId('submit-order-btn').click(); await wt(1200);
+    await p.getByTestId('changes-confirm').click(); await wt(2500);
+    check(`[${tag}] editor: se guarda «EUR-12»`, byId('o5').custom_reference === 'EUR-12', byId('o5').custom_reference);
 
     // Nuevo pedido: sugerencia del siguiente
     await p.goto(base + '/order-form', { waitUntil: 'networkidle' }); await wt(1800);

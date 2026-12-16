@@ -17,7 +17,8 @@ const HTML = `<html><body style="font-family:Arial;font-size:13px;padding:40px">
 <p style="text-align:right">Base imponible 200,00<br>IVA 21% 42,00<br>Total 242,00 €</p></body></html>`;
 (async () => {
   const b = await chromium.launch();
-  const pdf = path.join(OUT || __dirname, 'oferta-ref.pdf');
+  const pdf = path.join(OUT || path.join(__dirname, '../out'), 'oferta-ref.pdf'); // fuera de git (tools/out)
+  require('fs').mkdirSync(path.dirname(pdf), { recursive: true });
   { const pg = await b.newPage(); await pg.setContent(HTML); await pg.pdf({ path: pdf, format: 'A4' }); await pg.close(); }
   for (const [w, h, tag] of [[1440, 900, 'escritorio'], [390, 844, 'móvil']]) {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: w < 768, hasTouch: w < 768 });

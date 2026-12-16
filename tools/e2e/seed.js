@@ -14,3 +14,23 @@ exports.seed = (db) => {
     mk('o5', 'EUR-2025-001', E, 2025, 'cancelled', 'Hostelería del Norte', [item('Bomba centrífuga', 1, 1320, 10, 700)]),
   );
 };
+
+// Datos que enseña la ficha completa en o1: fabricante con registro, dirección de entrega, un archivo guardado
+// (pdfBuf: PDF de muestra; sin él, solo la referencia del archivo) y dos cambios en el historial.
+exports.seedFicha = (db, pdfBuf) => {
+  const o1 = db.orders.find(o => o.id === 'o1');
+  const before = JSON.parse(JSON.stringify(o1));
+  db.suppliers.push({ id: 's1', name: 'Siemens Distribución', contact: 'Luis', phone: '', email: '', notes: '', created_at: '2026-01-01' });
+  Object.assign(o1.items[0], { supplier_id: 's1', supplier_name: 'Siemens Distribución', supplier_log: [
+    { id: 'l1', type: 'ordered', date: '2026-11-10', note: 'Pedido nº 4471', created_at: '2026-11-10T09:00:00Z' },
+    { id: 'l2', type: 'received', date: '2026-11-20', created_at: '2026-11-20T09:00:00Z' },
+    { id: 'l3', type: 'payment_pending', date: '2026-11-21', note: 'Vence el 21/12', created_at: '2026-11-21T09:00:00Z' },
+  ] });
+  Object.assign(o1.customer, { entrega_nombre: 'Obra Polígono Sur', entrega_direccion_1: 'Calle del Hierro 8', entrega_codigo_postal: '28320', entrega_provincia: 'Madrid' });
+  o1.documents = [{ id: 'd1', name: 'oferta-OF-123.pdf', path: 'o1/d1-oferta-OF-123.pdf', mime: 'application/pdf', size: pdfBuf ? pdfBuf.length : 1000, kind: 'oferta', uploaded_at: '2026-12-01T10:00:00Z', uploaded_by: 'David' }];
+  if (pdfBuf) db.storage['order-documents/o1/d1-oferta-OF-123.pdf'] = { buf: pdfBuf, type: 'application/pdf' };
+  db.order_history.push(
+    { id: 2, order_id: 'o1', action: 'update', snapshot: { ...before, status: 'shipped' }, changed_by: 'u1', changed_by_name: 'David', changed_at: '2026-12-12T16:20:00Z' },
+    { id: 1, order_id: 'o1', action: 'update', snapshot: { ...before, status: 'processing', customer: { ...before.customer, contacto: 'Pedro Ruiz' } }, changed_by: 'u1', changed_by_name: 'Marta', changed_at: '2026-12-05T09:05:00Z' },
+  );
+};

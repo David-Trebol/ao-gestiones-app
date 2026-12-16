@@ -37,8 +37,12 @@ const check = (n, ok, x = '') => results.push((ok ? 'OK  ' : 'FAIL') + ' ' + n +
     // abrir un pedido y volver: se conservan filtros
     await p.getByText('TPG-2026-001').first().click(); await w(1500); t = await txt();
     check(`${tag} detalle: referencia, estado y total arriba`, /Referencia \| TPG-2026-001/.test(t) && /Total con IVA/.test(t) && /Enviado/.test(t));
-    await p.getByTestId('change-status').click(); await w(400); await p.getByText('Entregado', { exact: true }).last().click(); await w(1200);
-    check(`${tag} cambiar estado desde el detalle`, mock.db.orders.find(o => o.id === 'o3').status === 'delivered');
+    // el estado se cambia en el editor (la ficha es de solo lectura); al guardar vuelve a la ficha
+    await p.getByTestId('edit-order-btn').click(); await w(2500);
+    await p.getByTestId('section-pedido').getByRole('radio', { name: 'Entregado' }).click(); await w(200);
+    await p.getByTestId('submit-order-btn').click(); await w(1200);
+    await p.getByTestId('changes-confirm').click(); await w(2500);
+    check(`${tag} cambiar estado desde el editor`, mock.db.orders.find(o => o.id === 'o3').status === 'delivered' && p.url().includes('/order-detail'), p.url());
     await p.goBack(); await w(1500); t = await txt();
     check(`${tag} al volver se conservan los filtros`, /Quitar filtros \(1\)/.test(t) && /TechParts Global/.test(t));
     // autocompletar cliente

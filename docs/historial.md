@@ -49,7 +49,8 @@ Resumen de todo lo hablado y decidido con el propietario (David) desde que la ap
 ### 16/12/2026 · Ficha de solo lectura y editor completo
 - Pidió que la ficha del pedido **no deje tocar nada** (para que nada se cambie ni se pierda sin querer), que muestre todo sin pulsar (también el historial con el fabricante), que aproveche mejor el espacio y que **conserve toda la información actual**. Todo se edita en un **editor completo**: referencia, estado, cliente (facturación y entrega), productos con fabricante, estado y registro, envío, IVA, documentos y condiciones, seguimiento, y el PDF de la proforma o factura guardado con el pedido y visible al lado «como en el lector». La pantalla principal, después (le gusta «Por año / referencia»).
 - Decidido con él: guardar los archivos (Storage), dirección de entrega opcional (por defecto la de facturación), historial de cambios con quién y cuándo y poder restaurar, e IVA «que se vea claro, sin cambiar nada».
-- Hecho en la rama `editor-pedido` (parte 1, el editor) con vista previa de Vercel; no se publica en la web hasta que él lo apruebe. Mudanza a Hostinger: aplazada («ahora no»).
+- Parte 1 (el editor) publicada el 16/12: pidió subirla para verla en Vercel. Mudanza a Hostinger: aplazada («ahora no»).
+- Parte 2 (rama `ficha-lectura`): ficha de solo lectura con «Editar» en cada bloque (abre el editor en esa parte), registro con el fabricante y dirección de entrega a la vista, «Con IVA 21 %» / «Sin IVA», archivos, historial con «Restaurar» y Duplicar/Eliminar en el menú «…». Lo que antes se cambiaba en la ficha (estado del pedido y de cada producto, fabricante, registro, referencia) ahora se hace en el editor, con resumen antes de guardar.
 
 ## Estado al 30/11/2026 (traspaso a sesión nueva)
 

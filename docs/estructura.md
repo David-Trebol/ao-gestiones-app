@@ -12,16 +12,19 @@ expo/
     (tabs)/_layout.tsx     navegación principal (ver docs/PLAN.md, fase 1)
     (tabs)/(home)/         Pedidos: index (resumen + lista o carpetas año→fabricante), order-detail, order-form*
     (tabs)/manufacturers/  Referencias de pedido (tabla manufacturers)
-    (tabs)/suppliers/      Fabricantes reales (tabla suppliers); su registro por producto está en components/SupplierLogSheet.tsx
+    (tabs)/suppliers/      Fabricantes reales (tabla suppliers); el fabricante y el registro de cada producto se editan en editor/ItemTrackingEditor
     (tabs)/settings/       Ajustes: perfil, tema, resumen, usuarios (admin), cambiar contraseña, borrar todo
   components/              StatusBadge, SelectSheet, DocumentReview, DateField, WebAlertHost (Alert en web), home/OrdersDashboard…
     editor/                piezas del editor del pedido: ItemTrackingEditor (estado, fabricante y registro de cada producto),
-                           OrderFiles (archivos del pedido, visor a pantalla completa y panel al lado), ChangesReview (resumen antes de guardar)
+                           OrderFiles (archivos del pedido, visor a pantalla completa y panel al lado; FilesGrid = solo ver), ChangesReview (resumen antes de guardar)
+    order/                 HistoryList (historial de cambios de la ficha, con «Restaurar»)
+  hooks/                   useOrderHistory (lee order_history y calcula qué cambió en cada versión), useResponsive
   contexts/                AuthContext (sesión, perfil, usuarios), DataContext (todas las lecturas y escrituras), ThemeContext
   constants/               colors.ts (paleta claro/oscuro), theme.ts (tipos, radios, sombras), animation.ts, navigation.ts
   utils/
     calculations.ts        FÓRMULAS (no tocar sin permiso) y formato de moneda/fechas
     orderFilters.ts        filtros, orden, reglas de «requieren atención» y retrasos
+    orderForm.ts           pedido → datos del editor (orderToFormData) y secciones a las que salta «Editar» (EDIT_SECTIONS)
     docread/               lectura local de documentos (ver abajo)
     exportExcel.ts         exportar a .xlsx (rama fase-1-estructura)
     orderDocuments.ts      subir, descargar y preparar los archivos del pedido (Storage, cubo order-documents)

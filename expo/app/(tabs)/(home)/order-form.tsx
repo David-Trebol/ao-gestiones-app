@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { NATIVE_DRIVER } from '@/constants/animation';
 import {
   View,
@@ -15,14 +15,14 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter, Stack } from 'expo-router';
-import { Building2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Euro, Eye, FileText, Package, Paperclip, Plus, Trash2, ScanLine, Truck, X } from 'lucide-react-native';
+import { Building2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Euro, Eye, FileText, History, Package, Paperclip, Plus, Trash2, ScanLine, Truck, X } from 'lucide-react-native';
 import SelectSheet from '@/components/SelectSheet';
 import { LightColors as StaticColors } from '@/constants/colors';
 import { PAGE_MAX, usePageLayout } from '@/components/Page';
 import { canvas, cardShadow, glass, webInputReset } from '@/constants/theme';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
-import { OrderFormData, OrderFormItem, ShippingFormItem, OrderStatus, Customer, DELIVERY_KEYS, type OrderDocKind, type OrderDocument } from '@/types';
+import { OrderFormData, OrderFormItem, ShippingFormItem, OrderStatus, Customer, DELIVERY_KEYS, type ItemStatus, type OrderDocKind, type OrderDocument, type OrderHistoryEntry, type OrderItem } from '@/types';
 import { calculateItemTotals, calculateShippingTotals, formatCurrency, generateId } from '@/utils/calculations';
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
@@ -35,6 +35,9 @@ import { FilesList, FilesPanel, FileViewerModal, type FileEntry } from '@/compon
 import ChangesReview from '@/components/editor/ChangesReview';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
 import { diffOrder, formFingerprint, type ChangeLine } from '@/utils/orderDiff';
+import { orderToFormData, type EditSection } from '@/utils/orderForm';
+import { historyDate, useOrderHistory } from '@/hooks/useOrderHistory';
+import { ITEM_STATUS_HINT, ITEM_STATUS_LABEL, ITEM_STATUS_ORDER, itemProgress, itemStatusOf } from '@/constants/itemStatus';
 import { DOC_ACCEPT, DOC_MAX_BYTES, guessDocKind, mimeOf, prepareForUpload, uploadOrderDocument, type PendingDocument } from '@/utils/orderDocuments';
 import { manualRefOwner, nextManualRef, normalizeManualRef, orderRefLabel } from '@/utils/references';
 import { useAuth } from '@/contexts/AuthContext';
@@ -42,6 +45,9 @@ import { formatISODate, todayISO } from '@/utils/orderFilters';
 import { DOC_READ_SUPPORTED, DocReadError, readDocument, releaseReader, type ReadInput } from '@/utils/docread/read';
 import { applyReview, buildReview, type ReviewState } from '@/utils/docread/review';
 import type { ParsedDoc, ReadResult } from '@/utils/docread/types';
+
+/** Parte del editor a la que se llega desde un «Editar» de la ficha (se abre, se enseña y se resalta un momento) */
+const SectionFocus = createContext<string | null>(null);
 
 const STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
   { value: 'pending', label: 'Pendiente' },
@@ -92,10 +98,14 @@ const emptyShipping: ShippingFormItem = {
 
 export default function OrderFormScreen() {
   const { colors, isDark } = useTheme();
-  const { editOrderId, manufacturerId, year } = useLocalSearchParams<{
+  const { editOrderId, manufacturerId, year, section, restore } = useLocalSearchParams<{
     editOrderId?: string;
     manufacturerId?: string;
     year?: string;
+    /** Parte del editor que se abre (desde «Editar» de un bloque de la ficha) */
+    section?: EditSection;
+    /** Versión del historial que se quiere restaurar (id de `order_history`) */
+    restore?: string;
   }>();
   const router = useRouter();
   const { orders, manufacturers, addOrder, updateOrder } = useData();
@@ -116,6 +126,14 @@ export default function OrderFormScreen() {
     () => (editOrderId ? orders.find(o => o.id === editOrderId) : null),
     [orders, editOrderId]
   );
+
+  // «Restaurar» desde el historial de la ficha: el editor se abre con el pedido como estaba antes de ese cambio.
+  // No se guarda nada hasta pulsar «Guardar» y confirmar el resumen de cambios.
+  const historyQuery = useOrderHistory(restore ? editOrderId : undefined, editingOrder?.updated_at);
+  const restoreEntry = useMemo(() => (restore ? historyQuery.data?.find(e => String(e.id) === String(restore)) ?? null : null), [restore, historyQuery.data]);
+  const restoreWaiting = !!restore && !restoreEntry && !historyQuery.isError && (historyQuery.isPending || historyQuery.isFetching);
+  const [restoredFrom, setRestoredFrom] = useState<OrderHistoryEntry | null>(null);
+  const [restoreMissing, setRestoreMissing] = useState(false);
 
   const [formData, setFormData] = useState<OrderFormData>({
     customer: { ...emptyCustomer },
@@ -188,51 +206,29 @@ export default function OrderFormScreen() {
     const initKey = editingOrder ? `edit:${editingOrder.id}` : `new:${manufacturerId ?? ''}`;
     if (initializedRef.current === initKey) return;
     if (editingOrder) {
+      if (restoreWaiting) return; // esperando la versión del historial
       initializedRef.current = initKey;
-      const initial: OrderFormData = {
-        customer: { ...editingOrder.customer },
-        manufacturer_id: editingOrder.manufacturer_id,
-        year: editingOrder.year,
-        status: editingOrder.status,
-        shipping_cost: editingOrder.shipping_cost,
-        custom_reference: editingOrder.custom_reference,
-        expected_date: editingOrder.expected_date ?? null,
-        owner: editingOrder.owner ?? '',
-        next_action: editingOrder.next_action ?? '',
-        items: editingOrder.items.map(item => ({
-          item_status: item.item_status,
-          supplier_id: item.supplier_id,
-          supplier_name: item.supplier_name,
-          supplier_log: item.supplier_log,
-          product_name: item.product_name,
-          quantity: item.quantity,
-          costo_unitario: item.costo_unitario,
-          tpv_unitario: item.tpv_unitario,
-          total_sin_iva: item.total_sin_iva,
-          descuento_porcentaje: item.descuento_porcentaje,
-          vat_percentage: item.vat_percentage,
-        })),
-        shipping_items: (editingOrder.shipping_items || []).map(s => ({
-          description: s.description,
-          quantity: s.quantity,
-          costo_unitario: s.costo_unitario,
-          total_sin_iva: s.total_sin_iva,
-          vat_percentage: s.vat_percentage,
-        })),
-        documents: [...(editingOrder.documents ?? [])],
-      };
+      const current = orderToFormData(editingOrder);
+      const initial = restoreEntry ? orderToFormData(restoreEntry.snapshot) : current;
       setFormData(initial);
-      initialPrintRef.current = formFingerprint(initial);
-      setShowDelivery(DELIVERY_KEYS.some(k => !!editingOrder.customer?.[k]?.trim()));
-      const mIdx = manufacturers.findIndex(m => m.id === editingOrder.manufacturer_id);
+      // Los cambios se cuentan respecto a cómo está guardado ahora (al restaurar, todo lo que vuelve atrás cuenta como cambio)
+      initialPrintRef.current = formFingerprint(current);
+      setRestoredFrom(restoreEntry);
+      setRestoreMissing(!!restore && !restoreEntry);
+      setShowDelivery(DELIVERY_KEYS.some(k => !!initial.customer?.[k]?.trim()));
+      const mIdx = manufacturers.findIndex(m => m.id === initial.manufacturer_id);
       setSelectedManufacturerIndex(mIdx);
-      const sIdx = STATUS_OPTIONS.findIndex(s => s.value === editingOrder.status);
+      const sIdx = STATUS_OPTIONS.findIndex(s => s.value === initial.status);
       setSelectedStatusIndex(sIdx >= 0 ? sIdx : 0);
     } else if (initialPrintRef.current === null) {
       initialPrintRef.current = formFingerprint(formRef.current);
     }
     if (!editingOrder && manufacturers.length > 0) initializedRef.current = initKey;
-  }, [editingOrder, manufacturerId, manufacturers]);
+  }, [editingOrder, manufacturerId, manufacturers, restore, restoreEntry, restoreWaiting]);
+
+  // «Editar» de un bloque de la ficha: cuando el pedido ya está cargado, el editor va a esa parte
+  const formReady = !!editingOrder && initializedRef.current === `edit:${editingOrder.id}`;
+  const focusSection = formReady && section ? section : null;
 
   // ¿Hay cambios sin guardar? (comparado con cómo estaba al abrirlo)
   const dirty = initialPrintRef.current !== null && formFingerprint(formData, pendingDocs.map(d => d.id)) !== initialPrintRef.current;
@@ -423,6 +419,18 @@ export default function OrderFormScreen() {
   const selectStatus = useCallback((index: number) => {
     setSelectedStatusIndex(index);
     setFormData(prev => ({ ...prev, status: STATUS_OPTIONS[index].value }));
+  }, []);
+
+  // «Estado de todos»: el mismo estado para todos los productos a la vez (como antes en la ficha)
+  const [itemsSheet, setItemsSheet] = useState(false);
+  const setAllItemsStatus = useCallback((st: ItemStatus) => {
+    setFormData(prev => ({
+      ...prev,
+      items: prev.items.map(it => {
+        const { item_status: _old, ...rest } = it;
+        return st === 'none' ? rest : { ...rest, item_status: st };
+      }),
+    }));
   }, []);
 
   /** Lee el documento en el navegador y abre la pantalla de revisión (no toca el formulario). */
@@ -679,6 +687,7 @@ export default function OrderFormScreen() {
 
   const documentsSection = (
     <FormSection
+      anchor="documentos"
       title="Documentos y condiciones"
       subtitle="Opcional"
       icon={FileText}
@@ -708,9 +717,18 @@ export default function OrderFormScreen() {
   const formColW = (split ? Math.min(980, areaW - panelWidth - pad) : Math.min(PAGE_MAX, areaW)) - pad * 2;
   const cardWide = (wideForm ? ((formColW - 20) * 1.9) / 2.9 : formColW) >= 820;
   const bigScanVisible = DOC_READ_SUPPORTED && !editingOrder && !scan && fileEntries.length === 0;
+  // Propuesta (no se cambia sola): todos los productos entregados → pedido «Entregado»; todos han salido → «Enviado»
+  const formProg = itemProgress(formData.items as unknown as OrderItem[]);
+  const statusSuggest: OrderStatus | null =
+    formProg.total > 0 && formProg.delivered === formProg.total && formData.status !== 'delivered' && formData.status !== 'cancelled'
+      ? 'delivered'
+      : formProg.total > 0 && formProg.out === formProg.total && (formData.status === 'pending' || formData.status === 'processing')
+        ? 'shipped'
+        : null;
 
   const filesSection = (
     <FormSection
+      anchor="archivos"
       title={fileEntries.length ? `Archivos del pedido · ${fileEntries.length}` : 'Archivos del pedido'}
       subtitle="Oferta, proforma, factura o albarán. Se guardan con el pedido al pulsar «Guardar»."
       icon={Paperclip}
@@ -802,6 +820,7 @@ export default function OrderFormScreen() {
             <FilesPanel entries={fileEntries} activeKey={panelKey} onSelect={setPanelKey} onHide={() => setPanelHidden(true)} width={panelWidth} />
           </View>
         )}
+        <SectionFocus.Provider value={focusSection}>
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={[styles.scrollContent, { maxWidth: split ? 980 : PAGE_MAX, alignSelf: 'center' as const, width: '100%' as any, paddingHorizontal: pad }]}
@@ -871,6 +890,25 @@ export default function OrderFormScreen() {
             </Pressable>
           )}
 
+          {(restoredFrom || restoreMissing) && (
+            <View style={[styles.restoreBanner, { backgroundColor: colors.primarySoft, borderColor: colors.primary + '55' }]} accessibilityLiveRegion="polite" testID="restore-banner">
+              <History size={20} color={colors.primary} />
+              <Text style={[styles.restoreText, { color: colors.text }]}>
+                {restoredFrom ? (
+                  <>
+                    <Text style={{ fontWeight: '800' }}>
+                      Restaurando el pedido como estaba antes del cambio del {historyDate(restoredFrom.changed_at)}
+                      {restoredFrom.changed_by_name ? ` (${restoredFrom.changed_by_name})` : ''}.
+                    </Text>{' '}
+                    Revisa los datos y pulsa «Guardar»: antes de confirmar verás todo lo que cambia. Si sales sin guardar, el pedido se queda como está.
+                  </>
+                ) : (
+                  'No se ha encontrado esa versión del historial: el pedido se abre tal como está guardado.'
+                )}
+              </Text>
+            </View>
+          )}
+
           <Text style={[styles.legend, { color: colors.textSecondary }]}>
             Los campos con <Text style={{ color: colors.error }}>*</Text> son obligatorios.
           </Text>
@@ -878,7 +916,7 @@ export default function OrderFormScreen() {
           {(() => {
             // ---------- Pedido: fabricante, año, ref. manual y estado
             const pedidoSection = (
-              <FormSection title="Pedido" subtitle="Referencia, año y estado" icon={ClipboardList}>
+              <FormSection anchor="pedido" title="Pedido" subtitle="Referencia, año y estado" icon={ClipboardList}>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
                   Referencia de pedido <Text style={{ color: colors.error }}>*</Text>
                 </Text>
@@ -938,12 +976,25 @@ export default function OrderFormScreen() {
                     </Pressable>
                   ))}
                 </View>
+                {statusSuggest && (
+                  <Pressable
+                    onPress={() => selectStatus(STATUS_OPTIONS.findIndex(o => o.value === statusSuggest))}
+                    style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.statusHint, { backgroundColor: colors.successBg, borderColor: colors.successBorder }, hovered && { opacity: 0.85 }]}
+                    accessibilityRole="button"
+                    testID={`edit-suggest-${statusSuggest}`}
+                  >
+                    <Truck size={18} color={colors.success} />
+                    <Text style={[styles.statusHintText, { color: colors.success }]}>
+                      {statusSuggest === 'delivered' ? 'Todos los productos están entregados: marcar el pedido como «Entregado»' : 'Todos los productos han salido: marcar el pedido como «Enviado»'}
+                    </Text>
+                  </Pressable>
+                )}
               </FormSection>
             );
 
             // ---------- Cliente, en el mismo orden que la hoja de Excel del propietario
             const clienteSection = (
-              <FormSection title="Cliente" subtitle="Escribe el nombre para reutilizar un cliente de pedidos anteriores" icon={Building2}>
+              <FormSection anchor="cliente" title="Cliente" subtitle="Escribe el nombre para reutilizar un cliente de pedidos anteriores" icon={Building2}>
                 <View style={{ zIndex: 10 }}>
                   <FormField
                     label="Empresa"
@@ -1034,15 +1085,24 @@ export default function OrderFormScreen() {
             // ---------- Productos: tabla editable en pantallas anchas, tarjetas en móvil
             const productosSection = (
               <FormSection
+                anchor="productos"
                 title={`Productos · ${formData.items.length}`}
                 subtitle="Pon el precio de venta unitario o el importe de la línea. Si rellenas los dos, se usa el importe de la línea."
                 icon={Package}
                 flush={productTable}
                 action={
-                  <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.addBtn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft }]} onPress={addItem} accessibilityRole="button" accessibilityLabel="Añadir producto" testID="add-item-btn">
-                    <Plus size={14} color={colors.primary} />
-                    <Text style={[styles.addBtnText, { color: colors.primary }]}>Añadir producto</Text>
-                  </Pressable>
+                  <View style={styles.actionsRow}>
+                    {formData.items.length > 1 && (
+                      <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.addBtn, { backgroundColor: hovered ? colors.fill : colors.surface, borderWidth: 1, borderColor: colors.border }]} onPress={() => setItemsSheet(true)} accessibilityRole="button" accessibilityLabel="Cambiar el estado de todos los productos" testID="edit-items-status-all">
+                        <Text style={[styles.addBtnText, { color: colors.text }]}>{tiny ? 'Todos' : 'Estado de todos'}</Text>
+                        <ChevronDown size={14} color={colors.text} />
+                      </Pressable>
+                    )}
+                      <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.addBtn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft }]} onPress={addItem} accessibilityRole="button" accessibilityLabel="Añadir producto" testID="add-item-btn">
+                        <Plus size={14} color={colors.primary} />
+                        <Text style={[styles.addBtnText, { color: colors.primary }]}>Añadir producto</Text>
+                      </Pressable>
+                  </View>
                 }
               >
                 {productTable ? (
@@ -1193,6 +1253,7 @@ export default function OrderFormScreen() {
                   {documentsSection}
                   {productosSection}
                   <FormSection
+                    anchor="envio"
                     title="Envío"
                     icon={Truck}
                     subtitle="«Gastos de envío» son líneas de portes con su IVA. «Envío extra» es un importe fijo que se suma tal cual al total, sin añadirle IVA."
@@ -1232,7 +1293,8 @@ export default function OrderFormScreen() {
                       <View style={{ flex: 1 }} />
                     </View>
                   </FormSection>
-                                  <FormSection
+                  <FormSection
+                    anchor="seguimiento"
                     title="Seguimiento"
                     icon={CalendarClock}
                     subtitle="Opcional · sirve para avisar de pedidos retrasados en el inicio"
@@ -1283,6 +1345,7 @@ export default function OrderFormScreen() {
                 {clienteSection}
                 {productosSection}
                 <FormSection
+                  anchor="envio"
                   title="Envío"
                   icon={Truck}
                   subtitle="«Gastos de envío» son líneas de portes con su IVA. «Envío extra» es un importe fijo que se suma tal cual al total, sin añadirle IVA."
@@ -1323,6 +1386,7 @@ export default function OrderFormScreen() {
                   </View>
                 </FormSection>
                 <FormSection
+                  anchor="seguimiento"
                   title="Seguimiento"
                   icon={CalendarClock}
                   subtitle="Opcional · sirve para avisar de pedidos retrasados en el inicio"
@@ -1366,6 +1430,7 @@ export default function OrderFormScreen() {
             );
           })()}
         </ScrollView>
+        </SectionFocus.Provider>
         </View>
         {!compact && !wideForm && (
         <View style={[styles.saveBar, { borderTopColor: colors.divider, paddingBottom: 10 + insets.bottom, paddingHorizontal: pad }, glass(colors.headerBackground, 24)]}>
@@ -1388,6 +1453,14 @@ export default function OrderFormScreen() {
         )}
       </KeyboardAvoidingView>
       <FileViewerModal entry={fileEntries.find(e => e.key === viewKey) ?? null} onClose={() => setViewKey(null)} />
+      <SelectSheet
+        visible={itemsSheet}
+        title={`Estado de los ${formData.items.length} productos`}
+        options={ITEM_STATUS_ORDER.map(v => ({ value: v, label: ITEM_STATUS_LABEL[v], hint: ITEM_STATUS_HINT[v] }))}
+        selected={formData.items.length > 0 && formData.items.every(x => itemStatusOf(x) === itemStatusOf(formData.items[0]!)) ? itemStatusOf(formData.items[0]!) : undefined}
+        onSelect={v => setAllItemsStatus(v as ItemStatus)}
+        onClose={() => setItemsSheet(false)}
+      />
       <ChangesReview visible={!!changes} changes={changes ?? []} saving={saving} onCancel={() => setChanges(null)} onConfirm={() => void persist()} />
       <SelectSheet
         visible={mfSheetOpen}
@@ -1494,7 +1567,7 @@ function FormField({ label, value, onChangeText, placeholder, keyboardType, mult
  * Sección agrupada del formulario. Con `collapsible`, en móvil se puede plegar (empieza plegada salvo `startOpen`)
  * y muestra `summary` mientras está cerrada; en tablet y ordenador siempre está abierta.
  */
-function FormSection({ title, subtitle, action, children, collapsible, startOpen, summary, icon: Icon, flush }: { title: string; subtitle?: string; action?: React.ReactNode; children: React.ReactNode; collapsible?: boolean; startOpen?: boolean; summary?: string; icon?: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>; flush?: boolean }) {
+function FormSection({ title, subtitle, action, children, collapsible, startOpen, summary, icon: Icon, flush, anchor }: { anchor?: EditSection; title: string; subtitle?: string; action?: React.ReactNode; children: React.ReactNode; collapsible?: boolean; startOpen?: boolean; summary?: string; icon?: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>; flush?: boolean }) {
   const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const canCollapse = !!collapsible && width < 768;
@@ -1504,9 +1577,29 @@ function FormSection({ title, subtitle, action, children, collapsible, startOpen
   useEffect(() => {
     if (startOpen && !touched.current) setOpen(true);
   }, [startOpen]);
+  // Llegada desde «Editar» de la ficha: se abre, se desplaza hasta ella y se resalta un momento
+  const focusKey = useContext(SectionFocus);
+  const focus = !!anchor && focusKey === anchor;
+  const wrapRef = useRef<View>(null);
+  const [glow, setGlow] = useState(false);
+  useEffect(() => {
+    if (!focus) return;
+    touched.current = true;
+    setOpen(true);
+    setGlow(true);
+    const t1 = setTimeout(() => {
+      const node = wrapRef.current as unknown as { scrollIntoView?: (o: object) => void } | null;
+      node?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    }, 150);
+    const t2 = setTimeout(() => setGlow(false), 2400);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [focus]);
   const isOpen = !canCollapse || open;
   return (
-    <View style={formFieldStyles.sectionWrap}>
+    <View ref={wrapRef} style={formFieldStyles.sectionWrap} testID={anchor ? `section-${anchor}` : undefined}>
       <View style={formFieldStyles.sectionHead}>
         {!!Icon && (
           <View style={[formFieldStyles.sectionIcon, { backgroundColor: colors.brand }]}>
@@ -1521,7 +1614,16 @@ function FormSection({ title, subtitle, action, children, collapsible, startOpen
         </View>
         {isOpen && action}
       </View>
-      <View style={[formFieldStyles.section, { backgroundColor: colors.surface }, cardShadow(isDark), (!isOpen || flush) && { padding: 0, paddingBottom: 0 }]}>
+      <View
+        style={[
+          formFieldStyles.section,
+          { backgroundColor: colors.surface },
+          cardShadow(isDark),
+          (!isOpen || flush) && { padding: 0, paddingBottom: 0 },
+          glow && (Platform.OS === 'web' ? ({ boxShadow: `0 0 0 3px ${colors.primary}`, transition: 'box-shadow 0.4s ease' } as object) : { borderWidth: 2, borderColor: colors.primary }),
+        ]}
+        testID={glow ? 'section-focused' : undefined}
+      >
         {canCollapse && (
           <Pressable
             onPress={() => { touched.current = true; setOpen(!open); }}
@@ -1645,6 +1747,11 @@ const styles = StyleSheet.create({
     backgroundColor: StaticColors.background,
   },
   legend: { fontSize: 13, marginBottom: 12, paddingHorizontal: 4 },
+  restoreBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, marginBottom: 14 },
+  restoreText: { flex: 1, minWidth: 0, fontSize: 14.5, lineHeight: 21 },
+  statusHint: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, marginTop: 12 },
+  statusHintText: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '700' as const },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
   chipSmall: { minHeight: 32, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center' },
   chipSmallText: { fontSize: 13, fontWeight: '500' as const },
