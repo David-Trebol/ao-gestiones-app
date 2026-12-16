@@ -5,6 +5,10 @@ import createContextHook from '@nkzw/create-context-hook';
 import { Platform, Alert } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, describeError } from '@/lib/supabase';
+import { clearActivity, lastActivityAnywhere, markActivity, trackActivity } from '@/utils/activity';
+
+/** Sin usar la app durante este tiempo, se cierra la sesión (por si se queda abierta en un ordenador compartido) */
+const IDLE_LOGOUT_MS = 8 * 60 * 60 * 1000;
 
 /**
  * Autenticación con Supabase Auth (email + contraseña).
@@ -69,6 +73,8 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [locked, setLocked] = useState(false);
+  // La última sesión se cerró por llevar 8 horas sin usarse (se avisa en la pantalla de entrada)
+  const [idleLoggedOut, setIdleLoggedOut] = useState(false);
 
   // Sesión inicial + cambios de sesión
   useEffect(() => {
@@ -165,6 +171,8 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       return { success: false, error: 'Esta cuenta está desactivada. Pide acceso a un administrador.' };
     }
     setLocked(false);
+    markActivity(true);
+    setIdleLoggedOut(false);
     return { success: true };
   }, []);
 
@@ -233,6 +241,27 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     queryClient.clear();
   }, [queryClient]);
 
+  // En la web: cerrar la sesión tras 8 horas sin usar la app (en cualquier pestaña), también si se abre al día siguiente
+  useEffect(() => {
+    if (!isAuthenticated || Platform.OS !== 'web') return;
+    const stop = trackActivity();
+    if (lastActivityAnywhere() === null) markActivity(true);
+    const check = () => {
+      const last = lastActivityAnywhere();
+      if (last !== null && Date.now() - last > IDLE_LOGOUT_MS) {
+        clearActivity();
+        setIdleLoggedOut(true);
+        void logout();
+      }
+    };
+    check();
+    const timer = setInterval(check, 60_000);
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
+  }, [isAuthenticated, logout]);
+
   // ---------- Gestión de usuarios (solo admin) ----------
 
   const refreshUsers = useCallback(async () => {
@@ -297,6 +326,7 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     biometricAvailable,
     toggleBiometric,
     logout,
+    idleLoggedOut,
     addUser,
     updateUser,
     deleteUser,

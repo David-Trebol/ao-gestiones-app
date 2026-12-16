@@ -11,6 +11,7 @@ export default function SettingsLayout() {
       screenOptions={headerOptions(colors)}
     >
       <Stack.Screen name="index" options={{ headerShown: false, title: 'Ajustes' }} />
+      <Stack.Screen name="papelera" options={{ title: 'Papelera de pedidos' }} />
     </Stack>
   );
 }

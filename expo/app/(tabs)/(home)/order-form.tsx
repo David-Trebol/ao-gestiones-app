@@ -15,13 +15,17 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter, Stack } from 'expo-router';
-import { Building2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Euro, Eye, FileText, History, Package, Paperclip, Plus, Trash2, ScanLine, Truck, X } from 'lucide-react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { Building2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Euro, Eye, FileText, History, Lock, Package, Paperclip, Plus, Trash2, ScanLine, Truck, X } from 'lucide-react-native';
 import SelectSheet from '@/components/SelectSheet';
 import { LightColors as StaticColors } from '@/constants/colors';
 import { PAGE_MAX, usePageLayout } from '@/components/Page';
 import { canvas, cardShadow, glass, webInputReset } from '@/constants/theme';
 import { useTheme } from '@/contexts/ThemeContext';
-import { useData } from '@/contexts/DataContext';
+import { OrderConflictError, useData } from '@/contexts/DataContext';
+import { useOrderEditLock, type EditLock } from '@/hooks/useOrderEditLock';
+import EditLockScreen from '@/components/editor/EditLockScreen';
+import { parseLocaleNumber } from '@/utils/numbers';
 import { OrderFormData, OrderFormItem, ShippingFormItem, OrderStatus, Customer, DELIVERY_KEYS, type ItemStatus, type OrderDocKind, type OrderDocument, type OrderHistoryEntry, type OrderItem } from '@/types';
 import { calculateItemTotals, calculateShippingTotals, formatCurrency, generateId } from '@/utils/calculations';
 import * as Haptics from 'expo-haptics';
@@ -96,7 +100,41 @@ const emptyShipping: ShippingFormItem = {
   vat_percentage: 21,
 };
 
+/**
+ * Editor de pedidos. Al editar uno que ya existe, antes se comprueba que nadie más lo está editando
+ * (bloqueo de edición): si otra persona lo tiene abierto, se espera a que termine.
+ */
 export default function OrderFormScreen() {
+  const { editOrderId } = useLocalSearchParams<{ editOrderId?: string }>();
+  const { lock, recheck } = useOrderEditLock(editOrderId || undefined);
+  const queryClient = useQueryClient();
+  const [ready, setReady] = useState(!editOrderId);
+  const waitedRef = useRef(false);
+  useEffect(() => {
+    if (ready) return;
+    if (lock.status === 'taken') {
+      waitedRef.current = true;
+      return;
+    }
+    if (lock.status === 'checking') return;
+    if (!waitedRef.current) {
+      setReady(true);
+      return;
+    }
+    // Estaba esperando a otra persona: antes de abrir, se trae lo que acaba de guardar
+    let alive = true;
+    void queryClient.refetchQueries({ queryKey: ['orders'] }).finally(() => {
+      if (alive) setReady(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [lock.status, ready, queryClient]);
+  if (!ready) return <EditLockScreen lock={lock} onRetry={() => void recheck()} />;
+  return <OrderEditor lock={lock} recheckLock={recheck} />;
+}
+
+function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () => Promise<EditLock> }) {
   const { colors, isDark } = useTheme();
   const { editOrderId, manufacturerId, year, section, restore } = useLocalSearchParams<{
     editOrderId?: string;
@@ -173,6 +211,8 @@ export default function OrderFormScreen() {
   const initialPrintRef = useRef<string | null>(null);
   const leavingRef = useRef(false);
   const newOrderIdRef = useRef(generateId());
+  // Cómo estaba guardado el pedido al abrirlo: si alguien guarda después, se avisa antes de escribir encima
+  const baseUpdatedAtRef = useRef<string | null>(null);
   const [review, setReview] = useState<{ read: ReadResult; doc: ParsedDoc; state: ReviewState; fileName: string } | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
   const pulseAnim = useRef(new Animated.Value(0.4)).current;
@@ -208,6 +248,7 @@ export default function OrderFormScreen() {
     if (editingOrder) {
       if (restoreWaiting) return; // esperando la versión del historial
       initializedRef.current = initKey;
+      baseUpdatedAtRef.current = editingOrder.updated_at ?? null;
       const current = orderToFormData(editingOrder);
       const initial = restoreEntry ? orderToFormData(restoreEntry.snapshot) : current;
       setFormData(initial);
@@ -618,10 +659,19 @@ export default function OrderFormScreen() {
   }, []);
 
   /** Sube los archivos nuevos y guarda el pedido */
-  const persist = useCallback(async () => {
+  const persist = useCallback(async (opts?: { force?: boolean }) => {
     if (saving) return;
     setSaving(true);
     try {
+      // Si mientras tanto otra persona ha abierto este pedido para editarlo, no se guarda encima
+      if (editingOrder) {
+        const st = await recheckLock();
+        if (st.status === 'taken') {
+          setChanges(null);
+          Alert.alert('Ahora no se puede guardar', `${st.holder} está editando este pedido en este momento. Tus cambios siguen en el formulario: podrás guardarlos cuando termine.`);
+          return;
+        }
+      }
       const orderId = editingOrder?.id ?? newOrderIdRef.current;
       const uploaded: OrderDocument[] = [];
       for (const d of pendingDocs) {
@@ -635,7 +685,7 @@ export default function OrderFormScreen() {
         custom_reference: normalizeManualRef(formData.custom_reference, refCode),
         documents: [...(formData.documents ?? []), ...uploaded],
       };
-      if (editingOrder) await updateOrder(editingOrder.id, toSave);
+      if (editingOrder) await updateOrder(editingOrder.id, toSave, { expectedUpdatedAt: baseUpdatedAtRef.current, force: opts?.force === true });
       else await addOrder(toSave, { id: orderId });
       leavingRef.current = true;
       setChanges(null);
@@ -644,11 +694,27 @@ export default function OrderFormScreen() {
       else router.replace('/');
     } catch (e) {
       setChanges(null);
-      Alert.alert('No se pudo guardar', `${(e as Error).message}\n\nNo se ha perdido nada: tus cambios siguen en el formulario.`);
+      if (e instanceof OrderConflictError && e.deleted) {
+        Alert.alert('No se pudo guardar', 'Este pedido se ha eliminado mientras lo editabas. Puedes recuperarlo en Ajustes › Papelera de pedidos y volver a hacer los cambios. Mientras no salgas, tus cambios siguen en el formulario.');
+      } else if (e instanceof OrderConflictError) {
+        const when = e.at ? ` (${historyDate(e.at)})` : '';
+        Alert.alert(
+          'Alguien ha guardado antes que tú',
+          `${e.by || 'Otra persona'} ha guardado cambios en este pedido${when} después de que lo abrieras. Si guardas los tuyos, sustituyen a los suyos; los suyos quedan en el historial del pedido y se pueden restaurar.`,
+          [
+            { text: 'Cancelar', style: 'cancel' },
+            { text: 'Guardar los míos', style: 'destructive', onPress: () => void persistRef.current({ force: true }) },
+          ],
+        );
+      } else {
+        Alert.alert('No se pudo guardar', `${(e as Error).message}\n\nNo se ha perdido nada: tus cambios siguen en el formulario.`);
+      }
     } finally {
       setSaving(false);
     }
-  }, [saving, editingOrder, pendingDocs, formData, refCode, updateOrder, addOrder, router, currentUser]);
+  }, [saving, editingOrder, pendingDocs, formData, refCode, updateOrder, addOrder, router, currentUser, recheckLock]);
+  const persistRef = useRef(persist);
+  persistRef.current = persist;
 
   const handleSubmit = useCallback(async () => {
     if (Object.keys(errors).length) {
@@ -888,6 +954,15 @@ export default function OrderFormScreen() {
               </View>
               <ChevronRight size={18} color={colors.primary} />
             </Pressable>
+          )}
+
+          {lock.status === 'taken' && (
+            <View style={[styles.restoreBanner, { backgroundColor: colors.primarySoft, borderColor: colors.primary + '55' }]} accessibilityLiveRegion="polite" testID="lock-lost-banner">
+              <Lock size={20} color={colors.primary} />
+              <Text style={[styles.restoreText, { color: colors.text }]}>
+                <Text style={{ fontWeight: '800' }}>{lock.holder} ha abierto este pedido para editarlo.</Text> Mientras lo tenga abierto no podrás guardar. Tus cambios siguen aquí y no se pierden.
+              </Text>
+            </View>
           )}
 
           {(restoredFrom || restoreMissing) && (
@@ -1660,14 +1735,6 @@ interface NumberFormFieldProps {
   align?: 'left' | 'right' | 'center';
 }
 
-/** Acepta coma o punto decimal y conserva lo que se está escribiendo ("12," / "0.") */
-export function parseLocaleNumber(text: string, integer?: boolean): number | null {
-  const cleaned = text.replace(/\s/g, '').replace(',', '.');
-  if (cleaned === '' || cleaned === '-' || cleaned === '.') return null;
-  const n = integer ? parseInt(cleaned, 10) : parseFloat(cleaned);
-  return Number.isFinite(n) ? n : null;
-}
-
 function formatForInput(n: number): string {
   return Number.isFinite(n) ? String(n).replace('.', ',') : '';
 }
@@ -1685,6 +1752,14 @@ function NumberFormField({ label, value, onChangeValue, integer, emptyValue = 0,
     const n = parseLocaleNumber(allowed, integer);
     onChangeValue(n ?? emptyValue);
   };
+  // Al salir del campo, si se escribió con puntos (miles o decimal inglés), se muestra tal y como se va a guardar:
+  // «1.234» → «1234», «1.234,56» → «1234,56», «12.5» → «12,5». Lo escrito solo con coma se deja igual («120,50»).
+  const handleBlur = () => {
+    if (!text.includes('.') && (text.match(/,/g) || []).length <= 1) return;
+    const n = parseLocaleNumber(text, integer);
+    const shown = n === null ? '' : formatForInput(n);
+    if (shown !== text) setText(shown);
+  };
   return (
     <FormField
       label={label}
@@ -1696,6 +1771,7 @@ function NumberFormField({ label, value, onChangeValue, integer, emptyValue = 0,
       grid={grid}
       required={required}
       error={error}
+      onBlur={handleBlur}
       placeholder={integer ? undefined : '0,00'}
       bare={bare}
       align={align}

@@ -28,10 +28,15 @@ import {
   Download,
   Euro,
   LogOut,
+  RotateCcw,
+  ShieldCheck,
 } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 import { CompactTitleBar, PageHeader, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import { canvas, cardShadow, webInputReset } from '@/constants/theme';
 import { exportOrdersToExcel } from '@/utils/exportExcel';
+import { downloadBackup } from '@/utils/backup';
+import { useDeletedOrders } from '@/hooks/useDeletedOrders';
 import { TintChip } from '@/components/AppNav';
 import { SystemTint } from '@/constants/colors';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -39,6 +44,9 @@ import { useData } from '@/contexts/DataContext';
 import { useAuth, AppUser } from '@/contexts/AuthContext';
 import { formatCurrency } from '@/utils/calculations';
 import * as Haptics from 'expo-haptics';
+
+/** Lo que hay que escribir para borrar todos los datos */
+const DELETE_WORD = 'BORRAR TODO';
 
 export default function SettingsScreen() {
   const { orders, manufacturers, years, deleteAllData } = useData();
@@ -70,6 +78,25 @@ export default function SettingsScreen() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
+  const router = useRouter();
+  const liveIds = React.useMemo(() => new Set(orders.map(o => o.id)), [orders]);
+  const trash = useDeletedOrders(liveIds);
+  const deleteReady = deleteConfirm.trim() === DELETE_WORD;
+
+  /** Copia de seguridad completa (JSON con todas las tablas y el historial): solo administradores */
+  const handleBackup = useCallback(async () => {
+    if (backingUp) return;
+    setBackingUp(true);
+    try {
+      const { fileName, counts } = await downloadBackup();
+      Alert.alert('Copia de seguridad descargada', `${fileName}\n\n${counts.orders ?? 0} pedidos, ${counts.order_history ?? 0} cambios del historial, ${counts.manufacturers ?? 0} referencias de pedido y ${counts.suppliers ?? 0} fabricantes. Guárdala en un sitio seguro: lleva datos de clientes e importes.`);
+    } catch (e) {
+      Alert.alert('No se pudo hacer la copia', (e as Error).message);
+    } finally {
+      setBackingUp(false);
+    }
+  }, [backingUp]);
 
   /** Copia completa en Excel (hojas Pedidos, Líneas, Envíos y Fabricantes) */
   const handleExportAll = useCallback(async () => {
@@ -91,19 +118,26 @@ export default function SettingsScreen() {
   }, []);
 
   const confirmDeleteAll = useCallback(async () => {
-    if (deleteConfirm !== 'ELIMINAR') return;
+    if (!deleteReady || deleting) return;
     try {
       setDeleting(true);
+      // Primero la copia de seguridad completa: si no se puede descargar, no se borra nada
+      try {
+        await downloadBackup();
+      } catch (e) {
+        Alert.alert('No se ha borrado nada', `No se pudo descargar antes la copia de seguridad: ${(e as Error).message}`);
+        return;
+      }
       await deleteAllData();
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       setDeleteOpen(false);
-      Alert.alert('Datos eliminados', 'La base de datos está vacía.');
+      Alert.alert('Datos eliminados', 'Se ha descargado una copia de seguridad completa. Los pedidos borrados se pueden recuperar uno a uno desde Ajustes › Papelera de pedidos.');
     } catch (e) {
       Alert.alert('No se pudo eliminar', (e as Error).message);
     } finally {
       setDeleting(false);
     }
-  }, [deleteConfirm, deleteAllData]);
+  }, [deleteReady, deleting, deleteAllData]);
 
   const handleChangePassword = useCallback(() => {
     if (!currentUser?.email) return;
@@ -415,8 +449,10 @@ export default function SettingsScreen() {
   const datos = group(
     'Datos',
     <>
-      {Platform.OS === 'web' && row({ icon: Download, tint: SystemTint.green, title: 'Descargar copia completa', detail: 'Excel con pedidos, líneas, envíos y fabricantes', onPress: () => void handleExportAll(), testID: 'export-all-btn', first: true, disabled: exporting || orders.length === 0 })}
-      {Platform.OS !== 'web' && <Text style={[styles.rowDetail, { color: colors.textSecondary, padding: 16 }]}>La copia completa se descarga desde la web en el ordenador.</Text>}
+      {Platform.OS === 'web' && row({ icon: Download, tint: SystemTint.green, title: 'Descargar en Excel', detail: 'Pedidos, líneas, envíos y fabricantes, para consultar o imprimir', onPress: () => void handleExportAll(), testID: 'export-all-btn', first: true, disabled: exporting || orders.length === 0 })}
+      {Platform.OS !== 'web' && <Text style={[styles.rowDetail, { color: colors.textSecondary, padding: 16 }]}>El Excel y la copia de seguridad se descargan desde la web en el ordenador.</Text>}
+      {isAdmin && Platform.OS === 'web' && row({ icon: ShieldCheck, tint: SystemTint.blue, title: backingUp ? 'Preparando la copia…' : 'Copia de seguridad', detail: 'Todos los datos y el historial de cambios en un archivo, para poder recuperarlo todo', onPress: () => void handleBackup(), testID: 'backup-btn', disabled: backingUp })}
+      {row({ icon: RotateCcw, tint: SystemTint.orange, title: 'Papelera de pedidos', detail: trash.isPending ? 'Pedidos eliminados, para recuperarlos' : trash.items.length === 0 ? 'Vacía' : `${trash.items.length} pedido${trash.items.length === 1 ? '' : 's'} eliminado${trash.items.length === 1 ? '' : 's'}: se pueden recuperar`, onPress: () => router.push('/settings/papelera' as never), testID: 'trash-btn' })}
     </>,
     isAdmin ? undefined : 'Solo los administradores pueden borrar datos o gestionar usuarios.',
   );
@@ -426,7 +462,7 @@ export default function SettingsScreen() {
     ? group(
         'Zona peligrosa',
         row({ icon: Trash2, tint: SystemTint.red, title: 'Eliminar todos los datos', detail: 'Borra pedidos, referencias de pedido y años para todos los usuarios', onPress: openDeleteAll, destructive: true, testID: 'delete-all-btn', first: true, disabled: deleting }),
-        'No se puede deshacer. Descarga antes la copia completa.',
+        'Antes de borrar se descarga una copia de seguridad completa. Los pedidos quedan en la Papelera.',
       )
     : null;
 
@@ -463,7 +499,7 @@ export default function SettingsScreen() {
 
       <Modal visible={deleteOpen} transparent animationType="fade" onRequestClose={() => setDeleteOpen(false)}>
         <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
-          <View style={[styles.modalContent, { backgroundColor: colors.surface }]} accessibilityViewIsModal>
+          <View style={[styles.modalContent, { backgroundColor: colors.surface, overflow: 'hidden' }]} accessibilityViewIsModal>
             <View style={[styles.modalStripe, { backgroundColor: SystemTint.red }]} />
             <View style={styles.modalTitleRow}>
               <View style={[styles.statIcon, { backgroundColor: SystemTint.red }]}>
@@ -472,39 +508,39 @@ export default function SettingsScreen() {
               <Text style={[styles.modalTitle, { color: colors.text, marginBottom: 0 }]}>Eliminar todos los datos</Text>
             </View>
             <Text style={[styles.deleteText, { color: colors.text }]}>
-              Se borrarán {orders.length} pedidos, {manufacturers.length} fabricantes y {years.length} años para todos los usuarios. No se puede deshacer.
+              Se borrarán {orders.length} pedidos, {manufacturers.length} referencias de pedido y {years.length} años para todos los usuarios.
             </Text>
-            {Platform.OS === 'web' && orders.length > 0 && (
-              <Pressable onPress={() => void handleExportAll()} disabled={exporting} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.deleteBackup, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft }]} accessibilityRole="button" testID="delete-backup-btn">
-                <Download size={17} color={colors.primary} />
-                <Text style={[styles.deleteBackupText, { color: colors.primary }]}>{exporting ? 'Descargando…' : 'Descargar una copia antes (Excel)'}</Text>
-              </Pressable>
-            )}
-            <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>Escribe ELIMINAR para confirmar</Text>
+            <Text style={[styles.deleteText, { color: colors.textSecondary, marginTop: -4 }]}>
+              {Platform.OS === 'web'
+                ? 'Antes de borrar se descargará una copia de seguridad completa en este ordenador. Si no se puede descargar, no se borra nada. Los pedidos quedarán en la Papelera para recuperarlos uno a uno.'
+                : 'Solo se puede hacer desde la web en el ordenador, porque antes hay que descargar la copia de seguridad.'}
+            </Text>
+            <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>Escribe {DELETE_WORD} para confirmar</Text>
             <TextInput
-              style={[styles.modalInput, { backgroundColor: colors.fill, borderColor: deleteConfirm && deleteConfirm !== 'ELIMINAR' ? colors.error : 'transparent', color: colors.text }]}
+              style={[styles.modalInput, { backgroundColor: colors.fill, borderColor: deleteConfirm && !deleteReady && !DELETE_WORD.startsWith(deleteConfirm.trim()) ? colors.error : 'transparent', color: colors.text }]}
               value={deleteConfirm}
               onChangeText={t => setDeleteConfirm(t.toUpperCase())}
-              placeholder="ELIMINAR"
+              placeholder={DELETE_WORD}
               placeholderTextColor={colors.textTertiary}
               autoCapitalize="characters"
               autoCorrect={false}
-              accessibilityLabel="Escribe ELIMINAR para confirmar"
+              accessibilityLabel={`Escribe ${DELETE_WORD} para confirmar`}
               testID="delete-confirm-input"
             />
-            <View style={styles.deleteActions}>
-              <Pressable onPress={() => setDeleteOpen(false)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.deleteBtn, { backgroundColor: hovered ? colors.surfaceAlt : colors.fill }]} accessibilityRole="button" testID="delete-cancel-btn">
+            {/* En móvil, uno encima de otro (con «Cancelar» abajo): en fila, «Copiar y eliminar todo» no cabía y se cortaba */}
+            <View style={[styles.deleteActions, width < 480 && styles.deleteActionsStacked]}>
+              <Pressable onPress={() => setDeleteOpen(false)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.deleteBtn, width < 480 && styles.deleteBtnStacked, { backgroundColor: hovered ? colors.surfaceAlt : colors.fill }]} accessibilityRole="button" testID="delete-cancel-btn">
                 <Text style={[styles.deleteBtnText, { color: colors.text }]}>Cancelar</Text>
               </Pressable>
               <Pressable
                 onPress={() => void confirmDeleteAll()}
-                disabled={deleteConfirm !== 'ELIMINAR' || deleting}
-                style={[styles.deleteBtn, { backgroundColor: SystemTint.red, opacity: deleteConfirm === 'ELIMINAR' && !deleting ? 1 : 0.4 }]}
+                disabled={!deleteReady || deleting || Platform.OS !== 'web'}
+                style={[styles.deleteBtn, width < 480 && styles.deleteBtnStacked, { backgroundColor: SystemTint.red, opacity: deleteReady && !deleting && Platform.OS === 'web' ? 1 : 0.4 }]}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: deleteConfirm !== 'ELIMINAR' || deleting }}
+                accessibilityState={{ disabled: !deleteReady || deleting || Platform.OS !== 'web' }}
                 testID="delete-confirm-btn"
               >
-                <Text style={[styles.deleteBtnText, { color: '#FFFFFF' }]}>{deleting ? 'Eliminando…' : 'Eliminar todo'}</Text>
+                <Text style={[styles.deleteBtnText, { color: '#FFFFFF' }]}>{deleting ? 'Eliminando…' : 'Copiar y eliminar todo'}</Text>
               </Pressable>
             </View>
           </View>
@@ -964,9 +1000,9 @@ const styles = StyleSheet.create({
   iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   logoutRow: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   deleteText: { fontSize: 15, lineHeight: 21, marginBottom: 16 },
-  deleteBackup: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, borderRadius: 12, marginBottom: 18 },
-  deleteBackupText: { fontSize: 15, fontWeight: '600' as const },
   deleteActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  deleteBtn: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  deleteActionsStacked: { flexDirection: 'column-reverse' },
+  deleteBtn: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  deleteBtnStacked: { flex: 0, alignSelf: 'stretch' },
   deleteBtnText: { fontSize: 16, fontWeight: '600' as const },
 });

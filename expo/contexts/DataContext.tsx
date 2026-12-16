@@ -43,10 +43,52 @@ function fail(error: unknown): never {
   throw new Error(describeError(error));
 }
 
+/**
+ * Lee todas las filas aunque sean miles: el servidor entrega como mucho 1000 por petición
+ * y, sin esto, a partir del pedido 1001 los más nuevos dejarían de verse (y de salir en el Excel).
+ */
+const PAGE_SIZE = 1000;
+export async function fetchAllRows<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const all: T[] = [];
+  for (let guard = 0; guard < 1000; guard++) {
+    const { data, error } = await page(all.length, all.length + PAGE_SIZE - 1);
+    if (error) fail(error);
+    const rows = data ?? [];
+    if (!rows.length) break;
+    all.push(...rows);
+  }
+  return all;
+}
+
 async function fetchOrders(): Promise<Order[]> {
-  const { data, error } = await supabase.from('orders').select('*').order('created_at', { ascending: true });
-  if (error) fail(error);
-  return (data ?? []).map(normalizeOrder);
+  const rows = await fetchAllRows<Record<string, unknown>>((from, to) =>
+    supabase.from('orders').select('*').order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to),
+  );
+  return rows.map(normalizeOrder);
+}
+
+/**
+ * Al guardar: otra persona guardó cambios en el pedido después de abrirlo en el editor (o lo borró).
+ * No se guarda nada hasta que el usuario decide; sus cambios siguen en el formulario.
+ */
+export class OrderConflictError extends Error {
+  constructor(public by: string | null, public at: string | null, public deleted = false) {
+    super(deleted ? 'Este pedido se ha eliminado mientras lo editabas.' : `${by || 'Otra persona'} ha guardado cambios en este pedido mientras lo editabas.`);
+    this.name = 'OrderConflictError';
+  }
+}
+
+async function describeConflict(orderId: string): Promise<OrderConflictError> {
+  const { data: current } = await supabase.from('orders').select('id').eq('id', orderId).maybeSingle();
+  if (!current) return new OrderConflictError(null, null, true);
+  const { data: last } = await supabase
+    .from('order_history')
+    .select('changed_by_name, changed_at')
+    .eq('order_id', orderId)
+    .order('changed_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return new OrderConflictError(last?.changed_by_name ?? null, last?.changed_at ?? null);
 }
 
 async function fetchManufacturers(): Promise<Manufacturer[]> {
@@ -85,12 +127,10 @@ function computeTotals(formData: OrderFormData) {
 
 /** Lee las referencias existentes de un fabricante+año directamente de la base de datos */
 async function fetchReferences(code: string, year: number): Promise<string[]> {
-  const { data, error } = await supabase
-    .from('orders')
-    .select('reference_number')
-    .like('reference_number', `${code}-${year}-%`);
-  if (error) fail(error);
-  return (data ?? []).map((r: { reference_number: string }) => r.reference_number);
+  const rows = await fetchAllRows<{ reference_number: string }>((from, to) =>
+    supabase.from('orders').select('reference_number').like('reference_number', `${code}-${year}-%`).order('reference_number').range(from, to),
+  );
+  return rows.map(r => r.reference_number);
 }
 
 /** Inserta un pedido generando la siguiente referencia libre; reintenta si otro dispositivo la ocupó a la vez */
@@ -208,7 +248,18 @@ export const [DataProvider, useData] = createContextHook(() => {
     return created;
   }, [manufacturers, setOrders, addYearToCache]);
 
-  const updateOrder = useCallback(async (orderId: string, formData: OrderFormData): Promise<Order> => {
+  /**
+   * Guarda los cambios de un pedido.
+   * `expectedUpdatedAt`: cómo estaba guardado al abrirlo en el editor. Si alguien guardó después,
+   * no se escribe nada y se lanza OrderConflictError (salvo `force`, cuando el usuario decide guardar los suyos).
+   */
+  const updateOrder = useCallback(async (orderId: string, formData: OrderFormData, opts?: { expectedUpdatedAt?: string | null; force?: boolean }): Promise<Order> => {
+    const guard = opts?.expectedUpdatedAt && !opts.force ? opts.expectedUpdatedAt : null;
+    const write = (payload: Record<string, unknown>) => {
+      let q = supabase.from('orders').update(payload).eq('id', orderId);
+      if (guard) q = q.eq('updated_at', guard);
+      return q.select();
+    };
     const manufacturer = manufacturers.find(m => m.id === formData.manufacturer_id);
     if (!manufacturer) throw new Error('Selecciona una referencia de pedido válida');
     const existing = orders.find(o => o.id === orderId);
@@ -235,14 +286,10 @@ export const [DataProvider, useData] = createContextHook(() => {
     if (seriesChanged) {
       for (let attempt = 0; attempt < 4; attempt++) {
         const refs = await fetchReferences(manufacturer.code, formData.year);
-        const { data, error } = await supabase
-          .from('orders')
-          .update({ ...changes, reference_number: generateReferenceNumber(manufacturer.code, formData.year, refs) })
-          .eq('id', orderId)
-          .select()
-          .single();
+        const { data, error } = await write({ ...changes, reference_number: generateReferenceNumber(manufacturer.code, formData.year, refs) });
         if (!error) {
-          const updated = normalizeOrder(data);
+          if (!data?.length) throw await describeConflict(orderId);
+          const updated = normalizeOrder(data[0]);
           setOrders(prev => prev.map(o => (o.id === orderId ? updated : o)));
           addYearToCache(formData.year);
           return updated;
@@ -252,12 +299,63 @@ export const [DataProvider, useData] = createContextHook(() => {
       throw new Error('No se pudo generar una referencia única. Inténtalo de nuevo.');
     }
 
-    const { data, error } = await supabase.from('orders').update(changes).eq('id', orderId).select().single();
+    const { data, error } = await write(changes);
     if (error) fail(error);
-    const updated = normalizeOrder(data);
+    if (!data?.length) throw await describeConflict(orderId);
+    const updated = normalizeOrder(data[0]);
     setOrders(prev => prev.map(o => (o.id === orderId ? updated : o)));
     return updated;
   }, [manufacturers, orders, setOrders, addYearToCache]);
+
+  /**
+   * Recupera un pedido borrado (Papelera) tal como estaba al borrarlo, con su mismo id e historial.
+   * Si su referencia ya la usa otro pedido, recibe la siguiente libre de su serie.
+   * Si su referencia de pedido (ESP, ONS…) se borró, se vuelve a crear.
+   */
+  const restoreDeletedOrder = useCallback(async (snapshot: Order): Promise<{ order: Order; newReference: boolean }> => {
+    const { data: exists, error: e0 } = await supabase.from('orders').select('id').eq('id', snapshot.id).maybeSingle();
+    if (e0) fail(e0);
+    if (exists) throw new Error('Este pedido ya está recuperado: lo tienes en la lista de pedidos.');
+
+    let manufacturer =
+      manufacturers.find(m => m.id === snapshot.manufacturer_id) ??
+      manufacturers.find(m => m.code.toUpperCase() === String(snapshot.manufacturer_code ?? '').toUpperCase());
+    if (!manufacturer) {
+      const { data, error } = await supabase
+        .from('manufacturers')
+        .insert({ id: snapshot.manufacturer_id, name: snapshot.manufacturer_name, code: snapshot.manufacturer_code, active_years: [snapshot.year] })
+        .select()
+        .single();
+      if (error) fail(error);
+      const created = normalizeManufacturer(data);
+      manufacturer = created;
+      setManufacturers(prev => [...prev, created].sort((a, b) => a.name.localeCompare(b.name, 'es')));
+    }
+    await ensureYear(snapshot.year);
+
+    const { updated_at: _u, reference_number, ...rest } = snapshot;
+    const base = {
+      ...rest,
+      manufacturer_id: manufacturer.id,
+      manufacturer_name: manufacturer.name,
+      manufacturer_code: manufacturer.code,
+      updated_at: new Date().toISOString(),
+    };
+    const sameSeries = manufacturer.code.toUpperCase() === String(snapshot.manufacturer_code ?? '').toUpperCase();
+    let restored: Order | null = null;
+    if (sameSeries) {
+      const { data, error } = await supabase.from('orders').insert({ ...base, reference_number }).select().single();
+      if (!error) restored = normalizeOrder(data);
+      else if ((error as { code?: string }).code !== '23505') fail(error);
+    }
+    const newReference = !restored;
+    if (!restored) restored = await insertOrderWithReference(base, manufacturer.code, snapshot.year);
+    const order = restored;
+    setOrders(prev => [...prev.filter(o => o.id !== order.id), order]);
+    addYearToCache(snapshot.year);
+    void queryClient.invalidateQueries({ queryKey: ['deleted-orders'] });
+    return { order, newReference };
+  }, [manufacturers, setOrders, setManufacturers, addYearToCache, queryClient]);
 
   const updateOrderField = useCallback(async (orderId: string, field: 'custom_reference' | 'status', value: string) => {
     const { data, error } = await supabase.from('orders').update({ [field]: value }).eq('id', orderId).select().single();
@@ -523,6 +621,7 @@ export const [DataProvider, useData] = createContextHook(() => {
     refresh,
     addOrder,
     updateOrder,
+    restoreDeletedOrder,
     updateOrderField,
     updateItemStatus,
     updateItemSupplier,

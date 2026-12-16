@@ -29,7 +29,7 @@ import * as Haptics from 'expo-haptics';
  * una tarjeta de vidrio centrada sobre el fondo de color suave y campos agrupados como en iOS.
  */
 export default function LoginScreen() {
-  const { login, loginWithBiometric, requestPasswordReset, biometricEnabled, biometricAvailable, locked } = useAuth();
+  const { login, loginWithBiometric, requestPasswordReset, biometricEnabled, biometricAvailable, locked, idleLoggedOut } = useAuth();
   const { colors, isDark } = useTheme();
   const st = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
   const { width } = useWindowDimensions();
@@ -298,6 +298,11 @@ export default function LoginScreen() {
             </Animated.View>
 
             <Animated.View style={[st.card, { backgroundColor: colors.surface }, cardShadow(isDark), { opacity: formFade, transform: [{ translateY: formSlide }] }]}>
+              {idleLoggedOut && displayError === '' && (
+                <View style={[st.errorBanner, { backgroundColor: colors.primarySoft }]} accessibilityLiveRegion="polite" testID="idle-logout-notice">
+                  <Text style={[st.errorText, { color: colors.text }]}>Hemos cerrado tu sesión porque llevaba 8 horas sin usarse. Vuelve a entrar para seguir.</Text>
+                </View>
+              )}
               {displayError !== '' && (
                 <View style={st.errorBanner} accessibilityLiveRegion="assertive">
                   <Text style={st.errorText}>{displayError}</Text>

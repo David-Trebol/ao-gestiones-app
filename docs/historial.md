@@ -68,6 +68,13 @@ Resumen de todo lo hablado y decidido con el propietario (David) desde que la ap
 - Pendiente de él: elegir A o B y aclarar qué quería decir con «el dominio en Supabase». Siguiente paso: mirar con él los planes VPS de Hostinger. Él contrata y paga; no comprar el Single todavía.
 - La web de Vercel se sigue usando mientras tanto.
 
+## 16/12/2026 · Seguridad y datos, y Gráficos
+
+Pidió revisar que todo se guarda bien y no se pierde nada («es un libro contable con información sensible») y la seguridad. Le gusta el historial de quién cambia qué. En el móvil la ficha le parece bien; «Progreso del pedido» se queda; el **resumen económico** sí hay que revisarlo, ligado a los gráficos.
+- Elegido por él: copia de seguridad, papelera de pedidos, blindar «Eliminar todo», cerrar sesión tras 8 h sin uso, y **bloqueo de edición** (idea suya: si uno edita, el otro no puede).
+- Gráficos: pestaña nueva, **solo administradores**, facturado = **solo pedidos entregados**, por referencia de pedido **y** por fabricante del producto, con coste, venta, IVA y beneficio; «hazlo bastante extenso y detallado para luego ajustar». La pantalla Fabricantes se queda como está.
+- Va parte por parte y pide que le pregunte las dudas.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |
@@ -76,6 +83,9 @@ Resumen de todo lo hablado y decidido con el propietario (David) desde que la ap
 | Publicación | Cada cambio a `main` y comprobado en la URL de Vercel |
 | Pausa de Supabase | Llamada a `keepalive()` cada 3 días con GitHub Actions (no plan Pro) |
 | Facturación total | Sin pedidos cancelados |
+| Gráficos | Solo administradores; facturado = solo entregados; por referencia de pedido y por fabricante |
+| Edición simultánea | Bloqueo: un pedido lo edita una persona a la vez |
+| Inactividad | Se cierra la sesión tras 8 horas sin usar la app |
 | Marca | Alpha Omega (azul petróleo, naranja, azul acero, Figtree) |
 | Estilo | «Vidrio cálido» según `.claude/skills/estilo-vidrio-ao` |
 | Seguimiento | Fecha prevista, responsable, siguiente acción, aviso de retraso |

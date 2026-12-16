@@ -86,6 +86,18 @@ exports.createMock = () => {
       }
       return json(405, {});
     }
+    // Funciones del servidor (bloqueo de edición). mock.lockHolder = { name, since } simula que otra persona edita.
+    const rpc = path.match(/^\/rest\/v1\/rpc\/(\w+)$/);
+    if (rpc) {
+      api.rpcCalls.push(rpc[1]);
+      if (rpc[1] === 'lock_order_for_edit') {
+        const hld = api.lockHolder;
+        return json(200, [hld ? { ok: false, holder_name: hld.name, holder_since: hld.since || new Date().toISOString() } : { ok: true, holder_name: null, holder_since: null }]);
+      }
+      if (rpc[1] === 'unlock_order_for_edit') return route.fulfill({ status: 204, headers: cors });
+      if (rpc[1] === 'keepalive') return json(200, new Date().toISOString());
+      return json(404, { message: 'rpc not mocked ' + rpc[1] });
+    }
     const m = path.match(/^\/rest\/v1\/(\w+)/);
     if (!m) return json(404, { message: 'not mocked ' + path });
     const table = m[1]; const params = [...url.searchParams.entries()];
@@ -94,9 +106,18 @@ exports.createMock = () => {
     if (method === 'GET' || method === 'HEAD') {
       let out = applyFilters(rows, params);
       const order = url.searchParams.get('order');
-      if (order) { const [col, dir] = order.split('.'); out = [...out].sort((a, b) => (a[col] > b[col] ? 1 : a[col] < b[col] ? -1 : 0) * (dir === 'desc' ? -1 : 1)); }
+      if (order) {
+        const keys = order.split(',').map(x => { const [col, dir] = x.split('.'); return { col, desc: dir === 'desc' }; });
+        out = [...out].sort((a, b) => {
+          for (const { col, desc } of keys) { const d = a[col] > b[col] ? 1 : a[col] < b[col] ? -1 : 0; if (d) return desc ? -d : d; }
+          return 0;
+        });
+      }
+      // .range() y .limit(): offset y limit
+      const off = Number(url.searchParams.get('offset') || 0); const lim = url.searchParams.get('limit');
+      if (off || lim) out = out.slice(off, lim ? off + Number(lim) : undefined);
       const sel = url.searchParams.get('select');
-      if (sel && sel !== '*') { const cols = sel.split(','); out = out.map(r => Object.fromEntries(cols.map(c => [c, r[c]]))); }
+      if (sel && sel !== '*') { const cols = sel.split(',').map(c => c.trim()); out = out.map(r => Object.fromEntries(cols.map(c => [c, r[c]]))); }
       const headers = { 'content-range': `0-${Math.max(out.length - 1, 0)}/${out.length}` };
       if (method === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, ...headers } });
       if (single) return out.length === 1 ? json(200, out[0]) : (out.length === 0 && (h['accept'] || '').includes('nulls=stripped') ? json(200, null) : json(406, { code: 'PGRST116', message: 'no rows' }));
@@ -127,11 +148,13 @@ exports.createMock = () => {
     if (method === 'DELETE') {
       const target = new Set(applyFilters(rows, params));
       if (table === 'manufacturers' && [...target].some(mf => db.orders.some(o => o.manufacturer_id === mf.id))) return json(409, { code: '23503', message: 'fk' });
+      // Como el disparador del servidor: al borrar un pedido queda una copia completa en el historial (Papelera)
+      if (table === 'orders') [...target].forEach(r => db.order_history.push({ id: db.order_history.length + 1, order_id: r.id, action: 'delete', snapshot: JSON.parse(JSON.stringify(r)), changed_by: USER.id, changed_by_name: 'David', changed_at: new Date().toISOString() }));
       db[table] = rows.filter(r => !target.has(r));
       return route.fulfill({ status: 204, headers: cors });
     }
     return json(405, {});
   };
-  const api = { db, calls, handler, uploadFallback: null };
+  const api = { db, calls, handler, uploadFallback: null, lockHolder: null, rpcCalls: [] };
   return api;
 };

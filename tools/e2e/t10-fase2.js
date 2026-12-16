@@ -43,18 +43,21 @@ const check = (name, ok, extra = '') => results.push((ok ? 'OK  ' : 'FAIL') + ' 
   check('descarga la copia completa en Excel', !!dl && /\.xlsx$/.test(dl.suggestedFilename()), dl ? dl.suggestedFilename() : 'sin descarga');
   if (await okb.count()) { await okb.click(); await wait(300); }
 
-  // --- Ajustes: borrado protegido
+  // --- Ajustes: borrado protegido (escribir BORRAR TODO; antes se descarga la copia de seguridad completa)
   await p.getByTestId('delete-all-btn').click(); await wait(600);
   await p.getByTestId('delete-confirm-btn').click({ force: true }); await wait(800);
-  check('sin escribir ELIMINAR no borra', mock.db.orders.length === nOrders);
-  await p.getByTestId('delete-confirm-input').fill('elimina'); await p.getByTestId('delete-confirm-btn').click({ force: true }); await wait(800);
+  check('sin escribir BORRAR TODO no borra', mock.db.orders.length === nOrders);
+  await p.getByTestId('delete-confirm-input').fill('borrar'); await p.getByTestId('delete-confirm-btn').click({ force: true }); await wait(800);
   check('con un texto incompleto no borra', mock.db.orders.length === nOrders);
   await p.getByTestId('delete-cancel-btn').click(); await wait(500);
   check('cancelar no borra', mock.db.orders.length === nOrders);
   await p.getByTestId('delete-all-btn').click(); await wait(600);
-  await p.getByTestId('delete-confirm-input').fill('eliminar'); await wait(200);
-  await p.getByTestId('delete-confirm-btn').click(); await wait(2000);
-  check('al escribir ELIMINAR (en minúsculas también) sí borra', mock.db.orders.length === 0 && mock.db.manufacturers.length === 0, `${mock.db.orders.length} pedidos`);
+  await p.getByTestId('delete-confirm-input').fill('borrar todo'); await wait(200);
+  const [bk] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }).catch(() => null), p.getByTestId('delete-confirm-btn').click()]);
+  await wait(2000);
+  check('antes de borrar descarga la copia de seguridad', !!bk && /copia-seguridad.*\.json$/.test(bk.suggestedFilename()), bk ? bk.suggestedFilename() : 'sin descarga');
+  check('al escribir BORRAR TODO (en minúsculas también) sí borra', mock.db.orders.length === 0 && mock.db.manufacturers.length === 0, `${mock.db.orders.length} pedidos`);
+  check('los pedidos borrados quedan en la papelera', mock.db.order_history.filter(e => e.action === 'delete').length === nOrders);
 
   console.log(results.join('\n'));
   console.log('\nLOG:', log.join('\n'));

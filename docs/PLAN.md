@@ -96,6 +96,24 @@ El propietario quiere que la ficha sea **solo para ver** (que nada se cambie sin
 - [x] **Parte 2 · Ficha de solo lectura** (rama `ficha-lectura`): desde la ficha no se cambia nada (estados, fabricantes y referencia se cambian en el editor); todo a la vista sin pulsar (registro completo con el fabricante, dirección de entrega, archivos), «Editar» en cada bloque que abre el editor en esa parte (resaltada), «Con IVA 21 %» / «Sin IVA» junto al total, historial de cambios (quién, cuándo, antes → ahora) con «Restaurar» (abre el editor con los datos de antes; se guarda tras el resumen, y la restauración queda también en el historial). Duplicar y Eliminar en el menú «…» con confirmación. En el editor, nuevos «Estado de todos» y la propuesta de estado del pedido cuando todos los productos han salido o llegado.
 - [ ] **Parte 3 · Pantalla principal** (se mantiene la vista «Por año / referencia», que le gusta).
 
+## Seguridad y datos (pedido el 16/12/2026: «es un libro contable, que no se pierda nada»)
+
+- [x] Revisión: permisos y RLS de cada tabla, archivos privados, funciones; los 12 pedidos reales cuadran al céntimo con sus líneas.
+- [x] Bloqueo de edición: una persona a la vez por pedido (idea del propietario); si otra lo tiene abierto, se espera y se abre solo.
+- [x] Aviso si otra persona guardó mientras editabas («Guardar los míos» o cancelar); nunca se sobrescribe sin avisar.
+- [x] Importes escritos con punto de miles («1.234,56» se guardaba como 1,234).
+- [x] Permisos sobrantes quitados en la base de datos (sin sesión no se lee nada; el historial no se puede tocar).
+- [x] Papelera de pedidos (recuperar borrados), copia de seguridad completa (admin), «Eliminar todo» con BORRAR TODO y copia previa, cierre de sesión tras 8 h sin uso.
+- [x] Lectura por páginas: a partir de 1000 pedidos no se dejaría de ver ninguno.
+- [ ] Propietario: cerrar el alta libre en Supabase (ver `docs/riesgos.md`).
+- [ ] Propuestas sin aprobar: borrador automático del editor (si se cierra el navegador sin guardar), copias automáticas.
+
+## Gráficos (pedido el 16/12/2026; en construcción)
+
+Decidido con el propietario: pestaña nueva «Gráficos» junto a Pedidos, Referencias, Fabricantes y Ajustes; **solo administradores**; cuenta como facturado **solo lo entregado**; se reparte **por referencia de pedido (ESP, ONS…) y por fabricante de cada producto**: qué se vendió, cuánto se facturó (sin IVA, IVA y con IVA), cuánto costó y cuánto se ganó. Muy detallado, para ir ajustando después.
+
+- [ ] Parte 1 · Resumen global en el tiempo y reparto por referencia y por fabricante.
+
 ## Fase 4 · Propuestas de negocio (solo con aprobación)
 
 - [ ] Fichas de clientes reutilizables (hoy el cliente se copia en cada pedido).

@@ -20,13 +20,15 @@ PORT=8780 node e2e/t21-permisos.js          # borrar referencias: el admin sí, 
 PORT=8780 node e2e/t14-ficha.js              # ficha de solo lectura: nada se cambia desde ella, todo a la vista, menú «…», «Editar» por bloque, referencia en el editor
 PORT=8780 node e2e/t23-historial.js          # historial de cambios en la ficha y «Restaurar» (salir sin guardar no cambia nada)
 PORT=8780 node e2e/t22-editor.js             # editor: seguimiento de productos, entrega, archivos (subida, panel, visor), resumen de cambios, aviso al salir
+PORT=8780 node e2e/t24-seguridad.js          # bloqueo de edición, aviso si otra persona guardó antes, importe «1.234,56», papelera, copia de seguridad, cierre tras 8 h
 node e2e/shots-editor.js                     # capturas del editor en 7 tamaños (DARK=1 oscuro, NOFILE=1 sin archivo → tabla a ≥1680)
 node e2e/shots-dark.js 8780                  # capturas en modo oscuro; también shots-login.js y shots-carpetas.js
 node e2e/shots.js <prefijo> 8780 [normal|big] home,detail,form,manufacturers,settings   # capturas en 6 tamaños + comprobación de desbordes
 cd unit && bun run calc.test.ts              # fórmulas
+cd unit && bun run numbers.test.ts           # lectura de importes escritos a mano (coma decimal, punto de miles)
 cd docread && bun run check.ts               # lector con los 7 documentos de muestra (necesita pdfjs-dist 3.11 y tesseract con «spa»)
 ```
 
-El simulador también hace de Storage (subir y descargar archivos) y guarda `order_history` como el disparador real. Playwright no deja leer el contenido de un archivo subido como Blob: el simulador lo apunta igual y, al descargarlo, sirve el que la prueba ponga en `mock.uploadFallback`.
+El simulador también hace de Storage (subir y descargar archivos), guarda `order_history` como el disparador real (cambios y borrados), entiende `.range()`/`.limit()` y las funciones del bloqueo de edición (`mock.lockHolder = { name }` simula que otra persona edita; `mock.rpcCalls` apunta las llamadas). Playwright no deja leer el contenido de un archivo subido como Blob: el simulador lo apunta igual y, al descargarlo, sirve el que la prueba ponga en `mock.uploadFallback`.
 
 `seed.js` = 5 pedidos de ejemplo; `seedbig.js` = 300 pedidos con nombres largos, importes grandes y 40 líneas. Capturas y resultados en `tools/out/` (ignorado por git). Las pruebas de `tools/e2e` están ajustadas a la interfaz publicada (diseño estilo Apple y fase 2).
