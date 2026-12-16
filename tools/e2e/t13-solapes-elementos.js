@@ -10,7 +10,9 @@ const { seedBig } = require('./seedbig');
 
 const base = process.env.BASE || `http://localhost:${process.env.PORT || 8780}`;
 const big = process.env.BIG === '1';
-const SIZES = [[320, 640, 'xs'], [390, 844, 'móvil'], [844, 390, 'horizontal'], [768, 1024, 'tablet'], [1024, 768, 'portátil'], [1440, 900, 'ordenador'], [2000, 1000, 'ancho']];
+// ONLY=horizontal,xs para revisar solo esos tamaños
+const SIZES = [[320, 640, 'xs'], [390, 844, 'móvil'], [844, 390, 'horizontal'], [768, 1024, 'tablet'], [1024, 768, 'portátil'], [1440, 900, 'ordenador'], [2000, 1000, 'ancho']]
+  .filter(([, , tag]) => !process.env.ONLY || process.env.ONLY.split(',').includes(tag));
 const PAGES = [
   ['inicio', '/'],
   ['ficha', '/order-detail?orderId=' + (big ? 'b0' : 'o1')],
@@ -108,6 +110,39 @@ function audit() {
       overlaps.push(`«${a.label}» × «${b.label}» (${Math.round((inter / small) * 100)} %)`);
     }
   }
+  // dentro de la propia navegación (barra lateral o inferior) sus elementos tampoco pueden pisarse entre sí
+  // (arriba se excluye entera porque flota sobre la página; así se escapó que la inicial del usuario tapara «Ajustes»)
+  floatingRoots.forEach(root => {
+    const shown = el => {
+      for (let p = el; p && p !== root.parentElement; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+      }
+      return true;
+    };
+    const els = [];
+    const add = (el, kind) => {
+      const r = visibleRect(el);
+      if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.top >= innerHeight || !shown(el)) return;
+      els.push({ el, r, kind, label: (el.innerText || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 30) });
+    };
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const own = new Set();
+    while (tw.nextNode()) { if (tw.currentNode.textContent.trim() && tw.currentNode.parentElement) own.add(tw.currentNode.parentElement); }
+    own.forEach(el => add(el, 'texto'));
+    root.querySelectorAll('[role="button"], [role="tab"], button, a').forEach(el => add(el, 'control'));
+    for (let i = 0; i < els.length; i++) {
+      for (let j = i + 1; j < els.length; j++) {
+        const a = els[i], b = els[j];
+        if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+        const x = Math.max(0, Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left));
+        const y = Math.max(0, Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top));
+        const inter = x * y;
+        if (inter < 30 || inter / Math.min(a.r.width * a.r.height, b.r.width * b.r.height) < 0.25) continue;
+        overlaps.push(`navegación: «${a.label}» × «${b.label}»`);
+      }
+    }
+  });
   // se sale de la ventana o de su tarjeta (lo visible queda recortado respecto a su tamaño real, sin ser una lista con desplazamiento lateral)
   const inHScroller = el => {
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {

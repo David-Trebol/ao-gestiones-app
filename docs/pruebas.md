@@ -14,7 +14,7 @@ PORT=8780 node e2e/t7-errors.js              # errores de lectura y cancelar
 PORT=8780 node e2e/t10-fase2.js              # selector de fabricante con buscador, menú de fabricantes, copia completa, borrado protegido
 PORT=8780 node e2e/t11-solapes.js            # que al cambiar de pantalla no se vea la anterior por debajo (BASE=https://… para probar la web publicada)
 PORT=8780 node e2e/t12-buscadores.js         # buscadores de todos los años, de un año y de un fabricante
-PORT=8780 node e2e/t13-solapes-elementos.js  # detector de elementos que se pisan o se salen, en 7 tamaños, claro y oscuro (BIG=1 con 300 pedidos; BASE=https://… para la web publicada)
+PORT=8780 node e2e/t13-solapes-elementos.js  # detector de elementos que se pisan o se salen (también dentro de la barra de navegación), en 7 tamaños, claro y oscuro (BIG=1 con 300 pedidos; ONLY=horizontal,xs solo esos tamaños; BASE=https://… para la web publicada)
 PORT=8780 node e2e/t20-cabeceras.js         # cabeceras de seguridad (CSP): entrar, leer PDF y foto, Excel (BASE=https://… para las reales)
 PORT=8780 node e2e/t21-permisos.js          # borrar referencias: el admin sí, el usuario normal no ve la opción
 PORT=8780 node e2e/t14-ficha.js              # ficha de solo lectura: nada se cambia desde ella, todo a la vista, menú «…», «Editar» por bloque, referencia en el editor

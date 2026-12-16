@@ -12,7 +12,8 @@ const W = +(process.env.W || 390), H = +(process.env.H || 844);
   await ctx.route('wss://**', r => r.abort());
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message.slice(0, 160)));
-  p.on('dialog', d => d.dismiss());
+  // el aviso del navegador al salir con cambios sin guardar se acepta (si no, la siguiente página no se abre)
+  p.on('dialog', d => (d.type() === 'beforeunload' ? d.accept() : d.dismiss()));
   await p.goto(base + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(1200);
   await p.getByTestId('login-username').fill('admin@ao-gestiones.test');
   await p.getByTestId('login-password').fill(PASSWORD);

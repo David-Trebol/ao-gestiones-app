@@ -77,8 +77,11 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
   const side = width >= NAV_SIDE_MIN;
   const full = width >= NAV_FULL_MIN;
   const { height } = useWindowDimensions();
-  // Pantallas bajas (móvil en horizontal): elementos de la barra lateral más compactos
+  // Pantallas bajas (móvil en horizontal o ventana baja): todo más junto y, si no cabe (menos de 420 px de alto, o de
+  // 400 con la barra ancha), sin el bloque del usuario, que solo informa (el perfil está en Ajustes). Antes, en
+  // 844×390, la inicial del usuario tapaba «Ajustes».
   const low = height < 460;
+  const showUser = height >= (full ? 400 : 420);
 
   const go = (name: string) => {
     const route = state.routes.find(r => r.name === name);
@@ -148,6 +151,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
     <View
       style={[
         styles.side,
+        low && styles.sideLow,
         { backgroundColor: colors.nav },
         web &&
           ({
@@ -159,7 +163,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
       ]}
       accessibilityRole={web ? ('navigation' as never) : undefined}
     >
-      <View style={[styles.brand, !full && styles.brandCompact]}>
+      <View style={[styles.brand, !full && styles.brandCompact, low && { marginBottom: 2 }]}>
         <AppIcon />
         {full && (
           <View style={{ minWidth: 0 }}>
@@ -174,6 +178,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
         style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [
           styles.newBtn,
           !full && styles.newBtnCompact,
+          low && { marginBottom: 4 },
           { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill, opacity: pressed ? 0.85 : 1 },
           web && ({ boxShadow: '0 1px 2px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.18)', cursor: 'pointer' } as ViewStyle),
         ]}
@@ -207,7 +212,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
               style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
                 styles.item,
                 !full && styles.itemCompact,
-                !full && low && { minHeight: 52, paddingVertical: 4 },
+                !full && low && { minHeight: height < 380 ? 48 : 52, paddingVertical: 4 },
                 !active && hovered ? { backgroundColor: 'rgba(255,255,255,0.06)' } : null,
                 pointer,
               ]}
@@ -227,7 +232,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
         })}
       </View>
 
-      {currentUser && (
+      {currentUser && showUser && (
         <View style={[styles.user, { borderTopColor: colors.navDivider }, !full && { justifyContent: 'center', paddingHorizontal: 0 }]}>
           <View style={[styles.avatar, { backgroundColor: 'rgba(255,255,255,0.12)' }]} accessibilityLabel={currentUser.displayName || currentUser.email || 'Usuario'}>
             <Text style={[styles.avatarText, { color: colors.navText }]}>{(currentUser.displayName || currentUser.email || '?').slice(0, 1).toUpperCase()}</Text>
@@ -259,6 +264,7 @@ const styles = StyleSheet.create({
   bottomLabel: { fontSize: 11, fontWeight: '500', letterSpacing: 0.1 },
   sideWrap: { height: '100%', paddingLeft: 10, paddingVertical: 10 },
   side: { flex: 1, borderRadius: 22, overflow: 'hidden', paddingTop: 18, paddingBottom: 14, paddingHorizontal: 10, gap: 8 },
+  sideLow: { paddingTop: 10, paddingBottom: 10, gap: 6 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, marginBottom: 10, minHeight: 40 },
   brandCompact: { justifyContent: 'center', paddingHorizontal: 0 },
   brandText: { fontSize: 17, fontWeight: '800', letterSpacing: 0.6 },

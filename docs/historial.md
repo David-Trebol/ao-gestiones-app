@@ -51,6 +51,7 @@ Resumen de todo lo hablado y decidido con el propietario (David) desde que la ap
 - Decidido con él: guardar los archivos (Storage), dirección de entrega opcional (por defecto la de facturación), historial de cambios con quién y cuándo y poder restaurar, e IVA «que se vea claro, sin cambiar nada».
 - Parte 1 (el editor) publicada el 16/12: pidió subirla para verla en Vercel. Mudanza a Hostinger: aplazada («ahora no»).
 - Parte 2 (rama `ficha-lectura`): ficha de solo lectura con «Editar» en cada bloque (abre el editor en esa parte), registro con el fabricante y dirección de entrega a la vista, «Con IVA 21 %» / «Sin IVA», archivos, historial con «Restaurar» y Duplicar/Eliminar en el menú «…». Lo que antes se cambiaba en la ficha (estado del pedido y de cada producto, fabricante, registro, referencia) ahora se hace en el editor, con resumen antes de guardar.
+- Barra lateral con el móvil en horizontal (844×390): la inicial del usuario tapaba «Ajustes». Ahora, en pantallas bajas, la barra va más junta y, si no cabe, no muestra ese bloque (el perfil está en Ajustes). El detector de solapes (t13) revisa también la navegación.
 
 ## Estado al 30/11/2026 (traspaso a sesión nueva)
 
