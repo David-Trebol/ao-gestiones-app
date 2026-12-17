@@ -16,6 +16,7 @@ import type { Order, OrderStatus } from '@/types';
 import { formatCurrency, formatDate } from '@/utils/calculations';
 import { orderRef, orderRefLabel } from '@/utils/references';
 import { exportOrdersToExcel } from '@/utils/exportExcel';
+import { plural } from '@/utils/text';
 import {
   ATTENTION_RULES,
   DEFAULT_FILTERS,
@@ -34,6 +35,8 @@ import {
 
 /** Rojo claro de las incidencias (pendiente de pago) */
 const INC = SUPPLIER_EVENT_TINT.payment_pending;
+// Fondo del filtro de incidencias cuando está activo: con texto blanco llega a 5,7:1 (el rosa de INC se queda en 3,4:1)
+const INC_STRONG = '#C2283E';
 
 // Se conservan al volver de un pedido o al cambiar de vista
 let savedFilters: OrderFilters = { ...DEFAULT_FILTERS };
@@ -175,7 +178,7 @@ export default function OrdersDashboard() {
       accessibilityRole="button"
       accessibilityLabel={`${label}. Cambiar`}
     >
-      <Text style={[s.chipText, active && { color: colors.primary }]} numberOfLines={1}>
+      <Text style={[s.chipText, active && { color: colors.primaryOnTint }]} numberOfLines={1}>
         {label}
       </Text>
       <ChevronDown size={14} color={active ? colors.primary : colors.textSecondary} />
@@ -193,6 +196,9 @@ export default function OrdersDashboard() {
           const sel = filters.status === st;
           const cfg = statusConfig[st];
           const tint = STATUS_TINT[st];
+          // Estado elegido: texto azul oscuro sobre su color (de 5,4:1 a 10:1); el rojo de «Cancelado» se oscurece y lleva texto blanco (5,4:1)
+          const selBg = st === 'cancelled' ? '#D70015' : tint;
+          const selFg = st === 'cancelled' ? '#FFFFFF' : colors.onPrimary;
           const Icon = STATUS_ICONS[st];
           return (
             <Pressable
@@ -203,11 +209,11 @@ export default function OrdersDashboard() {
                 panel(colors, isDark),
                 enter(STATUS_ORDER.indexOf(st), 'pop', { step: 55 }),
                 width < 700 ? s.counterScroll : s.counterGrid,
-                sel ? { backgroundColor: tint } : (hovered || pressed) ? { backgroundColor: colors.glassStrong } : null,
+                sel ? { backgroundColor: selBg } : (hovered || pressed) ? { backgroundColor: colors.glassStrong } : null,
                 Platform.OS === 'web' && ({ cursor: 'pointer', transitionProperty: 'background-color', transitionDuration: '160ms' } as object),
               ]}
               accessibilityRole="button"
-              accessibilityState={{ selected: sel }}
+              aria-selected={sel}
               accessibilityLabel={`${cfg.label}: ${counts[st].n} pedidos. ${sel ? 'Quitar filtro' : 'Ver estos pedidos'}`}
               testID={`counter-${st}`}
             >
@@ -215,12 +221,12 @@ export default function OrdersDashboard() {
                 <View style={[s.counterIcon, { backgroundColor: sel ? '#FFFFFF' : tint }]}>
                   <Icon size={17} color={sel ? tint : '#FFFFFF'} strokeWidth={2.4} />
                 </View>
-                <CountText style={[s.counterValue, width < 700 && { fontSize: 22 }, sel && { color: '#FFFFFF' }]} value={counts[st].n} />
+                <CountText style={[s.counterValue, width < 700 && { fontSize: 22 }, sel && { color: selFg }]} value={counts[st].n} />
               </View>
-              <Text style={[s.counterLabel, width < 700 && { fontSize: 13 }, sel && { color: '#FFFFFF' }]} numberOfLines={1}>
+              <Text style={[s.counterLabel, width < 700 && { fontSize: 13 }, sel && { color: selFg }]} numberOfLines={1}>
                 {cfg.label}
               </Text>
-              <Text style={[s.counterSub, sel && { color: 'rgba(255,255,255,0.85)' }]} numberOfLines={1}>
+              <Text style={[s.counterSub, sel && { color: selFg }]} numberOfLines={1}>
                 {formatCurrency(counts[st].total)}
               </Text>
             </Pressable>
@@ -239,7 +245,7 @@ export default function OrdersDashboard() {
             <View style={s.incHead}>
               <View style={[s.incIcon, { backgroundColor: n ? INC : colors.success }]}><Hourglass size={17} color="#FFFFFF" strokeWidth={2.4} /></View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.incTitle} numberOfLines={1}>Incidencias por resolver</Text>
+                <Text style={s.incTitle} numberOfLines={2}>Incidencias por resolver</Text>
                 <Text style={s.tdSub} numberOfLines={2}>
                   {n ? `${n} producto${n === 1 ? '' : 's'} pendiente${n === 1 ? '' : 's'} de pago · ${incidentOrders} pedido${incidentOrders === 1 ? '' : 's'}` : 'Todo al día: no hay pagos pendientes con fabricantes'}
                 </Text>
@@ -248,9 +254,9 @@ export default function OrdersDashboard() {
               {n > 0 && (
                 <Pressable
                   onPress={() => setFilters({ status: sel ? 'all' : 'incidents' })}
-                  style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [s.incBtn, { backgroundColor: sel ? INC : hovered || pressed ? INC + '33' : INC + '1F', borderColor: INC }]}
+                  style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [s.incBtn, { backgroundColor: sel ? INC_STRONG : hovered || pressed ? INC + '33' : INC + '1F', borderColor: INC }]}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: sel }}
+                  aria-selected={sel}
                   testID="filter-incidents"
                 >
                   <Text style={[s.incBtnText, { color: sel ? '#FFFFFF' : isDark ? '#FF8E9C' : '#C2283E' }]}>{sel ? 'Ver todos' : 'Filtrar'}</Text>
@@ -270,7 +276,7 @@ export default function OrdersDashboard() {
                     <View style={[s.incDot, { backgroundColor: INC }]} />
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={s.incItemTitle} numberOfLines={1}>{x.product}</Text>
-                      <Text style={s.tdSub} numberOfLines={1}>{`${orderRefLabel(x.order)} · ${x.text}`}</Text>
+                      <Text style={s.tdSub} numberOfLines={2}>{`${orderRefLabel(x.order)} · ${x.text}`}</Text>
                     </View>
                     <ChevronRight size={16} color={colors.textTertiary} />
                   </Pressable>
@@ -322,7 +328,7 @@ export default function OrdersDashboard() {
               </Pressable>
             )}
             {Platform.OS === 'web' && list.length > 0 && (
-              <Pressable onPress={doExport} disabled={exporting} style={[s.textBtn, { flexDirection: 'row', gap: 6 }]} accessibilityRole="button" accessibilityLabel={`Exportar ${list.length} pedidos a Excel`} testID="export-excel">
+              <Pressable onPress={doExport} disabled={exporting} style={[s.textBtn, { flexDirection: 'row', gap: 6 }]} accessibilityRole="button" accessibilityLabel={`Exportar ${plural(list.length, 'pedido')} a Excel`} testID="export-excel">
                 <Download size={16} color={colors.primary} />
                 <Text style={s.link}>{exporting ? 'Exportando…' : 'Excel'}</Text>
               </Pressable>
@@ -692,7 +698,7 @@ function makeStyles(c: ThemeColors) {
     listHeadActions: { flexDirection: 'row', alignItems: 'center' },
     sectionTitle: { fontSize: 22, fontWeight: '700', color: c.text, letterSpacing: -0.4, paddingHorizontal: 2 },
     sectionCount: { fontWeight: '400', color: c.textSecondary },
-    link: { fontSize: 14, color: c.primary, fontWeight: '600' },
+    link: { fontSize: 14, color: c.primaryOnTint, fontWeight: '600' },
     ruleNote: { fontSize: 12.5, lineHeight: 17, color: c.textSecondary, paddingHorizontal: 4, marginBottom: 4 },
     chips: { flexDirection: 'row', gap: 8, paddingBottom: 12, paddingTop: 4, alignItems: 'center' },
     filterIcon: { width: 24, alignItems: 'center' },

@@ -25,6 +25,8 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { OrderConflictError, useData } from '@/contexts/DataContext';
 import { useOrderEditLock, type EditLock } from '@/hooks/useOrderEditLock';
 import EditLockScreen from '@/components/editor/EditLockScreen';
+import Button from '@/components/Button';
+import { plural } from '@/utils/text';
 import { parseLocaleNumber } from '@/utils/numbers';
 import { OrderFormData, OrderFormItem, ShippingFormItem, OrderStatus, Customer, DELIVERY_KEYS, type ItemStatus, type OrderDocKind, type OrderDocument, type OrderHistoryEntry, type OrderItem } from '@/types';
 import { calculateItemTotals, calculateShippingTotals, formatCurrency, generateId } from '@/utils/calculations';
@@ -108,7 +110,15 @@ export default function OrderFormScreen() {
   const { editOrderId } = useLocalSearchParams<{ editOrderId?: string }>();
   const { lock, recheck } = useOrderEditLock(editOrderId || undefined);
   const queryClient = useQueryClient();
+  const { orders, isLoading } = useData();
   const [ready, setReady] = useState(!editOrderId);
+  // Un enlace para editar un pedido que no existe (mal copiado o ya eliminado) no abre un pedido nuevo vacío.
+  // Se comprueba una vez, al llegar los datos; si lo eliminan mientras se edita, se avisa al guardar.
+  const [exists, setExists] = useState<boolean | null>(editOrderId ? null : true);
+  useEffect(() => {
+    if (exists !== null || isLoading) return;
+    setExists(orders.some(o => o.id === editOrderId));
+  }, [exists, isLoading, orders, editOrderId]);
   const waitedRef = useRef(false);
   useEffect(() => {
     if (ready) return;
@@ -130,8 +140,31 @@ export default function OrderFormScreen() {
       alive = false;
     };
   }, [lock.status, ready, queryClient]);
-  if (!ready) return <EditLockScreen lock={lock} onRetry={() => void recheck()} />;
+  if (exists === false) return <MissingOrderScreen />;
+  if (!ready || exists === null) return <EditLockScreen lock={lock} onRetry={() => void recheck()} />;
   return <OrderEditor lock={lock} recheckLock={recheck} />;
+}
+
+/** Enlace de edición a un pedido que no existe */
+function MissingOrderScreen() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  return (
+    <View style={[styles.missing, { backgroundColor: canvas(colors) }]} testID="order-form-missing">
+      <Stack.Screen options={{ title: 'Pedido no encontrado' }} />
+      <Text style={[styles.missingTitle, { color: colors.text }]}>Pedido no encontrado</Text>
+      <Text style={[styles.missingText, { color: colors.textSecondary }]}>
+        Puede que se haya eliminado o que el enlace esté mal. Si se eliminó, puedes recuperarlo en Ajustes › Papelera de pedidos.
+      </Text>
+      <Button label="Volver" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ marginTop: 10 }} />
+    </View>
+  );
+}
+
+/** Año que llega en el enlace (?year=): si no es un año válido, el actual */
+function yearFromParam(year?: string): number {
+  const y = Number(year);
+  return Number.isInteger(y) && y >= 2000 && y <= 2100 ? y : new Date().getFullYear();
 }
 
 function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () => Promise<EditLock> }) {
@@ -176,7 +209,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
   const [formData, setFormData] = useState<OrderFormData>({
     customer: { ...emptyCustomer },
     manufacturer_id: '', // siempre empieza en «Seleccionar referencia» (también desde una carpeta)
-    year: year ? parseInt(year) : new Date().getFullYear(),
+    year: yearFromParam(year),
     status: 'pending' as OrderStatus,
     shipping_cost: 0,
     custom_reference: '',
@@ -659,8 +692,17 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
   }, []);
 
   /** Sube los archivos nuevos y guarda el pedido */
+  const savingRef = useRef(false);
   const persist = useCallback(async (opts?: { force?: boolean }) => {
-    if (saving) return;
+    // Doble pulsación muy rápida en «Guardar»: la segunda no hace nada
+    if (saving || savingRef.current) return;
+    // El pedido se ha eliminado mientras se editaba: no se crea otro nuevo por error
+    if (editOrderId && !editingOrder) {
+      setChanges(null);
+      Alert.alert('No se pudo guardar', 'Este pedido se ha eliminado mientras lo editabas. Puedes recuperarlo en Ajustes › Papelera de pedidos y volver a hacer los cambios. Mientras no salgas, tus cambios siguen en el formulario.');
+      return;
+    }
+    savingRef.current = true;
     setSaving(true);
     try {
       // Si mientras tanto otra persona ha abierto este pedido para editarlo, no se guarda encima
@@ -710,9 +752,10 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
         Alert.alert('No se pudo guardar', `${(e as Error).message}\n\nNo se ha perdido nada: tus cambios siguen en el formulario.`);
       }
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
-  }, [saving, editingOrder, pendingDocs, formData, refCode, updateOrder, addOrder, router, currentUser, recheckLock]);
+  }, [saving, editOrderId, editingOrder, pendingDocs, formData, refCode, updateOrder, addOrder, router, currentUser, recheckLock]);
   const persistRef = useRef(persist);
   persistRef.current = persist;
 
@@ -722,7 +765,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       return;
     }
-    if (saving) return;
+    if (saving || savingRef.current) return;
     if (editingOrder) {
       // Antes de guardar un pedido que ya existe, se enseña qué cambia
       const toSave = { ...formData, custom_reference: normalizeManualRef(formData.custom_reference, refCode) };
@@ -802,7 +845,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
         canSplit && panelHidden && fileEntries.length > 0 ? (
           <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.addBtn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft }]} onPress={() => setPanelHidden(false)} accessibilityRole="button" testID="files-panel-show">
             <Eye size={14} color={colors.primary} />
-            <Text style={[styles.addBtnText, { color: colors.primary }]}>Ver al lado</Text>
+            <Text style={[styles.addBtnText, { color: colors.primaryOnTint }]}>Ver al lado</Text>
           </Pressable>
         ) : undefined
       }
@@ -826,10 +869,10 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
       disabled={saving}
       testID="submit-order-btn"
       accessibilityRole="button"
-      accessibilityState={{ disabled: saving, busy: saving }}
+      aria-disabled={saving} aria-busy={saving}
     >
-      {saving && <ActivityIndicator size="small" color="#fff" />}
-      <Text style={[styles.submitBtnText, (compact || tiny) && { fontSize: 15 }]}>{saving ? 'Guardando…' : compact || tiny ? (editingOrder ? 'Guardar' : 'Crear') : editingOrder ? 'Guardar cambios' : 'Crear pedido'}</Text>
+      {saving && <ActivityIndicator size="small" color={colors.onPrimary} />}
+      <Text style={[styles.submitBtnText, { color: colors.onPrimary }, (compact || tiny) && { fontSize: 15 }]}>{saving ? 'Guardando…' : compact || tiny ? (editingOrder ? 'Guardar' : 'Crear') : editingOrder ? 'Guardar cambios' : 'Crear pedido'}</Text>
     </Pressable>
   );
 
@@ -945,8 +988,8 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
               accessibilityLabel="Rellenar desde PDF o foto"
               testID="scan-document-big"
             >
-              <View style={[styles.scanBtnIconWrap, { backgroundColor: colors.primary }]}>
-                <ScanLine size={20} color="#FFFFFF" />
+              <View style={[styles.scanBtnIconWrap, { backgroundColor: colors.primaryFill }]}>
+                <ScanLine size={20} color={colors.onPrimary} />
               </View>
               <View style={styles.scanBtnTextWrap}>
                 <Text style={[styles.scanBtnTitle, { color: colors.text }]}>Rellenar desde PDF o foto</Text>
@@ -1045,7 +1088,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                       style={[styles.chip, { backgroundColor: colors.fill, borderColor: 'transparent' }, selectedStatusIndex === i && { backgroundColor: colors.primary, borderColor: colors.primary }]}
                       onPress={() => selectStatus(i)}
                       accessibilityRole="radio"
-                      accessibilityState={{ selected: selectedStatusIndex === i }}
+                      aria-selected={selectedStatusIndex === i}
                     >
                       <Text style={[styles.chipText, { color: colors.text }, selectedStatusIndex === i && { color: isDark ? colors.onPrimary : '#FFFFFF' }]}>{st.label}</Text>
                     </Pressable>
@@ -1123,11 +1166,11 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                   onPress={toggleDelivery}
                   style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.checkRow, { borderColor: showDelivery ? colors.primary : colors.border, backgroundColor: hovered ? colors.fill : 'transparent' }]}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: showDelivery }}
+                  aria-checked={showDelivery}
                   testID="delivery-toggle"
                 >
-                  <View style={[styles.checkBox, showDelivery ? { backgroundColor: colors.primary, borderColor: colors.primary } : { borderColor: colors.textTertiary }]}>
-                    {showDelivery && <Check size={15} color="#FFFFFF" strokeWidth={3} />}
+                  <View style={[styles.checkBox, showDelivery ? { backgroundColor: colors.primaryFill, borderColor: colors.primaryFill } : { borderColor: colors.textTertiary }]}>
+                    {showDelivery && <Check size={15} color={colors.onPrimary} strokeWidth={3} />}
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={[styles.checkTitle, { color: colors.text }]}>Se entrega en otra dirección</Text>
@@ -1175,7 +1218,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                     )}
                       <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.addBtn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft }]} onPress={addItem} accessibilityRole="button" accessibilityLabel="Añadir producto" testID="add-item-btn">
                         <Plus size={14} color={colors.primary} />
-                        <Text style={[styles.addBtnText, { color: colors.primary }]}>Añadir producto</Text>
+                        <Text style={[styles.addBtnText, { color: colors.primaryOnTint }]}>Añadir producto</Text>
                       </Pressable>
                   </View>
                 }
@@ -1335,7 +1378,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                     action={
                       <Pressable style={[styles.addBtn, { backgroundColor: colors.primarySoft }]} onPress={addShippingItem} accessibilityRole="button" accessibilityLabel="Añadir gasto de envío">
                         <Plus size={14} color={colors.primary} />
-                        <Text style={[styles.addBtnText, { color: colors.primary }]}>Añadir gasto</Text>
+                        <Text style={[styles.addBtnText, { color: colors.primaryOnTint }]}>Añadir gasto</Text>
                       </Pressable>
                     }
                   >
@@ -1397,7 +1440,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                             onPress={() => setFormData(prev => ({ ...prev, owner: prev.owner === n ? '' : n }))}
                             style={[styles.chipSmall, { backgroundColor: formData.owner === n ? colors.primarySoftAlt : colors.fill }]}
                             accessibilityRole="button"
-                            accessibilityState={{ selected: formData.owner === n }}
+                            aria-selected={formData.owner === n}
                             accessibilityLabel={`Responsable: ${n}`}
                           >
                             <Text style={[styles.chipSmallText, { color: formData.owner === n ? colors.primary : colors.textSecondary }]}>{n}</Text>
@@ -1427,7 +1470,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                   action={
                     <Pressable style={[styles.addBtn, { backgroundColor: colors.primarySoft }]} onPress={addShippingItem} accessibilityRole="button" accessibilityLabel="Añadir gasto de envío">
                       <Plus size={14} color={colors.primary} />
-                      <Text style={[styles.addBtnText, { color: colors.primary }]}>Añadir gasto</Text>
+                      <Text style={[styles.addBtnText, { color: colors.primaryOnTint }]}>Añadir gasto</Text>
                     </Pressable>
                   }
                 >
@@ -1489,7 +1532,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                           onPress={() => setFormData(prev => ({ ...prev, owner: prev.owner === n ? '' : n }))}
                           style={[styles.chipSmall, { backgroundColor: formData.owner === n ? colors.primarySoftAlt : colors.fill }]}
                           accessibilityRole="button"
-                          accessibilityState={{ selected: formData.owner === n }}
+                          aria-selected={formData.owner === n}
                           accessibilityLabel={`Responsable: ${n}`}
                         >
                           <Text style={[styles.chipSmallText, { color: formData.owner === n ? colors.primary : colors.textSecondary }]}>{n}</Text>
@@ -1530,7 +1573,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
       <FileViewerModal entry={fileEntries.find(e => e.key === viewKey) ?? null} onClose={() => setViewKey(null)} />
       <SelectSheet
         visible={itemsSheet}
-        title={`Estado de los ${formData.items.length} productos`}
+        title={formData.items.length === 1 ? 'Estado del producto' : `Estado de los ${plural(formData.items.length, 'producto')}`}
         options={ITEM_STATUS_ORDER.map(v => ({ value: v, label: ITEM_STATUS_LABEL[v], hint: ITEM_STATUS_HINT[v] }))}
         selected={formData.items.length > 0 && formData.items.every(x => itemStatusOf(x) === itemStatusOf(formData.items[0]!)) ? itemStatusOf(formData.items[0]!) : undefined}
         onSelect={v => setAllItemsStatus(v as ItemStatus)}
@@ -1704,7 +1747,7 @@ function FormSection({ title, subtitle, action, children, collapsible, startOpen
             onPress={() => { touched.current = true; setOpen(!open); }}
             style={({ pressed }) => [formFieldStyles.collapseRow, !isOpen && { paddingHorizontal: 16 }, pressed && { opacity: 0.7 }]}
             accessibilityRole="button"
-            accessibilityState={{ expanded: isOpen }}
+            aria-expanded={isOpen}
             accessibilityLabel={`${isOpen ? 'Plegar' : 'Desplegar'} ${title.toLowerCase()}`}
             testID={`section-toggle-${title}`}
           >
@@ -1818,6 +1861,9 @@ const formFieldStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 },
+  missingTitle: { fontSize: 20, fontWeight: '800', textAlign: 'center' },
+  missingText: { fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 380 },
   container: {
     flex: 1,
     backgroundColor: StaticColors.background,

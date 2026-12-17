@@ -38,7 +38,7 @@ const tag = `${W}-${data}${theme === 'dark' ? '-dark' : ''}`;
     const mf = p.locator('[data-testid^="manufacturer-folder-"]').first(); if (await mf.count()) { await mf.click(); await w(900); await shot('03c-pedidos-fabricante'); }
     await p.goto(base, { waitUntil: 'networkidle' }); await w(1200);
     await p.getByTestId('home-mode-lista').click(); await w(600);
-    await p.getByText('Fabricante', { exact: true }).first().click(); await w(600); await shot('04-hoja-filtro'); await p.getByText('Cancelar', { exact: true }).last().click(); await w(400);
+    await p.getByText('Referencia', { exact: true }).first().click(); await w(600); await shot('04-hoja-filtro'); await p.getByText('Cancelar', { exact: true }).last().click(); await w(400);
   }
   await p.goto(base + '/search', { waitUntil: 'networkidle' }); await w(1500); await shot('05-buscar-vacio');
   await p.locator('input').first().fill('a'); await w(900); await shot('05b-buscar-resultados'); await measure('buscar');

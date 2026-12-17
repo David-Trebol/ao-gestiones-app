@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import createContextHook from '@nkzw/create-context-hook';
-import { Order, Manufacturer, OrderFormData, ItemStatus, OrderItem, Supplier } from '@/types';
+import { Order, Manufacturer, OrderFormData, Supplier } from '@/types';
 import { calculateItemTotals, calculateShippingTotals, generateReferenceNumber, generateId } from '@/utils/calculations';
 import { supabase, describeError } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
@@ -357,46 +357,6 @@ export const [DataProvider, useData] = createContextHook(() => {
     return { order, newReference };
   }, [manufacturers, setOrders, setManufacturers, addYearToCache, queryClient]);
 
-  const updateOrderField = useCallback(async (orderId: string, field: 'custom_reference' | 'status', value: string) => {
-    const { data, error } = await supabase.from('orders').update({ [field]: value }).eq('id', orderId).select().single();
-    if (error) fail(error);
-    const updated = normalizeOrder(data);
-    setOrders(prev => prev.map(o => (o.id === orderId ? updated : o)));
-  }, [setOrders]);
-
-  /** Cambia solo el estado de un producto del pedido (no toca importes ni el estado del pedido) */
-  /** Cambia el estado de un producto (índice) o de todos ('all') */
-  const updateItemStatus = useCallback(async (orderId: string, index: number | 'all', status: ItemStatus) => {
-    const order = orders.find(o => o.id === orderId);
-    if (!order || (index !== 'all' && !order.items[index])) throw new Error('No se encontró el producto');
-    const items = order.items.map((it, k) => {
-      if (index !== 'all' && k !== index) return it;
-      const { item_status: _old, ...rest } = it;
-      return status === 'none' ? rest : { ...rest, item_status: status };
-    });
-    const { data, error } = await supabase.from('orders').update({ items }).eq('id', orderId).select().single();
-    if (error) fail(error);
-    const updated = normalizeOrder(data);
-    setOrders(prev => prev.map(o => (o.id === orderId ? updated : o)));
-  }, [orders, setOrders]);
-
-  /** Cambia datos del fabricante de un producto (fabricante y registro); no toca importes */
-  const updateItemSupplier = useCallback(async (orderId: string, index: number, patch: Pick<OrderItem, 'supplier_id' | 'supplier_name' | 'supplier_log'>) => {
-    const order = orders.find(o => o.id === orderId);
-    if (!order || !order.items[index]) throw new Error('No se encontró el producto');
-    const items = order.items.map((it, k) => {
-      if (k !== index) return it;
-      const next: OrderItem = { ...it, ...patch };
-      if (!next.supplier_id) { delete next.supplier_id; delete next.supplier_name; }
-      if (!next.supplier_log || next.supplier_log.length === 0) delete next.supplier_log;
-      return next;
-    });
-    const { data, error } = await supabase.from('orders').update({ items }).eq('id', orderId).select().single();
-    if (error) fail(error);
-    const updated = normalizeOrder(data);
-    setOrders(prev => prev.map(o => (o.id === orderId ? updated : o)));
-  }, [orders, setOrders]);
-
   const addSupplier = useCallback(async (fields: Omit<Supplier, 'id' | 'created_at'>): Promise<Supplier> => {
     const name = fields.name.trim();
     if (!name) throw new Error('Escribe el nombre del fabricante');
@@ -624,9 +584,6 @@ export const [DataProvider, useData] = createContextHook(() => {
     addOrder,
     updateOrder,
     restoreDeletedOrder,
-    updateOrderField,
-    updateItemStatus,
-    updateItemSupplier,
     suppliers,
     addSupplier,
     updateSupplier,

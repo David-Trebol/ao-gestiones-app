@@ -81,6 +81,12 @@ Pidió revisar que todo se guarda bien y no se pierde nada («es un libro contab
 Vio Gráficos («está muy bien»; aún no salen cifras porque no hay pedidos entregados con coste: lo irán mirando). Pidió quitar todos los buscadores y dejar una sola pestaña «Buscador», «hiper mega conectado», que encuentre cualquier dato (año, referencia, correo, nº de pedido, producto, ubicación, CP, persona…) y lleve a la pestaña de cada cosa: un fabricante, a Fabricantes; un pedido, a su año, su referencia y el pedido.
 - Hecho así: ver «Buscador único» en `docs/PLAN.md`. Llegó por mensaje de voz y no se le pudo preguntar antes; lo decidido por defecto se le cuenta al publicar (pestaña al final, solo iconos en móviles estrechos, los filtros de Pedidos se quedan, clientes y productos afinan la búsqueda porque no tienen pestaña propia).
 
+## 16/12/2026 · Auditoría completa
+
+Le gustó el Buscador («está súper bien») y pidió una auditoría «ultra mega compleja» de todo: cada apartado, el funcionamiento, el aspecto, los textos, la colocación, la seguridad, los enlaces y los accesos; corregir lo flojo y hacer aparte un plan de mejoras sin aplicarlo («se van a aceptar todas»).
+- Hecho: ver «Auditoría completa» en `docs/PLAN.md`. El informe (con lo de seguridad que no va en este repositorio público), el plan de 47 mejoras y 11 preguntas están en un documento de Claude que se le pasó por enlace.
+- Lo que cambia datos o la forma de trabajar (fichas de clientes, cambios en lote, Población y Vencimiento, Gráficos por fecha de factura, borrar archivos quitados) queda como pregunta en ese documento, sin aplicar.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |

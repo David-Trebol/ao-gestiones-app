@@ -64,9 +64,9 @@ export default function ChangesReview({ visible, changes, saving, onCancel, onCo
               <Text style={[s.btnText, { color: colors.text }]}>{none ? 'Cerrar' : 'Seguir editando'}</Text>
             </Pressable>
             {!none && (
-              <Pressable onPress={onConfirm} disabled={saving} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.btn, { flexGrow: 1, backgroundColor: hovered ? colors.primaryDark : colors.primaryFill, opacity: saving ? 0.6 : 1 }]} accessibilityRole="button" accessibilityState={{ busy: saving }} testID="changes-confirm">
-                {saving && <ActivityIndicator size="small" color="#fff" />}
-                <Text style={[s.btnText, { color: '#FFFFFF' }]}>{saving ? 'Guardando…' : 'Guardar cambios'}</Text>
+              <Pressable onPress={onConfirm} disabled={saving} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.btn, { flexGrow: 1, backgroundColor: hovered ? colors.primaryDark : colors.primaryFill, opacity: saving ? 0.6 : 1 }]} accessibilityRole="button" aria-busy={saving} testID="changes-confirm">
+                {saving && <ActivityIndicator size="small" color={colors.onPrimary} />}
+                <Text style={[s.btnText, { color: colors.onPrimary }]}>{saving ? 'Guardando…' : 'Guardar cambios'}</Text>
               </Pressable>
             )}
           </View>

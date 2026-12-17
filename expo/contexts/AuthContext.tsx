@@ -75,6 +75,9 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
   const [locked, setLocked] = useState(false);
   // La última sesión se cerró por llevar 8 horas sin usarse (se avisa en la pantalla de entrada)
   const [idleLoggedOut, setIdleLoggedOut] = useState(false);
+  // La sesión se cerró porque la cuenta está desactivada. Se guarda aquí y no en la pantalla de entrada,
+  // que se vuelve a montar al cerrarse la sesión y perdería el aviso
+  const [inactiveLoggedOut, setInactiveLoggedOut] = useState(false);
 
   // Sesión inicial + cambios de sesión
   useEffect(() => {
@@ -124,6 +127,9 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
   const profileQuery = useQuery({
     queryKey: ['profile', userId],
     enabled: !!userId,
+    // La librería de Supabase ya reintenta sola las lecturas fallidas: sin reintentos aquí, si no hay conexión
+    // el aviso «No se pudo comprobar tu cuenta» sale en unos segundos y no en medio minuto
+    retry: 0,
     queryFn: async () => {
       const { data, error } = await supabase.from('profiles').select('*').eq('id', userId!).maybeSingle();
       if (error) throw new Error(describeError(error));
@@ -144,10 +150,16 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     },
   });
 
-  // Una cuenta desactivada no entra en la app
-  const accountInactive = !!session && profileQuery.isFetched && (!currentUser || !currentUser.active);
+  // Una cuenta desactivada (o sin perfil) no entra en la app. Si el perfil no se puede leer
+  // (sin conexión, Supabase en pausa) NO se cierra la sesión: se ofrece reintentar.
+  const accountInactive = !!session && profileQuery.isSuccess && (!currentUser || !currentUser.active);
+  const profileError = !!session && !currentUser && profileQuery.isError ? (profileQuery.error as Error).message : null;
+  const profileChecking = profileQuery.isFetching;
+  const { refetch: refetchProfile } = profileQuery;
+  const retryProfile = useCallback(() => void refetchProfile(), [refetchProfile]);
   useEffect(() => {
     if (accountInactive && !passwordRecovery) {
+      setInactiveLoggedOut(true);
       void supabase.auth.signOut();
     }
   }, [accountInactive, passwordRecovery]);
@@ -167,12 +179,14 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     }
     const { data: profile } = await supabase.from('profiles').select('active').eq('id', data.user.id).maybeSingle();
     if (!profile?.active) {
+      setInactiveLoggedOut(true);
       await supabase.auth.signOut();
       return { success: false, error: 'Esta cuenta está desactivada. Pide acceso a un administrador.' };
     }
     setLocked(false);
     markActivity(true);
     setIdleLoggedOut(false);
+    setInactiveLoggedOut(false);
     return { success: true };
   }, []);
 
@@ -316,6 +330,9 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     isAdmin,
     isAuthenticated,
     authLoading,
+    profileError,
+    profileChecking,
+    retryProfile,
     locked,
     passwordRecovery,
     login,
@@ -327,6 +344,7 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     toggleBiometric,
     logout,
     idleLoggedOut,
+    inactiveLoggedOut,
     addUser,
     updateUser,
     deleteUser,

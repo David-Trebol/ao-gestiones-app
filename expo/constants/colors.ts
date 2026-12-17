@@ -79,6 +79,8 @@ export interface ThemeColors {
   brand: string;
   /** Color de las referencias de pedido (como el nº de pedido en rojo del Excel) */
   reference: string;
+  /** Naranja de texto sobre fondos crema o tintados (avisos, píldoras, campos): más oscuro que `primary` para llegar a 4,5:1 */
+  primaryOnTint: string;
   /** Barra lateral de marca (azul petróleo de alphaomega-electronics.com) */
   nav: string;
   navText: string;
@@ -162,6 +164,7 @@ export const LightColors: ThemeColors = {
   onPrimary: '#002A39',
   brand: '#FF8718',
   reference: '#B85600',
+  primaryOnTint: '#9E4A00',
   nav: '#002A39',
   navText: '#FFFFFF',
   navMuted: '#9EC1D3',
@@ -232,6 +235,7 @@ export const DarkColors: ThemeColors = {
   onPrimary: '#002A39',
   brand: '#FF8718',
   reference: '#FFA24A',
+  primaryOnTint: '#FFA24A',
   nav: '#001E29',
   navText: '#FFFFFF',
   navMuted: '#9EC1D3',

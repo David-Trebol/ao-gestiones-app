@@ -11,6 +11,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import LoginScreen from "@/app/login";
 import ResetPasswordScreen from "@/components/ResetPasswordScreen";
 import WebAlertHost from "@/components/WebAlertHost";
+import Button from "@/components/Button";
 import WebGlobalStyles from "@/components/WebGlobalStyles";
 import { headerOptions } from "@/constants/navigation";
 import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider } from "@react-navigation/native";
@@ -30,20 +31,36 @@ const queryClient = new QueryClient({
 });
 
 function AuthGate() {
-  const { isAuthenticated, authLoading, passwordRecovery } = useAuth();
+  const { isAuthenticated, authLoading, passwordRecovery, profileError, profileChecking, retryProfile, logout } = useAuth();
   const { colors } = useTheme();
 
   if (authLoading) {
     return (
       <View style={[authStyles.loading, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={[authStyles.loadingText, { color: colors.textSecondary }]}>Cargando...</Text>
+        <Text style={[authStyles.loadingText, { color: colors.textSecondary }]}>Cargando…</Text>
       </View>
     );
   }
 
   if (passwordRecovery) {
     return <ResetPasswordScreen />;
+  }
+
+  // No se pudo leer la cuenta (sin conexión): la sesión sigue abierta y se puede reintentar
+  if (profileError) {
+    return (
+      <View style={[authStyles.loading, { backgroundColor: colors.background, padding: 24 }]} testID="profile-error">
+        <Text style={[authStyles.loadingText, { color: colors.text, fontWeight: "700", fontSize: 17 }]}>No se pudo comprobar tu cuenta</Text>
+        <Text style={[authStyles.loadingText, { color: colors.textSecondary, textAlign: "center", maxWidth: 380 }]}>
+          Comprueba la conexión a internet e inténtalo de nuevo. Tu sesión sigue abierta.
+        </Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10, marginTop: 12 }}>
+          <Button label={profileChecking ? "Comprobando…" : "Reintentar"} variant="primary" busy={profileChecking} onPress={retryProfile} testID="profile-retry" />
+          <Button label="Cerrar sesión" onPress={() => void logout()} />
+        </View>
+      </View>
+    );
   }
 
   if (!isAuthenticated) {

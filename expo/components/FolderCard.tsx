@@ -60,6 +60,7 @@ export default React.memo(function FolderCard({
             {onDuplicate && (
               <Pressable
                 onPress={onDuplicate}
+                accessibilityRole="button"
                 hitSlop={8}
                 accessibilityLabel={`Duplicar ${title}`}
                 style={({ pressed }) => [styles.duplicateBtn, { backgroundColor: colors.fill, opacity: pressed ? 0.6 : 1 }]}

@@ -29,7 +29,7 @@ import * as Haptics from 'expo-haptics';
  * una tarjeta de vidrio centrada sobre el fondo de color suave y campos agrupados como en iOS.
  */
 export default function LoginScreen() {
-  const { login, loginWithBiometric, requestPasswordReset, biometricEnabled, biometricAvailable, locked, idleLoggedOut } = useAuth();
+  const { login, loginWithBiometric, requestPasswordReset, biometricEnabled, biometricAvailable, locked, idleLoggedOut, inactiveLoggedOut } = useAuth();
   const { colors, isDark } = useTheme();
   const st = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
   const { width } = useWindowDimensions();
@@ -187,14 +187,14 @@ export default function LoginScreen() {
     try {
       const result = await login(username.trim(), password);
       if (!result.success) {
-        setError(result.error || 'Error de autenticación');
+        setError(result.error || 'No se pudo iniciar sesión.');
         triggerShake();
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       } else {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
     } catch {
-      setError('Error inesperado. Inténtalo de nuevo.');
+      setError('Ha ocurrido un error inesperado. Inténtalo de nuevo.');
       triggerShake();
     } finally {
       setLoading(false);
@@ -205,7 +205,7 @@ export default function LoginScreen() {
     setError('');
     setInfo('');
     if (!username.trim()) {
-      setError('Escribe tu email arriba y vuelve a pulsar "¿Olvidaste tu contraseña?"');
+      setError('Escribe tu email arriba y vuelve a pulsar «¿Olvidaste tu contraseña?».');
       triggerShake();
       return;
     }
@@ -228,7 +228,7 @@ export default function LoginScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const result = await loginWithBiometric();
       if (!result.success && result.error !== 'Autenticación biométrica cancelada') {
-        setError(result.error || 'Error biométrico');
+        setError(result.error || 'No se pudo usar la huella o Face ID.');
       }
     } catch (e) {
       console.log('[Login] Biometric error:', e);
@@ -298,7 +298,12 @@ export default function LoginScreen() {
             </Animated.View>
 
             <Animated.View style={[st.card, { backgroundColor: colors.surface }, cardShadow(isDark), { opacity: formFade, transform: [{ translateY: formSlide }] }]}>
-              {idleLoggedOut && displayError === '' && (
+              {inactiveLoggedOut && displayError === '' && (
+                <View style={st.errorBanner} accessibilityLiveRegion="assertive" testID="inactive-account-notice">
+                  <Text style={st.errorText}>Esta cuenta está desactivada. Pide acceso a un administrador.</Text>
+                </View>
+              )}
+              {idleLoggedOut && !inactiveLoggedOut && displayError === '' && (
                 <View style={[st.errorBanner, { backgroundColor: colors.primarySoft }]} accessibilityLiveRegion="polite" testID="idle-logout-notice">
                   <Text style={[st.errorText, { color: colors.text }]}>Hemos cerrado tu sesión porque llevaba 8 horas sin usarse. Vuelve a entrar para seguir.</Text>
                 </View>
@@ -315,6 +320,7 @@ export default function LoginScreen() {
                     style={({ pressed }) => [st.secondaryBtn, pressed && { opacity: 0.8 }, biometricLoading && st.btnDisabled]}
                     onPress={handleBiometricLogin}
                     disabled={biometricLoading || loading}
+                    accessibilityRole="button"
                     testID="login-biometric"
                   >
                     {biometricLoading ? <ActivityIndicator color={colors.primary} size="small" /> : (
@@ -508,7 +514,7 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       minHeight: 50, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 4,
       ...(web ? ({ cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.12), inset 0 1px 0 rgba(255,255,255,0.18)' } as ViewStyle) : {}),
     },
-    primaryBtnText: { color: '#FFFFFF', fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
+    primaryBtnText: { color: c.onPrimary, fontSize: 17, fontWeight: '600', letterSpacing: -0.2 },
     btnDisabled: { opacity: 0.55 },
     secondaryBtn: { minHeight: 48, borderRadius: 999, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fill },
     secondaryBtnText: { fontSize: 16, fontWeight: '600', color: c.primary },

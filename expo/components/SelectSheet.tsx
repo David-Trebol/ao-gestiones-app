@@ -44,7 +44,7 @@ export default function SelectSheet<T extends string>({ visible, title, options,
   const wide = width >= 768;
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[styles.overlay, styles.blur, { backgroundColor: colors.overlay, justifyContent: wide ? 'center' : 'flex-end' }, enter(0, 'fade', { duration: 220 })]} onPress={onClose} accessibilityLabel="Cerrar">
+      <Pressable style={[styles.overlay, styles.blur, { backgroundColor: colors.overlay, justifyContent: wide ? 'center' : 'flex-end' }, enter(0, 'fade', { duration: 220 })]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Cerrar">
         <Pressable
           onPress={() => {}}
           style={[
@@ -103,7 +103,7 @@ export default function SelectSheet<T extends string>({ visible, title, options,
                     enter(k, 'rise', { base: 90, step: 28, duration: 460 }),
                   ]}
                   accessibilityRole="menuitem"
-                  accessibilityState={{ selected: isSel }}
+                  aria-selected={isSel}
                 >
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.optionLabel, { color: o.destructive ? colors.error : colors.text }, isSel && { fontWeight: '800' }]}>{o.label}</Text>

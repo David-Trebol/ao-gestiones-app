@@ -60,6 +60,7 @@ export default class ErrorBoundary extends Component<Props, State> {
             <Pressable
               style={({ pressed }) => [styles.resetBtn, pressed && styles.resetBtnPressed]}
               onPress={this.handleReset}
+              accessibilityRole="button"
               testID="error-boundary-reset"
             >
               <RotateCcw size={16} color={Colors.white} />

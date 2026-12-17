@@ -141,7 +141,7 @@ export default function ItemTrackingEditor({ item, index, onChange, wide }: Prop
                 on ? { backgroundColor: tone.bg, borderColor: tone.dot } : { backgroundColor: hovered ? colors.fill : colors.surface, borderColor: colors.border },
               ]}
               accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
+              aria-selected={on}
               accessibilityHint={ITEM_STATUS_HINT[st]}
               testID={`edit-item-status-${index}-${st}`}
             >
@@ -189,7 +189,7 @@ export default function ItemTrackingEditor({ item, index, onChange, wide }: Prop
           <View style={[s.selIcon, { backgroundColor: item.supplier_name ? SUPPLIER_TINT : colors.border }]}>
             <Factory size={14} color="#FFFFFF" />
           </View>
-          <Text style={[s.selText, { color: item.supplier_name ? colors.text : colors.textTertiary }]} numberOfLines={1}>
+          <Text style={[s.selText, { color: item.supplier_name ? colors.text : colors.textSecondary }]} numberOfLines={1}>
             {item.supplier_name || 'Sin fabricante · elegir'}
           </Text>
           <ChevronDown size={17} color={colors.textSecondary} />
@@ -251,7 +251,7 @@ export default function ItemTrackingEditor({ item, index, onChange, wide }: Prop
               const on = type === t;
               const Icon = SUPPLIER_EVENT_ICON[t];
               return (
-                <Pressable key={t} onPress={() => setType(t)} style={[s.chip, on ? { backgroundColor: SUPPLIER_EVENT_TINT[t], borderColor: SUPPLIER_EVENT_TINT[t] } : { backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityRole="radio" accessibilityState={{ selected: on }} testID={`edit-item-log-type-${index}-${t}`}>
+                <Pressable key={t} onPress={() => setType(t)} style={[s.chip, on ? { backgroundColor: SUPPLIER_EVENT_TINT[t], borderColor: SUPPLIER_EVENT_TINT[t] } : { backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityRole="radio" aria-selected={on} testID={`edit-item-log-type-${index}-${t}`}>
                   <Icon size={13} color={on ? '#FFFFFF' : SUPPLIER_EVENT_TINT[t]} />
                   <Text style={[s.chipText, { color: on ? '#FFFFFF' : colors.text }]}>{SUPPLIER_EVENT_LABEL[t]}</Text>
                 </Pressable>

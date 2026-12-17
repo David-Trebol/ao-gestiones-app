@@ -13,6 +13,7 @@ import { useData } from '@/contexts/DataContext';
 import { useJumpTarget } from '@/hooks/useJumpTarget';
 import type { ThemeColors } from '@/constants/colors';
 import type { OrderItem, Supplier } from '@/types';
+import { mailtoUrl, telUrl } from '@/utils/contact';
 
 const TINT = SUPPLIER_TINT;
 
@@ -121,12 +122,12 @@ export default function SuppliersScreen() {
           <View style={s.contact}>
             {!!x.contact && <View style={s.line}><User size={14} color={colors.accent} /><Text style={s.sub} numberOfLines={1}>{x.contact}</Text></View>}
             {!!x.phone && (
-              <Pressable style={s.line} onPress={() => void Linking.openURL(`tel:${x.phone!.replace(/\s/g, '')}`)} accessibilityRole="link">
+              <Pressable style={s.line} onPress={() => void Linking.openURL(telUrl(x.phone!))} accessibilityRole="link">
                 <Phone size={14} color={colors.accent} /><Text style={s.sub} numberOfLines={1}>{x.phone}</Text>
               </Pressable>
             )}
             {!!x.email && (
-              <Pressable style={s.line} onPress={() => void Linking.openURL(`mailto:${x.email}`)} accessibilityRole="link">
+              <Pressable style={s.line} onPress={() => void Linking.openURL(mailtoUrl(x.email!))} accessibilityRole="link">
                 <Mail size={14} color={colors.accent} /><Text style={[s.sub, { flexShrink: 1 }]} numberOfLines={1}>{x.email}</Text>
               </Pressable>
             )}

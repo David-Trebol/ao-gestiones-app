@@ -41,7 +41,7 @@ export default function ManualRefField({ code, year, value, onChange, suggestion
       <View style={[st.box, { backgroundColor: colors.fill, borderColor: duplicateOf ? colors.error : focused ? colors.primary : 'transparent' }]}>
         {!!prefix && (
           <View style={[st.prefix, { backgroundColor: colors.primarySoft }]}>
-            <Text style={[st.prefixText, { color: colors.primary }]} testID={`${testID}-prefix`}>{prefix}</Text>
+            <Text style={[st.prefixText, { color: colors.primaryOnTint }]} testID={`${testID}-prefix`}>{prefix}</Text>
           </View>
         )}
         <TextInput

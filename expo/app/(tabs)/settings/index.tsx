@@ -43,6 +43,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { useAuth, AppUser } from '@/contexts/AuthContext';
 import { formatCurrency } from '@/utils/calculations';
+import { plural } from '@/utils/text';
 import * as Haptics from 'expo-haptics';
 
 /** Lo que hay que escribir para borrar todos los datos */
@@ -90,7 +91,7 @@ export default function SettingsScreen() {
     setBackingUp(true);
     try {
       const { fileName, counts } = await downloadBackup();
-      Alert.alert('Copia de seguridad descargada', `${fileName}\n\n${counts.orders ?? 0} pedidos, ${counts.order_history ?? 0} cambios del historial, ${counts.manufacturers ?? 0} referencias de pedido y ${counts.suppliers ?? 0} fabricantes. Guárdala en un sitio seguro: lleva datos de clientes e importes.`);
+      Alert.alert('Copia de seguridad descargada', `${fileName}\n\n${plural(counts.orders ?? 0, 'pedido')}, ${plural(counts.order_history ?? 0, 'cambio', 'cambios')} del historial, ${plural(counts.manufacturers ?? 0, 'referencia de pedido', 'referencias de pedido')} y ${plural(counts.suppliers ?? 0, 'fabricante')}. Guárdala en un sitio seguro: lleva datos de clientes e importes.`);
     } catch (e) {
       Alert.alert('No se pudo hacer la copia', (e as Error).message);
     } finally {
@@ -199,15 +200,15 @@ export default function SettingsScreen() {
   const handleSaveUser = useCallback(async () => {
     const email = formUsername.trim().toLowerCase();
     if (!email || !formDisplayName.trim()) {
-      Alert.alert('Error', 'Completa email y nombre');
+      Alert.alert('Falta un dato', 'Escribe el email y el nombre.');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      Alert.alert('Error', 'El email no es válido');
+      Alert.alert('Email no válido', 'Revisa que esté bien escrito (por ejemplo, nombre@empresa.es).');
       return;
     }
     if (formPassword && formPassword.length < 8) {
-      Alert.alert('Error', 'La contraseña debe tener al menos 8 caracteres');
+      Alert.alert('Contraseña demasiado corta', 'La contraseña debe tener al menos 8 caracteres.');
       return;
     }
     setSavingUser(true);
@@ -221,17 +222,17 @@ export default function SettingsScreen() {
           active: formActive,
         });
         if (!result.success) {
-          Alert.alert('Error', result.error || 'No se pudo actualizar');
+          Alert.alert('No se pudo guardar el usuario', result.error || 'Inténtalo de nuevo.');
           return;
         }
       } else {
         if (!formPassword) {
-          Alert.alert('Error', 'La contraseña es obligatoria (mínimo 8 caracteres)');
+          Alert.alert('Falta la contraseña', 'Escribe una contraseña de al menos 8 caracteres.');
           return;
         }
         const result = await addUser(email, formPassword, formDisplayName.trim(), formRole);
         if (!result.success) {
-          Alert.alert('Error', result.error || 'No se pudo crear');
+          Alert.alert('No se pudo crear el usuario', result.error || 'Inténtalo de nuevo.');
           return;
         }
       }
@@ -254,7 +255,7 @@ export default function SettingsScreen() {
           onPress: async () => {
             const result = await deleteUser(user.id);
             if (!result.success) {
-              Alert.alert('Error', result.error || 'No se pudo eliminar');
+              Alert.alert('No se pudo eliminar el usuario', result.error || 'Inténtalo de nuevo.');
             } else {
               void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
             }
@@ -381,7 +382,7 @@ export default function SettingsScreen() {
               onPress={() => handleSetTheme(m)}
               style={[styles.segBtn, themeMode === m && [styles.segOn, { backgroundColor: colors.primaryFill }]]}
               accessibilityRole="tab"
-              accessibilityState={{ selected: themeMode === m }}
+              aria-selected={themeMode === m}
               testID={`theme-${m}`}
             >
               <Text style={[styles.segText, { color: themeMode === m ? colors.onPrimary : colors.text }]}>{m === 'light' ? 'Claro' : 'Oscuro'}</Text>
@@ -537,7 +538,7 @@ export default function SettingsScreen() {
                 disabled={!deleteReady || deleting || Platform.OS !== 'web'}
                 style={[styles.deleteBtn, width < 480 && styles.deleteBtnStacked, { backgroundColor: SystemTint.red, opacity: deleteReady && !deleting && Platform.OS === 'web' ? 1 : 0.4 }]}
                 accessibilityRole="button"
-                accessibilityState={{ disabled: !deleteReady || deleting || Platform.OS !== 'web' }}
+                aria-disabled={!deleteReady || deleting || Platform.OS !== 'web'}
                 testID="delete-confirm-btn"
               >
                 <Text style={[styles.deleteBtnText, { color: '#FFFFFF' }]}>{deleting ? 'Eliminando…' : 'Copiar y eliminar todo'}</Text>
@@ -611,7 +612,7 @@ export default function SettingsScreen() {
                   style={[styles.roleOption, { borderColor: formRole === 'admin' ? colors.primaryFill : colors.border, backgroundColor: formRole === 'admin' ? colors.primaryFill : colors.surface }]}
                   onPress={() => setFormRole('admin')}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: formRole === 'admin' }}
+                  aria-selected={formRole === 'admin'}
                 >
                   <Shield size={14} color={formRole === 'admin' ? colors.onPrimary : colors.textSecondary} />
                   <Text style={[styles.roleOptionText, { color: formRole === 'admin' ? colors.onPrimary : colors.textSecondary }]}>Administrador</Text>
@@ -620,7 +621,7 @@ export default function SettingsScreen() {
                   style={[styles.roleOption, { borderColor: formRole === 'user' ? colors.primaryFill : colors.border, backgroundColor: formRole === 'user' ? colors.primaryFill : colors.surface }]}
                   onPress={() => setFormRole('user')}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: formRole === 'user' }}
+                  aria-selected={formRole === 'user'}
                 >
                   <User size={14} color={formRole === 'user' ? colors.onPrimary : colors.textSecondary} />
                   <Text style={[styles.roleOptionText, { color: formRole === 'user' ? colors.onPrimary : colors.textSecondary }]}>Usuario</Text>
@@ -976,7 +977,7 @@ const styles = StyleSheet.create({
   modalCancelBtn: { paddingHorizontal: 20, paddingVertical: 11, borderRadius: 999, borderWidth: 1, },
   modalCancelText: { fontSize: 15, fontWeight: '600' as const, },
   modalConfirmBtn: { paddingHorizontal: 22, paddingVertical: 11, borderRadius: 999, },
-  modalConfirmText: { fontSize: 15, fontWeight: '600' as const, color: '#FFFFFF', },
+  modalConfirmText: { fontSize: 15, fontWeight: '600' as const, },
   dangerZone: { marginTop: 28 },
   group: { marginBottom: 28 },
   groupTitle: { fontSize: 20, fontWeight: '700' as const, letterSpacing: -0.4, marginBottom: 8, paddingHorizontal: 4 },

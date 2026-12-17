@@ -90,7 +90,7 @@ function partyValue(p: Party, key: CustomerKey) {
       status: worst as FieldStatus,
       source: [d2?.source, city?.source].filter((s, i, a) => s && a.indexOf(s) === i).join(' · '),
       page: (d2 ?? city)!.page,
-      note: city ? `La app no tiene campo "Población": se guarda aquí (${city.value}).` : d2?.note,
+      note: city ? `La app no tiene campo «Población»: se guarda aquí (${city.value}).` : d2?.note,
     };
   }
   return p.fields[key as keyof Party['fields']];

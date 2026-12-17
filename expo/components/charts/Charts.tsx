@@ -120,7 +120,7 @@ export function ColumnChart({
             style={[{ position: 'absolute', left, top: 0, width: slot, height: fullH }, web && ({ cursor: 'pointer' } as ViewStyle)]}
             accessibilityRole="button"
             accessibilityLabel={`${d.label}: ${format(d.value)}`}
-            accessibilityState={{ selected: on }}
+            aria-selected={on}
             testID={testID ? `${testID}-bar-${d.key}` : undefined}
           >
             {d.value !== 0 && (
@@ -335,7 +335,7 @@ export function Segmented<K extends string | number>({
             onPress={() => onChange(o.key)}
             style={[s.segBtn, on && [s.segOn, { backgroundColor: colors.surface }], web && ({ cursor: 'pointer' } as ViewStyle)]}
             accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
+            aria-selected={on}
             testID={testID ? `${testID}-${o.key}` : undefined}
           >
             <Text style={[s.segText, { color: on ? colors.text : colors.textSecondary }]} numberOfLines={1}>

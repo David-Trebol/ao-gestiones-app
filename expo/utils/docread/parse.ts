@@ -673,7 +673,7 @@ function extractLines(lines: DocLine[], warnings: string[]): { items: ParsedLine
     const prev = items.findIndex((o, k) => k < idx && `${o.code ?? ''}|${norm(o.description)}|${o.quantity}|${o.unitPrice}|${o.amount}` === key);
     if (prev >= 0) {
       it.duplicateOf = prev;
-      warnings.push(`La línea "${it.description.slice(0, 40)}" aparece repetida (líneas ${prev + 1} y ${idx + 1}). Comprueba si es correcto.`);
+      warnings.push(`La línea «${it.description.slice(0, 40)}» aparece repetida (líneas ${prev + 1} y ${idx + 1}). Comprueba si es correcto.`);
     }
   });
   items.forEach(it => delete (it as unknown as Record<string, unknown>)._y);
@@ -739,7 +739,7 @@ function extractTotals(lines: DocLine[], from: number, doc: ParsedDoc) {
     if (/recargo\s+(?:de\s+)?equivalencia/i.test(t)) doc.warnings.push('El documento tiene recargo de equivalencia; la app no lo calcula, revísalo a mano.');
     if (/retenci[oó]n|i\.?r\.?p\.?f/i.test(t) && findNumbers(t).length) doc.warnings.push('El documento tiene retención (IRPF); la app no la calcula.');
     if (/\b(dto\.?|descuento)\s+(?:pronto\s+pago|comercial|global|general|p\.?\s?p\.?)/i.test(t) && findNumbers(t).length)
-      doc.warnings.push(`Hay un descuento general al pie ("${t.trim().slice(0, 60)}"); no se reparte entre las líneas.`);
+      doc.warnings.push(`Hay un descuento general al pie («${t.trim().slice(0, 60)}»); no se reparte entre las líneas.`);
   }
   // tipo de IVA en cualquier parte si no se encontró
   if (!doc.totals.vatRate) {
@@ -840,7 +840,7 @@ export function parseDocument(lines: DocLine[], ctx: ParseContext = {}): ParsedD
   }
   if (!doc.refs.fecha) {
     const d = page1.slice(0, 30).map(l => ({ l, d: findDates(l.text)[0] })).find(x => x.d);
-    if (d) doc.refs.fecha = f(d.d!.iso, d.l, 'doubtful', 'Primera fecha del documento (sin etiqueta "Fecha").');
+    if (d) doc.refs.fecha = f(d.d!.iso, d.l, 'doubtful', 'Primera fecha del documento (sin etiqueta «Fecha»).');
   }
   // En un pedido de compra el propio número del documento es el nº de pedido del cliente
   if (!doc.refs.numero_pedido_cliente && doc.docType === 'pedido' && doc.refs.numero_documento) {
@@ -1031,11 +1031,11 @@ export function parseDocument(lines: DocLine[], ctx: ParseContext = {}): ParsedD
   } else if (anchorKind === 'supplier') {
     doc.customerIs = 'issuer';
     doc.customerConfident = true;
-    doc.customerReason = `El bloque etiquetado "${doc.recipient.label}" es el proveedor, así que el cliente es quien emite el pedido.`;
+    doc.customerReason = `El bloque etiquetado «${doc.recipient.label}» es el proveedor, así que el cliente es quien emite el pedido.`;
   } else if (anchorKind === 'client') {
     doc.customerIs = 'recipient';
     doc.customerConfident = true;
-    doc.customerReason = `Bloque etiquetado "${doc.recipient.label}" en el documento.`;
+    doc.customerReason = `Bloque etiquetado «${doc.recipient.label}» en el documento.`;
   } else if (doc.docType === 'pedido') {
     doc.customerIs = 'issuer';
     doc.customerReason = 'Es un pedido de compra: normalmente lo emite el cliente. Confírmalo.';

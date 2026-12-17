@@ -25,6 +25,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useJumpTarget } from '@/hooks/useJumpTarget';
 import { Manufacturer } from '@/types';
 import { formatCurrency, formatDate } from '@/utils/calculations';
+import { plural } from '@/utils/text';
 import * as Haptics from 'expo-haptics';
 
 /** Quita acentos y mayúsculas para buscar */
@@ -222,7 +223,7 @@ export default function ManufacturersScreen() {
           style={[styles.yearBadge, { backgroundColor: onlyOrders ? colors.fill : colors.primarySoft }]}
           accessibilityLabel={onlyOrders ? `${year}: tiene pedidos, sin asignar` : `${year}: asignado`}
         >
-          <Text style={[styles.yearBadgeText, { color: onlyOrders ? colors.textSecondary : colors.primary }]}>{year}</Text>
+          <Text style={[styles.yearBadgeText, { color: onlyOrders ? colors.textSecondary : colors.primaryOnTint }]}>{year}</Text>
         </View>
       );
     });
@@ -265,7 +266,7 @@ export default function ManufacturersScreen() {
           Platform.OS === 'web' && ({ cursor: 'pointer', transitionProperty: 'border-color', transitionDuration: '150ms' } as object),
         ]}
         accessibilityRole="button"
-        accessibilityLabel={`${item.name}, código ${item.code}, ${count} pedidos. Editar`}
+        accessibilityLabel={`${item.name}, código ${item.code}, ${plural(count, 'pedido')}. Editar`}
         testID={`edit-manufacturer-${item.id}`}
       >
         <View style={[styles.cardBar, { backgroundColor: colors.brand }]} />
@@ -311,7 +312,7 @@ export default function ManufacturersScreen() {
           !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
         ]}
         accessibilityRole="button"
-        accessibilityLabel={`${item.name}, código ${item.code}, ${count} pedidos. Editar`}
+        accessibilityLabel={`${item.name}, código ${item.code}, ${plural(count, 'pedido')}. Editar`}
         testID={`edit-manufacturer-${item.id}`}
       >
         {codeIcon(item, 40)}
@@ -350,7 +351,7 @@ export default function ManufacturersScreen() {
 
   const legend = (
     <View style={styles.legend}>
-      <View style={[styles.yearBadge, { backgroundColor: colors.primarySoft }]}><Text style={[styles.yearBadgeText, { color: colors.primary }]}>2026</Text></View>
+      <View style={[styles.yearBadge, { backgroundColor: colors.primarySoft }]}><Text style={[styles.yearBadgeText, { color: colors.primaryOnTint }]}>2026</Text></View>
       <Text style={[styles.legendText, { color: colors.textSecondary }]}>año asignado</Text>
       <View style={[styles.yearBadge, { backgroundColor: colors.fill, marginLeft: 8 }]}><Text style={[styles.yearBadgeText, { color: colors.textSecondary }]}>2025</Text></View>
       <Text style={[styles.legendText, { color: colors.textSecondary }]}>tiene pedidos de ese año pero no está asignado</Text>
@@ -488,7 +489,7 @@ export default function ManufacturersScreen() {
                   style={({ pressed }) => [styles.yearToggle, { borderColor: on ? colors.primary : 'transparent', backgroundColor: on ? colors.primarySoft : colors.fill, opacity: pressed ? 0.8 : 1 }]}
                   onPress={() => toggleYear(year)}
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
+                  aria-checked={on}
                   testID={`year-toggle-${year}`}
                 >
                   {on && <Check size={15} color={colors.primary} strokeWidth={2.6} />}

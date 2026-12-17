@@ -310,7 +310,7 @@ export function FilesPanel({ entries, activeKey, onSelect, onHide, width }: Pane
             const on = e.key === active.key;
             const tint = DOC_KIND_TINT[kindOf(e)];
             return (
-              <Pressable key={e.key} onPress={() => onSelect(e.key)} style={[s.tab, on ? { backgroundColor: tint + (isDark ? '40' : '26'), borderColor: tint } : { borderColor: colors.border }]} accessibilityRole="tab" accessibilityState={{ selected: on }} testID={`files-tab-${e.key}`}>
+              <Pressable key={e.key} onPress={() => onSelect(e.key)} style={[s.tab, on ? { backgroundColor: tint + (isDark ? '40' : '26'), borderColor: tint } : { borderColor: colors.border }]} accessibilityRole="tab" aria-selected={on} testID={`files-tab-${e.key}`}>
                 <View style={[s.tabDot, { backgroundColor: tint }]} />
                 <Text style={[s.tabText, { color: colors.text }, on && { fontWeight: '700' }]} numberOfLines={1}>{DOC_KIND_LABEL[kindOf(e)]}</Text>
               </Pressable>

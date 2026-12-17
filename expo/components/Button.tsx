@@ -42,7 +42,7 @@ export default function Button({ label, icon: Icon, onPress, variant = 'secondar
       ]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: !!disabled, busy: !!busy }}
+      aria-disabled={!!disabled} aria-busy={!!busy}
       testID={testID}
     >
       {busy ? <ActivityIndicator size="small" color={fg} /> : Icon ? <Icon size={18} color={fg} strokeWidth={2.2} /> : null}

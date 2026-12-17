@@ -165,7 +165,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
                 onPress={() => go(name)}
                 style={[styles.bottomItem, pointer]}
                 accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
+                aria-selected={active}
                 accessibilityLabel={label}
                 testID={`nav-${label}`}
               >
@@ -265,7 +265,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
                 pointer,
               ]}
               accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
+              aria-selected={active}
               accessibilityLabel={label}
               testID={`nav-${label}`}
             >

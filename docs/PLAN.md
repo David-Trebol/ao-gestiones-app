@@ -1,4 +1,4 @@
-# Plan de mejoras · estado al 16/11/2026
+# Plan de mejoras · estado al 16/12/2026
 
 Auditoría completa con capturas: https://claude.ai/artifact/MmmE6qeFAjeX4QpSss1KRu
 
@@ -126,6 +126,26 @@ Pedido del propietario: quitar los buscadores de cada pantalla y dejar una sola 
 - [x] Quitados los 6 buscadores antiguos (Resumen y lista, todos los años, un año, una referencia, Referencias y Fabricantes); los filtros de Pedidos se quedan.
 - [x] Menú con 6 pestañas: en el móvil, solo iconos por debajo de 375 px de ancho; la barra lateral, si no cabe a lo alto, quita el bloque del usuario, el logo y, por último, los nombres.
 - [ ] Por decidir con él: posición de la pestaña (hoy la última), atajo de teclado (Ctrl+K) y búsquedas recientes.
+
+## Auditoría completa (pedida el 16/12/2026)
+
+Pedido del propietario: revisar cada apartado (funcionamiento, aspecto, textos, colocación, seguridad, enlaces y accesos), corregir lo que esté mal y hacer aparte un plan de mejoras, sin aplicarlo. El informe completo y el plan de 47 mejoras están en el documento de la auditoría que se le pasó; aquí solo va lo que cambió en la app.
+
+- [x] Ficha y editor abiertos por enlace o al recargar: mientras cargan ya no dicen «Pedido no encontrado»; si el pedido no existe, lo dicen y explican la Papelera. El editor de un pedido que no existe ya no abre un formulario vacío que al guardar creaba un pedido nuevo.
+- [x] Pedido borrado por otra persona mientras se editaba: al guardar avisa («No se pudo guardar») en vez de crear un pedido nuevo con lo escrito. Un doble clic en «Guardar» ya no guarda dos veces.
+- [x] Sesión: si falla la conexión al comprobar la cuenta, ya no se cierra la sesión; sale «No se pudo comprobar tu cuenta» con «Reintentar» y «Cerrar sesión». Con una cuenta desactivada, la entrada explica por qué no deja pasar (antes volvía a salir sin decir nada).
+- [x] Años: «Añadir año» solo acepta cuatro cifras entre 2000 y 2100 y se confirma con Enter; «Duplicar año» avisa antes de copiar si el año siguiente ya tiene pedidos.
+- [x] Página de dirección inexistente en español y con el tema, con «Ir a Pedidos» y «Abrir el Buscador». Pantalla de nueva contraseña con el tema (claro y oscuro).
+- [x] Eliminar un pedido explica que va a la Papelera (antes decía «de forma permanente»).
+- [x] Contraste, medido en todos los textos de 14 pantallas y estados (claro y oscuro, móvil y ordenador): de 28 textos por debajo de 4,5:1 queda uno, un guion decorativo. Texto azul oscuro sobre los botones naranjas (antes blanco, 2,4:1; ahora 6,3:1), incluido «Guardar cambios» del editor; estado elegido en el resumen de Pedidos (antes blanco sobre amarillo, 1,5:1); filtro de incidencias; botones rojos en oscuro. Nuevo tono `primaryOnTint` (#9E4A00 en claro) solo para texto naranja sobre fondos crema: «Ver cuáles», años de Referencias, prefijo de la referencia, «Añadir producto» y «Añadir gasto». El naranja de la marca no cambia.
+- [x] A 320 px, «Incidencias por resolver» y el motivo de cada incidencia ya no se cortan (dos líneas).
+- [x] Textos: avisos con títulos concretos en vez de «Error» o «Info», plurales («1 pedido»), comillas españolas y «Cargando…».
+- [x] Teléfono y correo: los enlaces funcionan aunque el dato lleve texto, como «600 123 123 (oficina)», o dos teléfonos en el mismo campo (se llama al primero).
+- [x] Accesibilidad: la web ignoraba `accessibilityState`, así que los lectores de pantalla no sabían qué pestaña, casilla u opción estaba elegida (35 controles); ahora usan `aria-selected`, `aria-checked`, `aria-expanded`, `aria-disabled` y `aria-busy`. Botones anunciados como botones.
+- [x] Código: quitadas 3 funciones sin uso que guardaban sin la protección contra sobrescrituras.
+- [x] Buscadores: la web pide no aparecer en Google y similares (`robots.txt`, cabecera `X-Robots-Tag` y etiqueta en la página). Antes no había nada y la pantalla de entrada se podía indexar.
+- [x] Pruebas nuevas: `t26-auditoria.js` (estos arreglos), `t27-cuentas.js` (entrada, cuenta desactivada, usuarios, tema y correo), `t28-ocr-fotos.js` (foto, foto girada y PDF escaneado leídos en la app), `unit/contact.test.ts` y `shots-auditoria.js` (todas las pantallas en 7 tamaños).
+- [ ] Plan de mejoras (47 propuestas en 9 apartados) y 11 preguntas para el propietario: en el documento de la auditoría. Nada aplicado.
 
 ## Fase 4 · Propuestas de negocio (solo con aprobación)
 

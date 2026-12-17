@@ -447,7 +447,7 @@ export default function SearchScreen() {
               <View style={s.examples} testID="search-examples">
                 {examples.map((ex, i) => (
                   <Pressable key={ex} onPress={() => refine(ex)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.example, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft }, pointer]} accessibilityRole="button" testID={`search-example-${i}`}>
-                    <Text style={[s.exampleText, { color: colors.primary }]} numberOfLines={1}>{ex}</Text>
+                    <Text style={[s.exampleText, { color: colors.primaryOnTint }]} numberOfLines={1}>{ex}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -481,7 +481,7 @@ export default function SearchScreen() {
                 onPress={() => setKind(k.key)}
                 style={[s.kind, { backgroundColor: on ? colors.text : colors.fill }, pointer]}
                 accessibilityRole="button"
-                accessibilityState={{ selected: on }}
+                aria-selected={on}
                 testID={`search-kind-${k.key}`}
               >
                 <Text style={[s.kindText, { color: on ? colors.background : colors.text }]}>{k.label}</Text>

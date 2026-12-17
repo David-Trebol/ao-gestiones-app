@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Alert, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Briefcase, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Euro, Factory, FileText, History, IdCard, Mail, MapPin, MoreHorizontal, Package, Paperclip, Pencil, Phone, Receipt, Route, Tags, Truck, User, UserRound, XCircle } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -19,6 +19,7 @@ import type { Customer, ItemStatus, OrderItem, OrderStatus } from '@/types';
 import { formatCurrency, formatDate } from '@/utils/calculations';
 import { margin, orderFigures } from '@/utils/analytics';
 import { orderRef, orderRefLabel } from '@/utils/references';
+import { mailtoUrl, telUrl } from '@/utils/contact';
 import { addressLine, formatISODate, itemsSummary, overdueDays } from '@/utils/orderFilters';
 import type { EditSection } from '@/utils/orderForm';
 import { buildHistory, useOrderHistory, type HistoryItem } from '@/hooks/useOrderHistory';
@@ -58,7 +59,7 @@ function deliveryLines(c: Customer): string[] {
 export default function OrderDetailScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const router = useRouter();
-  const { orders, manufacturers, deleteOrder, duplicateOrder } = useData();
+  const { orders, manufacturers, deleteOrder, duplicateOrder, isLoading, loadError } = useData();
   const { colors, isDark } = useTheme();
   const { width, content, bottomSpace } = usePageLayout();
   const { shown: compactShown, scrollProps } = useCollapsingTitle(90);
@@ -79,7 +80,7 @@ export default function OrderDetailScreen() {
   /** Abre el editor; con `section`, directamente en esa parte */
   const goEdit = useCallback(
     (section?: EditSection) => {
-      if (order) router.push(`/order-form?editOrderId=${order.id}${section ? `&section=${section}` : ''}` as never);
+      if (order) router.push(`/order-form?editOrderId=${encodeURIComponent(order.id)}${section ? `&section=${section}` : ''}` as never);
     },
     [order, router],
   );
@@ -87,7 +88,7 @@ export default function OrderDetailScreen() {
   /** «Restaurar»: abre el editor con el pedido como estaba antes de ese cambio (solo se guarda si se confirma) */
   const restoreVersion = useCallback(
     (h: HistoryItem) => {
-      if (order) router.push(`/order-form?editOrderId=${order.id}&restore=${h.entry.id}` as never);
+      if (order) router.push(`/order-form?editOrderId=${encodeURIComponent(order.id)}&restore=${encodeURIComponent(String(h.entry.id))}` as never);
     },
     [order, router],
   );
@@ -104,7 +105,7 @@ export default function OrderDetailScreen() {
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             Alert.alert('Pedido duplicado', `Se ha creado ${orderRefLabel(copy)}.`, [
               { text: 'Seguir aquí', style: 'cancel' },
-              { text: 'Abrir la copia', onPress: () => router.replace(`/order-detail?orderId=${copy.id}` as never) },
+              { text: 'Abrir la copia', onPress: () => router.replace(`/order-detail?orderId=${encodeURIComponent(copy.id)}` as never) },
             ]);
           } catch (e) {
             Alert.alert('No se pudo duplicar', (e as Error).message);
@@ -116,7 +117,7 @@ export default function OrderDetailScreen() {
 
   const handleDelete = useCallback(() => {
     if (!order) return;
-    Alert.alert('Eliminar pedido', `Se eliminará ${orderRefLabel(order)} de forma permanente. Esta acción no se puede deshacer.`, [
+    Alert.alert('Eliminar pedido', `Se eliminará ${orderRefLabel(order)} y pasará a la papelera. Podrás recuperarlo cuando quieras desde Ajustes › Papelera de pedidos.`, [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Eliminar',
@@ -135,14 +136,29 @@ export default function OrderDetailScreen() {
   }, [order, deleteOrder, goBack]);
 
   if (!order) {
+    // Al abrir la ficha desde un enlace o al recargar, los pedidos tardan un momento en llegar:
+    // mientras tanto no se dice «no encontrado»
     return (
-      <View style={[s.root, s.center]}>
+      <View style={[s.root, s.center]} testID="order-detail-missing">
         <Stack.Screen options={{ title: 'Pedido' }} />
-        <Text style={s.h2}>Pedido no encontrado</Text>
-        <Text style={s.muted}>Puede que se haya eliminado.</Text>
-        <Pressable onPress={goBack} style={[s.btn, s.btnSecondary, { marginTop: 16 }]} accessibilityRole="button">
-          <Text style={[s.btnText, { color: colors.text }]}>Volver</Text>
-        </Pressable>
+        {isLoading ? (
+          <>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={[s.muted, { marginTop: 10 }]}>Cargando el pedido…</Text>
+          </>
+        ) : (
+          <>
+            <Text style={s.h2}>{loadError ? 'No se pudo cargar el pedido' : 'Pedido no encontrado'}</Text>
+            <Text style={[s.muted, { textAlign: 'center', maxWidth: 360 }]}>
+              {loadError
+                ? 'Comprueba la conexión a internet e inténtalo de nuevo.'
+                : 'Puede que se haya eliminado. Si fue así, puedes recuperarlo en Ajustes › Papelera de pedidos.'}
+            </Text>
+            <Pressable onPress={goBack} style={[s.btn, s.btnSecondary, { marginTop: 16 }]} accessibilityRole="button">
+              <Text style={[s.btnText, { color: colors.text }]}>Volver</Text>
+            </Pressable>
+          </>
+        )}
       </View>
     );
   }
@@ -361,13 +377,13 @@ export default function OrderDetailScreen() {
               </View>
             )}
             {!!phones[0] && (
-              <Pressable style={s.heroFact} onPress={() => void Linking.openURL(`tel:${phones[0].replace(/\s/g, '')}`)} accessibilityRole="link">
+              <Pressable style={s.heroFact} onPress={() => void Linking.openURL(telUrl(phones[0]))} accessibilityRole="link">
                 <Phone size={15} color={colors.onPrimary} />
                 <Text style={s.heroFactText} numberOfLines={1}>{phones[0]}</Text>
               </Pressable>
             )}
             {!!c.email && (
-              <Pressable style={[s.heroFact, { flexShrink: 1 }]} onPress={() => void Linking.openURL(`mailto:${c.email}`)} accessibilityRole="link">
+              <Pressable style={[s.heroFact, { flexShrink: 1 }]} onPress={() => void Linking.openURL(mailtoUrl(c.email))} accessibilityRole="link">
                 <Mail size={15} color={colors.onPrimary} />
                 <Text style={s.heroFactText} numberOfLines={1}>{c.email}</Text>
               </Pressable>
@@ -543,7 +559,7 @@ export default function OrderDetailScreen() {
   const phoneCell = (
     <Cell s={s} cols={clientCols} icon={<Phone size={14} color={colors.accent} />} label={phones.length > 1 ? 'Teléfonos' : 'Teléfono'} value={phones.length ? undefined : ''}>
       {phones.map(t => (
-        <Text key={t} style={[s.cellValue, s.link]} onPress={() => void Linking.openURL(`tel:${t.replace(/\s/g, '')}`)} accessibilityRole="link" selectable>
+        <Text key={t} style={[s.cellValue, s.link]} onPress={() => void Linking.openURL(telUrl(t))} accessibilityRole="link" selectable>
           {t}
         </Text>
       ))}
@@ -552,7 +568,7 @@ export default function OrderDetailScreen() {
   const emailCell = (
     <Cell s={s} cols={clientCols} full={!wideClient} icon={<Mail size={14} color={colors.accent} />} label="Email" value={c.email ? undefined : ''}>
       {!!c.email && (
-        <Text style={[s.cellValue, s.link]} onPress={() => void Linking.openURL(`mailto:${c.email}`)} accessibilityRole="link" selectable numberOfLines={2}>
+        <Text style={[s.cellValue, s.link]} onPress={() => void Linking.openURL(mailtoUrl(c.email))} accessibilityRole="link" selectable numberOfLines={2}>
           {c.email}
         </Text>
       )}

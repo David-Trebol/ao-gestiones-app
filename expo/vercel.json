@@ -32,6 +32,10 @@
         {
           "key": "Permissions-Policy",
           "value": "microphone=(), geolocation=(), payment=(), usb=()"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
         }
       ]
     },

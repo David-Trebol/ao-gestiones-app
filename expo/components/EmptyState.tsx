@@ -23,12 +23,12 @@ export default React.memo(function EmptyState({ icon, title, description, action
       <Text style={[styles.description, { color: colors.textSecondary }]}>{description}</Text>
       {actionLabel && onAction ? (
         <Pressable
-          style={({ pressed }) => [styles.button, { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 }]}
+          style={({ pressed }) => [styles.button, { backgroundColor: colors.primaryFill, opacity: pressed ? 0.8 : 1 }]}
           onPress={onAction}
           accessibilityRole="button"
         >
-          <Plus size={17} color="#FFFFFF" strokeWidth={2.5} />
-          <Text style={styles.buttonText}>{actionLabel}</Text>
+          <Plus size={17} color={colors.onPrimary} strokeWidth={2.5} />
+          <Text style={[styles.buttonText, { color: colors.onPrimary }]}>{actionLabel}</Text>
         </Pressable>
       ) : null}
     </View>

@@ -28,6 +28,7 @@ import * as Haptics from 'expo-haptics';
 import OrdersDashboard, { OrderCardItem, OrderTable } from '@/components/home/OrdersDashboard';
 import { CompactTitleBar, PageHeader, PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
+import { plural } from '@/utils/text';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
 
 // Vista elegida (se conserva al volver de un pedido)
@@ -157,7 +158,7 @@ export default function HomeScreen() {
 
   const navigateToOrder = useCallback((order: Order) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push(`/order-detail?orderId=${order.id}` as any);
+    router.push(`/order-detail?orderId=${encodeURIComponent(order.id)}` as any);
   }, [router]);
 
   const handleAddYear = useCallback(() => {
@@ -165,9 +166,26 @@ export default function HomeScreen() {
     setYearModalOpen(true);
   }, []);
 
+  // «Año + pedidos» no se lanza dos veces a la vez (doble pulsación)
+  const duplicatingRef = useRef(false);
   const handleDuplicateYear = useCallback((year: number) => {
     const nextYear = year + 1;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const copyOrders = async () => {
+      if (duplicatingRef.current) return;
+      duplicatingRef.current = true;
+      const yearOrders = getOrdersByYear(year);
+      try {
+        await addYear(nextYear);
+        const count = await duplicateOrders(yearOrders.map(o => o.id), nextYear);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        Alert.alert('Año duplicado', `${count === 1 ? 'Se ha copiado 1 pedido' : `Se han copiado ${count} pedidos`} al año ${nextYear} (como pendientes).`);
+      } catch (e) {
+        Alert.alert('Duplicado incompleto', `${(e as Error).message}\nRevisa el año ${nextYear}: algunos pedidos pueden haberse copiado.`);
+      } finally {
+        duplicatingRef.current = false;
+      }
+    };
     Alert.alert(
       `Duplicar año ${year}`,
       `¿Quieres crear el año ${nextYear} con una copia de los pedidos de ${year}?`,
@@ -175,22 +193,27 @@ export default function HomeScreen() {
         { text: 'Solo año', onPress: async () => {
           try {
             const added = await addYear(nextYear);
-            if (!added) Alert.alert('Info', `El año ${nextYear} ya existe`);
+            if (!added) Alert.alert('El año ya existe', `El año ${nextYear} ya estaba creado.`);
             else void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           } catch (e) {
-            Alert.alert('Error', (e as Error).message);
+            Alert.alert('No se pudo crear el año', (e as Error).message);
           }
         }},
-        { text: 'Año + pedidos', style: 'default', onPress: async () => {
-          const yearOrders = getOrdersByYear(year);
-          try {
-            await addYear(nextYear);
-            const count = await duplicateOrders(yearOrders.map(o => o.id), nextYear);
-            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            Alert.alert('Duplicado', `Se duplicaron ${count} pedidos al año ${nextYear} (como pendientes).`);
-          } catch (e) {
-            Alert.alert('Duplicado incompleto', `${(e as Error).message}\nRevisa el año ${nextYear}: algunos pedidos pueden haberse copiado.`);
+        { text: 'Año + pedidos', style: 'default', onPress: () => {
+          // Si el año siguiente ya tiene pedidos, copiarlos otra vez los dejaría repetidos: se avisa antes
+          const already = getOrdersByYear(nextYear).length;
+          if (already > 0) {
+            Alert.alert(
+              `El año ${nextYear} ya tiene pedidos`,
+              `${nextYear} ya tiene ${plural(already, 'pedido')}. Si sigues, se volverán a copiar los pedidos de ${year} (${getOrdersByYear(year).length}) y pueden quedar repetidos.`,
+              [
+                { text: 'Cancelar', style: 'cancel' },
+                { text: 'Copiar igualmente', style: 'destructive', onPress: () => void copyOrders() },
+              ],
+            );
+            return;
           }
+          void copyOrders();
         }},
         { text: 'Cancelar', style: 'cancel' },
       ]
@@ -198,15 +221,16 @@ export default function HomeScreen() {
   }, [addYear, getOrdersByYear, duplicateOrders]);
 
   const confirmAddYear = useCallback(async () => {
-    const year = parseInt(yearInput);
-    if (isNaN(year) || year < 2000 || year > 2100) {
-      Alert.alert('Error', 'Introduce un año válido (2000-2100)');
+    const text = yearInput.trim();
+    const year = Number(text);
+    if (!/^\d{4}$/.test(text) || year < 2000 || year > 2100) {
+      Alert.alert('Año no válido', 'Escribe un año de cuatro cifras, entre 2000 y 2100.');
       return;
     }
     try {
       const added = await addYear(year);
       if (!added) {
-        Alert.alert('Info', 'Este año ya existe');
+        Alert.alert('El año ya existe', `El año ${year} ya estaba creado.`);
       } else {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
@@ -220,7 +244,7 @@ export default function HomeScreen() {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Cargando...</Text>
+        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Cargando…</Text>
       </View>
     );
   }
@@ -230,9 +254,7 @@ export default function HomeScreen() {
       <View style={[styles.loadingContainer, { backgroundColor: colors.background, padding: 24 }]}>
         <Text style={[styles.loadingText, { color: colors.text, fontWeight: '700', fontSize: 16 }]}>No se pudieron cargar los datos</Text>
         <Text style={[styles.loadingText, { color: colors.textSecondary, textAlign: 'center' }]}>{loadError}</Text>
-        <Pressable onPress={() => void refresh()} style={{ marginTop: 8, backgroundColor: colors.primary, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 }} testID="retry-load">
-          <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Reintentar</Text>
-        </Pressable>
+        <Button label="Reintentar" variant="primary" onPress={() => void refresh()} testID="retry-load" style={{ marginTop: 8 }} />
       </View>
     );
   }
@@ -384,7 +406,7 @@ export default function HomeScreen() {
           title="No hay pedidos"
           description="No se encontraron pedidos con esta referencia"
           actionLabel="Nuevo Pedido"
-          onAction={() => router.push(`/order-form?manufacturerId=${selectedManufacturer.id}&year=${selectedYear}` as any)}
+          onAction={() => router.push(`/order-form?manufacturerId=${encodeURIComponent(selectedManufacturer.id)}&year=${selectedYear}` as any)}
         />
       );
     }
@@ -395,7 +417,7 @@ export default function HomeScreen() {
           title={selectedManufacturer.name}
           subtitle={`${filteredOrders.length} ${filteredOrders.length === 1 ? 'pedido' : 'pedidos'} en ${selectedYear}`}
           actionLabel="Nuevo"
-          onAction={() => router.push(`/order-form?manufacturerId=${selectedManufacturer.id}&year=${selectedYear}` as any)}
+          onAction={() => router.push(`/order-form?manufacturerId=${encodeURIComponent(selectedManufacturer.id)}&year=${selectedYear}` as any)}
         />
         {useTable ? (
           <OrderTable orders={filteredOrders} onOpen={navigateToOrder} />
@@ -448,7 +470,7 @@ export default function HomeScreen() {
                 }}
                 style={[styles.segBtn, mode === m && [styles.segOn, { backgroundColor: colors.surface }]]}
                 accessibilityRole="tab"
-                accessibilityState={{ selected: mode === m }}
+                aria-selected={mode === m}
                 testID={`home-mode-${m}`}
               >
                 <Text style={[styles.segText, { color: mode === m ? colors.text : colors.textSecondary }]}>{m === 'lista' ? 'Resumen y lista' : 'Por año y referencia'}</Text>
@@ -468,14 +490,16 @@ export default function HomeScreen() {
       <Modal visible={yearModalOpen} transparent animationType="none" onRequestClose={() => setYearModalOpen(false)}>
         <Animated.View style={[styles.modalOverlay, { backgroundColor: colors.overlay, opacity: modalOpacity }]}>
           <Animated.View style={[styles.modalContent, { backgroundColor: colors.surface, transform: [{ scale: modalScale }, { translateY: modalSlide }] }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Añadir Año</Text>
+            <Text style={[styles.modalTitle, { color: colors.text }]}>Añadir año</Text>
             <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>Introduce el año que quieres crear:</Text>
             <TextInput
               style={[styles.modalInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text }]}
               value={yearInput}
               onChangeText={setYearInput}
               keyboardType="numeric"
-              placeholder="Ej: 2026"
+              placeholder="Ej.: 2026"
+              returnKeyType="done"
+              onSubmitEditing={() => void confirmAddYear()}
               placeholderTextColor={colors.textTertiary}
               maxLength={4}
               selectTextOnFocus
@@ -483,11 +507,11 @@ export default function HomeScreen() {
               testID="year-input"
             />
             <View style={[styles.modalActions, { borderTopColor: colors.divider }]}>
-              <Pressable style={({ pressed }) => [styles.modalCancelBtn, { borderColor: colors.border, opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] }]} onPress={() => setYearModalOpen(false)}>
+              <Pressable style={({ pressed }) => [styles.modalCancelBtn, { borderColor: colors.border, opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] }]} onPress={() => setYearModalOpen(false)} accessibilityRole="button">
                 <Text style={[styles.modalCancelText, { color: colors.textSecondary }]}>Cancelar</Text>
               </Pressable>
-              <Pressable style={({ pressed }) => [styles.modalConfirmBtn, { backgroundColor: colors.primary, transform: [{ scale: pressed ? 0.9 : 1 }] }]} onPress={confirmAddYear}>
-                <Text style={styles.modalConfirmText}>Añadir</Text>
+              <Pressable style={({ pressed }) => [styles.modalConfirmBtn, { backgroundColor: colors.primaryFill, transform: [{ scale: pressed ? 0.9 : 1 }] }]} onPress={confirmAddYear} accessibilityRole="button" testID="year-confirm">
+                <Text style={[styles.modalConfirmText, { color: colors.onPrimary }]}>Añadir</Text>
               </Pressable>
             </View>
           </Animated.View>

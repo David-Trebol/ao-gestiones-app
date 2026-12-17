@@ -100,10 +100,10 @@ export default function DocumentReview(p: Props) {
           onPress={() => setField(i, { apply: !f.apply })}
           style={s.checkHit}
           accessibilityRole="checkbox"
-          accessibilityState={{ checked: f.apply }}
+          aria-checked={f.apply}
           accessibilityLabel={`Aplicar ${f.label}`}
         >
-          <View style={[s.check, f.apply && s.checkOn]}>{f.apply && <Check size={14} color="#fff" strokeWidth={3} />}</View>
+          <View style={[s.check, f.apply && s.checkOn]}>{f.apply && <Check size={14} color={colors.onPrimary} strokeWidth={3} />}</View>
         </Pressable>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={s.fieldHead}>
@@ -143,8 +143,8 @@ export default function DocumentReview(p: Props) {
     const matches = l.amount !== null && appValue !== null && Math.abs(appValue - l.amount) <= Math.max(0.021, l.amount * 0.006);
     return (
       <View key={i} style={[s.lineRow, (l.check === 'mismatch' || l.duplicate) && { borderLeftColor: colors.warning, borderLeftWidth: 3 }]}>
-        <Pressable onPress={() => setLine(i, { apply: !l.apply })} style={s.checkHit} accessibilityRole="checkbox" accessibilityState={{ checked: l.apply }} accessibilityLabel={`Importar línea ${i + 1}`}>
-          <View style={[s.check, l.apply && s.checkOn]}>{l.apply && <Check size={14} color="#fff" strokeWidth={3} />}</View>
+        <Pressable onPress={() => setLine(i, { apply: !l.apply })} style={s.checkHit} accessibilityRole="checkbox" aria-checked={l.apply} accessibilityLabel={`Importar línea ${i + 1}`}>
+          <View style={[s.check, l.apply && s.checkOn]}>{l.apply && <Check size={14} color={colors.onPrimary} strokeWidth={3} />}</View>
         </Pressable>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={s.fieldHead}>
@@ -215,7 +215,7 @@ export default function DocumentReview(p: Props) {
             onPress={() => switchSide(side)}
             style={[s.segBtn, state.customerSide === side && s.segOn]}
             accessibilityRole="radio"
-            accessibilityState={{ selected: state.customerSide === side }}
+            aria-selected={state.customerSide === side}
             disabled={!party(side).block.length}
           >
             <Text style={[s.segLabel, state.customerSide === side && s.segLabelOn]}>{side === 'issuer' ? 'Emisor' : doc.recipient.label ? `Destinatario` : 'Destinatario'}</Text>
@@ -228,8 +228,8 @@ export default function DocumentReview(p: Props) {
         <Text style={[s.muted, { flex: 1 }, !doc.customerConfident && { color: colors.warning }]}>{doc.customerReason}</Text>
       </View>
       {!!state.manufacturerId && (
-        <Pressable onPress={() => onChange({ ...state, applyManufacturer: !state.applyManufacturer })} style={s.inlineCheck} accessibilityRole="checkbox" accessibilityState={{ checked: state.applyManufacturer }} testID="review-apply-manufacturer">
-          <View style={[s.check, state.applyManufacturer && s.checkOn]}>{state.applyManufacturer && <Check size={14} color="#fff" strokeWidth={3} />}</View>
+        <Pressable onPress={() => onChange({ ...state, applyManufacturer: !state.applyManufacturer })} style={s.inlineCheck} accessibilityRole="checkbox" aria-checked={state.applyManufacturer} testID="review-apply-manufacturer">
+          <View style={[s.check, state.applyManufacturer && s.checkOn]}>{state.applyManufacturer && <Check size={14} color={colors.onPrimary} strokeWidth={3} />}</View>
           <Text style={s.body}>
             Elegir la referencia de pedido <Text style={{ fontWeight: '600' }}>{state.manufacturerName}</Text>
             {p.manufacturerName ? ` (ahora: ${p.manufacturerName})` : ''}
@@ -237,8 +237,8 @@ export default function DocumentReview(p: Props) {
         </Pressable>
       )}
       {!!state.ownRef && (
-        <Pressable onPress={() => onChange({ ...state, applyOwnRef: !state.applyOwnRef })} style={s.inlineCheck} accessibilityRole="checkbox" accessibilityState={{ checked: state.applyOwnRef }} testID="review-apply-ownref">
-          <View style={[s.check, state.applyOwnRef && s.checkOn]}>{state.applyOwnRef && <Check size={14} color="#fff" strokeWidth={3} />}</View>
+        <Pressable onPress={() => onChange({ ...state, applyOwnRef: !state.applyOwnRef })} style={s.inlineCheck} accessibilityRole="checkbox" aria-checked={state.applyOwnRef} testID="review-apply-ownref">
+          <View style={[s.check, state.applyOwnRef && s.checkOn]}>{state.applyOwnRef && <Check size={14} color={colors.onPrimary} strokeWidth={3} />}</View>
           <Text style={s.body}>
             Poner la referencia <Text style={{ fontWeight: '600' }}>{state.ownRef}</Text>
             {doc.ownRef?.source ? <Text style={s.muted}>{`  · leída en «${doc.ownRef.source}»`}</Text> : null}
@@ -248,7 +248,7 @@ export default function DocumentReview(p: Props) {
 
       <View style={s.sectionRow}>
         <Text style={s.section}>Datos del cliente</Text>
-        <Pressable onPress={() => setAll('cliente', !state.fields.some(f => f.group === 'cliente' && f.apply))} hitSlop={8}>
+        <Pressable onPress={() => setAll('cliente', !state.fields.some(f => f.group === 'cliente' && f.apply))} hitSlop={8} accessibilityRole="button">
           <Text style={s.link}>{state.fields.some(f => f.group === 'cliente' && f.apply) ? 'Desmarcar todo' : 'Marcar todo'}</Text>
         </Pressable>
       </View>
@@ -275,7 +275,7 @@ export default function DocumentReview(p: Props) {
             <Text style={s.optLabel}>Los precios del documento son</Text>
             <View style={s.segment}>
               {(['tpv', 'costo'] as const).map(v => (
-                <Pressable key={v} onPress={() => onChange({ ...state, priceAs: v })} style={[s.segBtn, state.priceAs === v && s.segOn]} accessibilityRole="radio" accessibilityState={{ selected: state.priceAs === v }}>
+                <Pressable key={v} onPress={() => onChange({ ...state, priceAs: v })} style={[s.segBtn, state.priceAs === v && s.segOn]} accessibilityRole="radio" aria-selected={state.priceAs === v}>
                   <Text style={[s.segLabel, state.priceAs === v && s.segLabelOn]}>{v === 'tpv' ? 'Precio de venta (TPV)' : 'Coste (fabricante)'}</Text>
                 </Pressable>
               ))}
@@ -283,7 +283,7 @@ export default function DocumentReview(p: Props) {
             <Text style={s.optLabel}>Las líneas importadas</Text>
             <View style={s.segment}>
               {(['replace', 'append'] as const).map(v => (
-                <Pressable key={v} onPress={() => onChange({ ...state, linesMode: v })} style={[s.segBtn, state.linesMode === v && s.segOn]} accessibilityRole="radio" accessibilityState={{ selected: state.linesMode === v }}>
+                <Pressable key={v} onPress={() => onChange({ ...state, linesMode: v })} style={[s.segBtn, state.linesMode === v && s.segOn]} accessibilityRole="radio" aria-selected={state.linesMode === v}>
                   <Text style={[s.segLabel, state.linesMode === v && s.segLabelOn]}>{v === 'replace' ? 'Sustituyen a las actuales' : 'Se añaden a las actuales'}</Text>
                 </Pressable>
               ))}
@@ -318,10 +318,10 @@ export default function DocumentReview(p: Props) {
         )}
       </View>
 
-      <Pressable onPress={() => setShowSources(v => !v)} style={s.toggleRow} accessibilityRole="switch" accessibilityState={{ checked: showSources }}>
+      <Pressable onPress={() => setShowSources(v => !v)} style={s.toggleRow} accessibilityRole="switch" aria-checked={showSources}>
         <Text style={s.link}>{showSources ? 'Ocultar de dónde sale cada dato' : 'Ver de dónde sale cada dato'}</Text>
       </Pressable>
-      <Pressable onPress={() => setShowText(v => !v)} style={s.toggleRow} accessibilityRole="button" accessibilityState={{ expanded: showText }}>
+      <Pressable onPress={() => setShowText(v => !v)} style={s.toggleRow} accessibilityRole="button" aria-expanded={showText}>
         <Text style={s.link}>Texto leído del documento</Text>
         {showText ? <ChevronUp size={16} color={colors.primary} /> : <ChevronDown size={16} color={colors.primary} />}
       </Pressable>
@@ -351,7 +351,7 @@ export default function DocumentReview(p: Props) {
         {!desktop && (
           <View style={[s.segment, { marginHorizontal: space.lg, marginBottom: space.sm }]}>
             {(['datos', 'documento'] as const).map(v => (
-              <Pressable key={v} onPress={() => setTab(v)} style={[s.segBtn, tab === v && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === v }}>
+              <Pressable key={v} onPress={() => setTab(v)} style={[s.segBtn, tab === v && s.segOn]} accessibilityRole="tab" aria-selected={tab === v}>
                 <Text style={[s.segLabel, tab === v && s.segLabelOn]}>{v === 'datos' ? 'Datos extraídos' : 'Documento'}</Text>
               </Pressable>
             ))}
@@ -377,7 +377,7 @@ export default function DocumentReview(p: Props) {
             <Text style={[s.btnText, { color: colors.text }]}>Cancelar</Text>
           </Pressable>
           <Pressable onPress={p.onApply} style={[s.btn, s.btnPrimary, !appliedFields && !appliedLines && !state.applyManufacturer && !state.applyOwnRef && { opacity: 0.5 }]} disabled={!appliedFields && !appliedLines && !state.applyManufacturer && !state.applyOwnRef} accessibilityRole="button">
-            <Text style={[s.btnText, { color: '#fff' }]}>Aplicar al formulario</Text>
+            <Text style={[s.btnText, { color: colors.onPrimary }]}>Aplicar al formulario</Text>
           </Pressable>
         </View>
       </View>
@@ -460,7 +460,7 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
     lineRow: { flexDirection: 'row', gap: space.sm, paddingVertical: space.md, paddingRight: space.md, paddingLeft: space.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.divider, borderLeftWidth: 3, borderLeftColor: 'transparent' },
     checkHit: { width: 40, alignItems: 'center', paddingTop: 2, minHeight: 44 },
     check: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: c.textTertiary, alignItems: 'center', justifyContent: 'center' },
-    checkOn: { backgroundColor: c.primary, borderColor: c.primary },
+    checkOn: { backgroundColor: c.primaryFill, borderColor: c.primaryFill },
     inlineCheck: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: c.surface, borderRadius: radius.lg, padding: space.md, marginTop: space.sm, minHeight: 44 },
     fieldHead: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 },
     fieldLabel: { fontSize: 13, color: c.textSecondary, fontWeight: '500' },
@@ -491,7 +491,7 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
     footer: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border, backgroundColor: c.headerBackground },
     btn: { paddingHorizontal: space.lg, minHeight: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
     btnGhost: { backgroundColor: c.fill },
-    btnPrimary: { backgroundColor: c.primary },
+    btnPrimary: { backgroundColor: c.primaryFill },
     btnText: { fontSize: 15, fontWeight: '600' },
   });
 }
