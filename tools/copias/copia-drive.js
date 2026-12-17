@@ -79,13 +79,11 @@ function instalar() {
 
 /** La copia completa: base de datos y archivos. Es la que ejecuta la programación. */
 function copiaSemanal() {
-  PropertiesService.getScriptProperties().setProperty('CONTINUACIONES', '0');
   ejecutar_({ baseDeDatos: true, archivos: true });
 }
 
 /** Sigue con los archivos que no dio tiempo a copiar (se programa sola cuando hace falta). */
 function continuarArchivos() {
-  quitarProgramacion_('continuarArchivos');
   ejecutar_({ baseDeDatos: false, archivos: true });
 }
 
@@ -93,6 +91,45 @@ function continuarArchivos() {
 function desinstalar() {
   quitarProgramacion_('copiaSemanal');
   quitarProgramacion_('continuarArchivos');
+  cancelarSeguridad_();
+}
+
+function cancelarSeguridad_() {
+  PropertiesService.getScriptProperties().deleteProperty('EN_MARCHA');
+  quitarProgramacion_('vigilarCopia');
+}
+
+/** La lanza sola la vigilancia, 15 minutos después de empezar cada copia: si Google la cortó, sigue o avisa. No hace falta ejecutarla a mano.
+ *  (Sin «_» al final: Apps Script trata como privadas esas funciones y un disparador podría no encontrarla.) */
+function vigilarCopia() {
+  const props = PropertiesService.getScriptProperties();
+  const fecha = props.getProperty('EN_MARCHA');
+  if (!fecha) return;
+  let raiz = null;
+  let estado = { ahora: fecha, problemas: ['La ejecución anterior se cortó antes de terminar. Ejecuta «copiaSemanal» de nuevo.'] };
+  try {
+    raiz = carpetaRaiz_();
+    const indice = leerIndice_(carpeta_(raiz, 'Archivos'));
+    const avance = indice.avance;
+    if (avance && avance.ahora === fecha) {
+      estado = Object.assign({}, avance, { problemas: estado.problemas.concat(avance.problemas) });
+    }
+    if (estado.archivos && indice.pendientes.length) {
+      props.setProperty('ULTIMO', JSON.stringify(avance));
+      const errores = [];
+      programarContinuacion_(errores);
+      if (!errores.length) {
+        cancelarSeguridad_();
+        return;
+      }
+      estado.problemas = estado.problemas.concat(errores);
+    }
+  } catch (e) {
+    estado.problemas.push(e.message);
+  }
+  avisar_(estado, raiz);
+  cancelarSeguridad_();
+  if (raiz) guardarTexto_(raiz, 'Estado de la copia.txt', textoEstado_(estado), 'text/plain');
 }
 
 // ───────────────────────── Una ejecución completa
@@ -103,9 +140,28 @@ function ejecutar_(que) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Ya hay otra copia en marcha. Espera a que termine.');
   const props = PropertiesService.getScriptProperties();
+  try {
+    // Vigilancia por si Google corta la ejecución a los 6 minutos. Si no se puede programar, la copia se hace igual y se avisa.
+    const avisos = [];
+    try {
+      quitarProgramacion_('vigilarCopia');
+      ScriptApp.newTrigger('vigilarCopia').timeBased().after(15 * 60000).create();
+    } catch (e) {
+      avisos.push('No se pudo programar la vigilancia por si Google corta la copia: ' + e.message);
+    }
+    const anterior = que.baseDeDatos ? null : leerJson_(props.getProperty('ULTIMO'));
+    props.setProperty('EN_MARCHA', anterior ? anterior.ahora : ahora.toISOString());
+    quitarProgramacion_('continuarArchivos');
+    if (que.baseDeDatos) props.setProperty('CONTINUACIONES', '0');
+    hacerCopia_(que, inicio, ahora, props, anterior, avisos);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function hacerCopia_(que, inicio, ahora, props, previo, avisos) {
   // «problemas» son los de esta ejecución (los que avisan por correo); «heredados», los de la copia semanal que la continúa
-  let estado = { ahora: ahora.toISOString(), bd: null, archivos: null, quitadas: 0, problemas: [], heredados: [] };
-  let previo = null;
+  let estado = { ahora: ahora.toISOString(), bd: null, archivos: null, quitadas: 0, problemas: avisos.slice(), heredados: [] };
   let raiz = null;
   let pendientes = 0;
   try {
@@ -113,8 +169,7 @@ function ejecutar_(que) {
     raiz = carpetaRaiz_();
     if (!que.baseDeDatos) {
       // Continuación: se parte del estado de la copia semanal y solo se renueva lo de archivos
-      previo = leerJson_(props.getProperty('ULTIMO'));
-      if (previo) estado = { ahora: previo.ahora, bd: previo.bd, archivos: null, quitadas: previo.quitadas || 0, problemas: [], heredados: previo.problemas || [] };
+      if (previo) estado = { ahora: previo.ahora, bd: previo.bd, archivos: null, quitadas: previo.quitadas || 0, problemas: estado.problemas, heredados: previo.problemas || [] };
     }
     let lista = null;
     if (que.baseDeDatos) {
@@ -136,11 +191,8 @@ function ejecutar_(que) {
         estado.problemas.push('Archivos: no se copiaron porque no se pudo leer la base de datos (de ahí se sabe qué archivos hay).');
       } else {
         try {
-          const r = copiaArchivos_(raiz, lista, inicio, estado.problemas);
-          const prev = previo && previo.archivos;
-          // En una continuación, «r» solo cuenta lo que quedaba: se suma a lo que ya se había hecho
-          estado.archivos = prev ? { referenciados: prev.referenciados, enDrive: prev.enDrive + r.enDrive, nuevos: prev.nuevos + r.nuevos, pendientes: r.pendientes } : r;
-          pendientes = r.pendientes;
+          estado.archivos = copiaArchivos_(raiz, lista, inicio, estado, previo && previo.archivos);
+          pendientes = estado.archivos.pendientes;
         } catch (e) {
           estado.problemas.push('Archivos: ' + e.message);
         }
@@ -149,20 +201,23 @@ function ejecutar_(que) {
     if (pendientes > 0) programarContinuacion_(estado.problemas);
   } catch (e) {
     estado.problemas.push(e.message);
-  } finally {
-    lock.releaseLock();
   }
   try {
     if (raiz) guardarTexto_(raiz, 'Estado de la copia.txt', textoEstado_(estado), 'text/plain');
   } catch (e) {
     console.log('No se pudo escribir «Estado de la copia.txt»: ' + e.message);
   }
-  // Se recuerda para que una continuación sepa de dónde viene (cada problema se acorta: la propiedad admite 9 KB)
-  const recordados = estado.heredados.concat(estado.problemas).slice(0, 10).map(function (p) { return String(p).slice(0, 300); });
-  props.setProperty('ULTIMO', JSON.stringify({ ahora: estado.ahora, bd: estado.bd, archivos: estado.archivos, quitadas: estado.quitadas, problemas: recordados }));
-  avisar_(que, estado, raiz);
+  props.setProperty('ULTIMO', JSON.stringify(resumenEstado_(estado)));
+  avisar_(estado, raiz);
+  cancelarSeguridad_();
   if (estado.problemas.length) throw new Error('La copia terminó con problemas:\n- ' + estado.problemas.join('\n- '));
   console.log(textoEstado_(estado));
+}
+
+function resumenEstado_(estado) {
+  // Se recuerda para que una continuación sepa de dónde viene (cada problema se acorta: la propiedad admite 9 KB)
+  const recordados = estado.heredados.concat(estado.problemas).slice(0, 10).map(function (p) { return String(p).slice(0, 300); });
+  return { ahora: estado.ahora, bd: estado.bd, archivos: estado.archivos, quitadas: estado.quitadas, problemas: recordados };
 }
 
 // ───────────────────────── Base de datos
@@ -325,16 +380,23 @@ function rutasDeArchivos_(datos) {
 }
 
 /** Copia a Drive los archivos que aún no están. Devuelve el recuento; lo que no da tiempo queda «pendiente». */
-function copiaArchivos_(raiz, lista, inicio, problemas) {
+function copiaArchivos_(raiz, lista, inicio, estado, prev) {
   const carpetaArchivos = carpeta_(raiz, 'Archivos');
   const indice = leerIndice_(carpetaArchivos);
   if (lista === null) lista = indice.pendientes; // continuación: lo que quedó sin copiar
   const cache = {};
   const pendientes = [];
-  let nuevos = 0;
-  let enDrive = 0;
+  let nuevos = prev ? prev.nuevos : 0;
+  let enDrive = prev ? prev.enDrive : 0;
+  // El recuento y la cola se guardan juntos para poder retomar el mismo punto.
+  function guardarAvance(restantes) {
+    estado.archivos = { referenciados: prev ? prev.referenciados : lista.length, enDrive: enDrive, nuevos: nuevos, pendientes: restantes.length };
+    guardarIndice_(carpetaArchivos, indice, restantes, resumenEstado_(estado));
+  }
+  guardarAvance(lista);
   let desdeGuardado = 0;
-  for (const a of lista) {
+  for (let i = 0; i < lista.length; i++) {
+    const a = lista[i];
     if (indice.copiados[a.ruta]) {
       enDrive++;
       continue;
@@ -348,15 +410,15 @@ function copiaArchivos_(raiz, lista, inicio, problemas) {
       enDrive++;
       if (como === 'copiado') nuevos++;
       if (++desdeGuardado >= 20) {
-        guardarIndice_(carpetaArchivos, indice, pendientes);
+        guardarAvance(pendientes.concat(lista.slice(i + 1)));
         desdeGuardado = 0;
       }
     } catch (e) {
-      problemas.push('No se pudo copiar el archivo «' + a.ruta + '»: ' + e.message);
+      estado.problemas.push('No se pudo copiar el archivo «' + a.ruta + '»: ' + e.message);
     }
   }
-  guardarIndice_(carpetaArchivos, indice, pendientes);
-  return { referenciados: lista.length, enDrive: enDrive, nuevos: nuevos, pendientes: pendientes.length };
+  guardarAvance(pendientes);
+  return estado.archivos;
 }
 
 function copiarArchivo_(base, a, indice, cache) {
@@ -390,12 +452,12 @@ function copiarArchivo_(base, a, indice, cache) {
 function leerIndice_(carpetaArchivos) {
   const f = buscarArchivo_(carpetaArchivos, 'indice-archivos.json');
   const j = f ? leerJson_(f.getBlob().getDataAsString()) : null;
-  return { copiados: (j && j.copiados) || {}, pendientes: (j && j.pendientes) || [] };
+  return { avance: j && j.avance, copiados: (j && j.copiados) || {}, pendientes: (j && j.pendientes) || [] };
 }
 
-function guardarIndice_(carpetaArchivos, indice, pendientes) {
+function guardarIndice_(carpetaArchivos, indice, pendientes, avance) {
   indice.pendientes = pendientes;
-  guardarTexto_(carpetaArchivos, 'indice-archivos.json', JSON.stringify({ version: 1, actualizado: new Date().toISOString(), copiados: indice.copiados, pendientes: pendientes }), 'application/json');
+  guardarTexto_(carpetaArchivos, 'indice-archivos.json', JSON.stringify({ version: 1, avance: avance, actualizado: new Date().toISOString(), copiados: indice.copiados, pendientes: pendientes }), 'application/json');
 }
 
 function programarContinuacion_(problemas) {
@@ -612,7 +674,7 @@ function textoEstado_(estado) {
   const L = [];
   const problemas = (estado.heredados || []).concat(estado.problemas);
   L.push('Última copia: ' + fecha_(new Date(estado.ahora)) + ' (hora de Madrid)');
-  L.push('Resultado: ' + (problemas.length ? 'CON PROBLEMAS' : 'CORRECTA'));
+  L.push('Resultado: ' + (problemas.length ? 'CON PROBLEMAS' : estado.archivos && estado.archivos.pendientes ? 'EN CURSO' : 'CORRECTA'));
   if (estado.bd) {
     L.push('Base de datos: ' + estado.bd.zip + ' (' + Math.round(estado.bd.bytes / 1024) + ' KB) · ' + filasTexto_(estado.bd.totales));
     if (estado.quitadas) L.push('Copias antiguas quitadas: ' + estado.quitadas + ' (están 30 días en la papelera de Drive)');
@@ -649,9 +711,9 @@ function destinatario_() {
   return correo || '';
 }
 
-function avisar_(que, estado, raiz) {
+function avisar_(estado, raiz) {
   const mal = estado.problemas.length > 0;
-  if (!mal && !(AJUSTES.AVISAR_SIEMPRE && que.baseDeDatos)) return;
+  if (!mal && (!AJUSTES.AVISAR_SIEMPRE || estado.heredados.length || (estado.archivos && estado.archivos.pendientes))) return;
   try {
     const para = destinatario_();
     if (!para) {
@@ -670,7 +732,7 @@ function avisar_(que, estado, raiz) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     AJUSTES, TABLAS, TABLAS_IGNORADAS,
-    probar, instalar, copiaSemanal, continuarArchivos, desinstalar,
+    probar, instalar, copiaSemanal, continuarArchivos, desinstalar, vigilarCopia,
     copiasQueSobran_, nombreCopia_, rutasDeArchivos_, comprobarClave_, totalDe_, textoEstado_,
   };
 }

@@ -148,7 +148,7 @@ function instalarSimulacion(m: Mundo) {
     getFolderById: (id: string) => { const f = encontrar(mundo.raiz, id); if (!f) throw new Error('No se encontró la carpeta'); return f; },
   };
   g.PropertiesService = {
-    getScriptProperties: () => ({ getProperty: (k: string) => (mundo.props.has(k) ? mundo.props.get(k) : null), setProperty: (k: string, v: string) => { mundo.props.set(k, v); } }),
+    getScriptProperties: () => ({ deleteProperty: (k: string) => mundo.props.delete(k), getProperty: (k: string) => (mundo.props.has(k) ? mundo.props.get(k) : null), setProperty: (k: string, v: string) => { mundo.props.set(k, v); } }),
   };
   g.LockService = { getScriptLock: () => ({ tryLock: () => { if (mundo.bloqueado) return false; mundo.bloqueado = true; return true; }, releaseLock: () => { mundo.bloqueado = false; } }) };
   g.MailApp = { sendEmail: (para: string, asunto: string, cuerpo: string) => { mundo.correos.push({ para, asunto, cuerpo }); } };
@@ -425,12 +425,13 @@ for (const [n, max, nombre] of [[2350, 1000, 'tres páginas'], [2000, 1000, 'jus
   const idx = JSON.parse(base().hijo('Archivos').archivos()[0].getBlob().getDataAsString());
   eq('sin tiempo: el índice recuerda los 4 pendientes', idx.pendientes.length, 4);
   ok('sin tiempo: el estado lo cuenta', /4 pendientes/.test(base().archivos()[0].getBlob().getDataAsString()));
-  const correos = mundo.correos.length;
+  eq('sin éxito prematuro', mundo.correos.length, 0);
+  ok('estado EN CURSO', /Resultado: EN CURSO/.test(base().archivos()[0].getBlob().getDataAsString()));
   eq('la continuación termina lo que quedaba', intenta(() => copia.continuarArchivos()), null);
   eq('… 4 archivos en Drive y la programación quitada', [docs().hijo('o0001').archivos().length + docs().hijo('o0002').archivos().length, mundo.disparadores.length], [4, 0]);
   const estado = base().archivos().find(f => f.name === 'Estado de la copia.txt')!.getBlob().getDataAsString();
   ok('… el estado suma lo hecho y conserva la base de datos', /CORRECTA/.test(estado) && /4 en los pedidos · 4 ya en Drive \(4 nuevos hoy\)/.test(estado) && /12 pedidos/.test(estado) && !/pendientes/.test(estado), estado);
-  eq('… sin correo repetido si todo va bien', mundo.correos.length, correos);
+  eq('un único correo con el resultado completo', mundo.correos.map(c => c.cuerpo.startsWith(estado)), [true]);
   // Tope de continuaciones seguidas
   nuevoMundo(); A.MAX_MS = 0;
   copia.copiaSemanal(); // deja los 4 archivos pendientes y programa la primera continuación
@@ -438,6 +439,64 @@ for (const [n, max, nombre] of [[2350, 1000, 'tres páginas'], [2000, 1000, 'jus
   const e = intenta(() => copia.continuarArchivos());
   A.MAX_MS = maxMs;
   ok('tope de ejecuciones seguidas: avisa en vez de repetir sin fin', /Quedan archivos por copiar/.test(e || '') && mundo.disparadores.length === 0, String(e));
+}
+
+{
+  nuevoMundo();
+  for (let i = 0; i < 17; i++) {
+    const ruta = 'o0001/extra' + i + '.pdf';
+    mundo.tablas.orders[0].documents.push({ id: 'extra' + i, path: ruta, name: 'extra.pdf', size: 1 });
+    mundo.objetos.set(ruta, enc('x'));
+  }
+  // Conservamos el índice tal como estaba al guardar el archivo 20.
+  const guardar = File_.prototype.setContent;
+  let parcial = '';
+  File_.prototype.setContent = function (texto) {
+    if (this.name === 'indice-archivos.json' && !parcial) parcial = texto;
+    return guardar.call(this, texto);
+  };
+  copia.copiaSemanal();
+  File_.prototype.setContent = guardar;
+  const indice = JSON.parse(parcial);
+  eq('guardado intermedio con el resto pendiente', indice.pendientes.length, 1);
+  base().hijo('Archivos').archivos()[0].setContent(parcial);
+  mundo.props.delete('ULTIMO');
+  mundo.props.set('EN_MARCHA', indice.avance.ahora);
+  mundo.correos.length = 0;
+  copia.vigilarCopia();
+  eq('el corte programa una continuación', mundo.disparadores.map(t => t.fn), ['continuarArchivos']);
+  copia.continuarArchivos();
+  eq('recuento tras recuperar el corte', mundo.correos.map(c => /21 ya en Drive/.test(c.cuerpo)), [true]);
+  eq('sin vigilancia al acabar', [mundo.props.has('EN_MARCHA'), mundo.disparadores.length], [false, 0]);
+  nuevoMundo();
+  // Simulamos que Google interrumpe el último guardado antes del correo.
+  const escribir = mundo.props.set.bind(mundo.props);
+  mundo.props.set = (clave, valor) => {
+    if (clave === 'ULTIMO') throw new Error('Corte simulado');
+    return escribir(clave, valor);
+  };
+  eq('corte antes del correo', intenta(() => copia.copiaSemanal()), 'Corte simulado');
+  mundo.props.set = escribir;
+  eq('vigilancia a los 15 minutos', mundo.disparadores.map(t => [t.fn, t.despues]), [['vigilarCopia', 900000]]);
+  ok('ejecución marcada', mundo.props.has('EN_MARCHA'));
+  copia.vigilarCopia();
+  copia.vigilarCopia();
+  eq('corte sin pendientes avisa una sola vez', mundo.correos.map(c => /CON PROBLEMAS/.test(c.asunto) && /se cortó/.test(c.cuerpo)), [true]);
+}
+
+{
+  // Si Google no deja programar la vigilancia, la copia se hace igual y se avisa
+  nuevoMundo();
+  const g: any = globalThis;
+  const crear = g.ScriptApp.newTrigger;
+  g.ScriptApp.newTrigger = (fn: string) => {
+    if (fn === 'vigilarCopia') throw new Error('Servicio no disponible');
+    return crear(fn);
+  };
+  const e = intenta(() => copia.copiaSemanal());
+  g.ScriptApp.newTrigger = crear;
+  ok('sin vigilancia: la copia se hace igual', base().hijo('Base de datos').archivos().length === 1, String(e));
+  ok('sin vigilancia: avisa del problema', /No se pudo programar la vigilancia/.test(e || '') && mundo.correos.some(c => /CON PROBLEMAS/.test(c.asunto)), String(e));
 }
 
 // ═════════ 7. probar, instalar y desinstalar
@@ -480,7 +539,8 @@ for (const [n, max, nombre] of [[2350, 1000, 'tres páginas'], [2000, 1000, 'jus
   const prohibidos: [string, RegExp][] = [['?.', /[\w)\]]\?\.[\w[(]/], ['??', /\s\?\?\s/], ['replaceAll', /replaceAll\(/], ['.flat(', /\.flat\(/], ['.at(', /\.at\(/], ['fromEntries', /fromEntries/], ['fetch(', /[^.\w]fetch\(/], ['Buffer', /Buffer\./], ['process.', /process\./], ['require(', /require\(/], ['async/await', /\b(async|await)\b/], ['class', /^\s*class\s/m], ['import', /^\s*import\s/m]];
   for (const [nombre, re] of prohibidos) ok(`nada que Google Apps Script no entienda: ${nombre}`, !re.test(fuente));
   const publicas = [...fuente.matchAll(/^function ([a-zA-Z]+)\(/gm)].map(m => m[1]);
-  eq('solo se ven en el editor las 5 funciones pensadas para ejecutar', publicas.sort(), ['continuarArchivos', 'copiaSemanal', 'desinstalar', 'instalar', 'probar']);
+  // continuarArchivos y vigilarCopia las lanzan los disparadores, que no encuentran las funciones acabadas en «_»
+  eq('solo se ven en el editor las 6 funciones pensadas para ejecutar o para los disparadores', publicas.sort(), ['continuarArchivos', 'copiaSemanal', 'desinstalar', 'instalar', 'probar', 'vigilarCopia']);
   // Mismas tablas que la «Copia de seguridad» manual de Ajustes (para que no se olvide ninguna si se añade una tabla)
   const manual = fs.readFileSync(path.join(__dirname, '../../expo/utils/backup.ts'), 'utf8');
   const tablasManual = [...manual.matchAll(/\{ name: '([a-z_]+)'/g)].map(m => m[1]).sort();

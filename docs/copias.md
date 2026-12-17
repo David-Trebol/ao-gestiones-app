@@ -2,7 +2,7 @@
 
 Cada domingo de madrugada, un programa de **tu cuenta de Google** guarda en tu Drive una copia de toda la base de datos y de los archivos adjuntos de los pedidos. Si algo falla, te llega un correo. Código: [`tools/copias/copia-drive.js`](../tools/copias/copia-drive.js) (Google Apps Script). Elegido por el propietario el 17/12/2026 («Google Drive»).
 
-**Estado:** el programa está escrito y probado con Drive y Supabase simulados (109 comprobaciones). **Todavía no está instalado ni probado en Google de verdad**: hasta que el propietario siga los pasos de abajo y salga la primera copia, no cuenta como hecho.
+**Estado:** el programa está escrito y probado con Drive y Supabase simulados (121 comprobaciones). **Todavía no está instalado ni probado en Google de verdad**: hasta que el propietario siga los pasos de abajo y salga la primera copia, no cuenta como hecho.
 
 ## Qué guarda
 
@@ -24,13 +24,17 @@ En «Mi unidad» se crea la carpeta **AO Gestiones · Copias**:
 2. **Programa en Google.** Entra en script.google.com con tu cuenta de Google (la de tu Drive) → *Nuevo proyecto* → ponle «AO Gestiones · Copia a Drive». Borra lo que hay en `Código.gs` y pega todo el contenido de <https://raw.githubusercontent.com/David-Trebol/ao-gestiones-app/main/tools/copias/copia-drive.js> (ábrelo, Cmd+A, Cmd+C). Guarda.
 3. **Pon la clave.** A la izquierda, ⚙ *Configuración del proyecto* → abajo, *Propiedades de la secuencia de comandos* → *Añadir propiedad*: nombre `SUPABASE_KEY`, valor la clave del paso 1 → *Guardar*. (Esa clave solo vive ahí; no está en el código ni en GitHub.)
 4. **Pruébalo.** Vuelve al editor (`<>`), arriba elige la función **`probar`** → *Ejecutar*. Google pide permisos (Drive, servicios externos, correo): *Revisar permisos* → tu cuenta → *Configuración avanzada* → *Ir a AO Gestiones · Copia a Drive (no seguro)* → *Permitir*. Sale «no seguro» porque el programa es tuyo y Google no lo ha revisado; es normal. Abajo, en el *Registro de ejecución*, debe poner **PRUEBA CORRECTA** con las filas de cada tabla.
-5. **Actívalo.** Elige **`instalar`** → *Ejecutar*. Programa la copia semanal (domingos de madrugada, hora de Madrid) y hace la primera ahora. En unos segundos te llega el correo «Copia de seguridad: correcta» y aparece la carpeta en tu Drive.
+5. **Actívalo.** Elige **`instalar`** → *Ejecutar*. Programa la copia semanal (domingos de madrugada, hora de Madrid) y hace la primera ahora. La carpeta aparece en Drive y el correo «Copia de seguridad: correcta» llega al terminar todos los adjuntos.
 
 Después de instalar, hay que anotar aquí la fecha y que la primera copia salió bien, y actualizar `docs/riesgos.md`.
 
 ## Cómo saber que sigue funcionando
 
-Cada domingo llega un correo «AO Gestiones · Copia de seguridad: correcta» y aparece un `.zip` nuevo (también se ve en `Estado de la copia.txt`). Si un domingo no llega nada, la programación se ha parado: vuelve a ejecutar `instalar`. Si falla, el correo dice «CON PROBLEMAS» y qué pasó.
+Cada domingo se guarda un `.zip` nuevo y llega **un solo correo** «Copia de seguridad: correcta» cuando termina todo, adjuntos incluidos. Si hay muchos adjuntos, la copia sigue sola en varias tandas y, mientras tanto, `Estado de la copia.txt` pone **EN CURSO**. Si algo falla, llega enseguida un correo «CON PROBLEMAS» que dice qué pasó, y esa semana ya no llega el de «correcta».
+
+Si Google corta la copia (le deja 6 minutos cada vez), una vigilancia la revisa unos 15 minutos después de empezar: si puede, la continúa; si no, te avisa por correo. Si un domingo no llega ningún correo, la programación se ha parado: vuelve a ejecutar `instalar`.
+
+En la lista de funciones del editor también salen `continuarArchivos` y `vigilarCopia`: las usa el propio programa y no hace falta ejecutarlas.
 
 ## Si algo falla
 
