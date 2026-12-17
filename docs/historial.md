@@ -114,6 +114,7 @@ Recibió el resumen del plan de 47 mejoras (8 esperan respuesta suya, 2 no se ha
 | Gráficos | Solo administradores; facturado = solo entregados; por referencia de pedido y por fabricante |
 | Búsqueda | Una sola pestaña «Buscador» para todo; sin buscadores en cada pantalla |
 | Edición simultánea | Bloqueo: un pedido lo edita una persona a la vez |
+| Copia automática | A Google Drive, con un correo de aviso cada semana (resultado, sin datos de clientes). No por correo con la copia adjunta: los archivos no caben y es menos seguro. Confirmado el 17/12/2026 |
 | Inactividad | Se cierra la sesión tras 8 horas sin usar la app |
 | Marca | Alpha Omega (azul petróleo, naranja, azul acero, Figtree) |
 | Estilo | «Vidrio cálido» según `.claude/skills/estilo-vidrio-ao` |
