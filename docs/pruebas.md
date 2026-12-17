@@ -31,7 +31,8 @@ PORT=8780 node e2e/t29-volumen-archivos.js  # tiempo real por partes, ponerse al
 N=1000,5000,10000 PERFILES=ordenador,movil FOCO=1 PORT=8780 node e2e/perf-volumen.js   # medición con miles de pedidos (OUT=archivo.json guarda los datos)
 PORT=8780 node e2e/t30-tanda1.js            # «Deshacer» al eliminar (aviso, recuperar, abrir, se cierra solo, ratón encima, ya recuperado), Ctrl + K / Cmd + K, versión en Ajustes, errores del servidor en español al crear un usuario y «volver» a la lista como estaba (EXPECT_SHA=<código> para exigir la versión publicada; tarda ~1 min por tamaño)
 PORT=8780 node e2e/t32-arreglos-auditoria.js # Auditoría del 17/12/2026: «1,5»/«-3» en Cantidad y «12,3,4» en un importe avisan y dejan el número bueno (ordenador, móvil y tabla ancha), guardar sin conexión no dice «eliminado», entrar sin conexión no dice «desactivada», fecha del Excel a las 0:30
-PORT=8780 node e2e/t33-mejoras-visuales.js  # Mejoras visuales del 17/12/2026: estados en una fila y primer pedido a la vista en 390, 3 + 2 en 320, cliente antes que la referencia (tarjeta y Buscador), selector de estado agrupado (390 y 320), cifras de la ficha en 2 × 2 en tablet, sello «PDF» y botones de 44 px, gráficos con 120 px por periodo como mucho, grises del modo oscuro
+PORT=8780 node e2e/t33-mejoras-visuales.js  # Mejoras visuales del 17/12/2026: estados en una fila y primer pedido a la vista en 390, 3 + 2 en 320, cliente antes que la referencia (tarjeta y Buscador), estado calculado del editor entero y con «Cancelar pedido» de 40 px (390 y 320), cifras de la ficha en 2 × 2 en tablet, sello «PDF» y botones de 44 px, gráficos con 120 px por periodo como mucho, grises del modo oscuro
+PORT=8780 node e2e/t34-estado-por-productos.js  # Estado del pedido según sus productos: «Enviado parcialmente» y «Entregado parcialmente» en lista, Buscador y ficha (borde discontinuo, paso a medias, «3 de 4 entregados»), contadores y filtro por etapa, pedidos de antes sin cambios; ordenador, móvil y móvil oscuro
 PORT=8780 node e2e/t31-notas.js             # «Notas» del pedido: ficha (orden y bloque vacío), «Editar» → apartado del editor, resumen de cambios, historial plegado y desplegado, Buscador (la referencia de otro pedido saca los dos, también sin ceros) y «Duplicar» copia las notas
 PORT=8780 node e2e/shots-auditoria.js        # capturas de la entrada y 14 pantallas en 7 tamaños + desbordes y errores (DARK=1 oscuro, ONLY=xs,movil)
 node e2e/shots-editor.js                     # capturas del editor en 7 tamaños (DARK=1 oscuro, NOFILE=1 sin archivo → tabla a ≥1680)
@@ -39,7 +40,8 @@ node e2e/shots-dark.js 8780                  # capturas en modo oscuro; también
 node e2e/shots.js <prefijo> 8780 [normal|big] home,detail,form,manufacturers,settings   # capturas en 6 tamaños + comprobación de desbordes
 cd unit && bun run calc.test.ts              # fórmulas
 cd unit && bun run search.test.ts            # motor del Buscador (acentos, CP, teléfono, NIF, referencias, clientes y productos agrupados, carpetas «ESP 2026»)
-cd unit && bun run analytics.test.ts         # cifras de Gráficos (entregados, coste solo con coste apuntado, meses y trimestres)
+cd unit && bun run analytics.test.ts         # cifras de Gráficos (entregados del todo, coste solo con coste apuntado, meses y trimestres)
+cd unit && bun run orderStatus.test.ts       # estado del pedido según sus productos («Enviado parcialmente», pedidos de antes, Cancelado)
 cd unit && bun run numbers.test.ts           # lectura de importes escritos a mano (coma decimal, punto de miles)
 cd unit && bun run contact.test.ts           # enlaces de teléfono y correo (texto detrás, dos teléfonos, «?cc=» añadido)
 cd unit && bun run ordersSync.test.ts         # unir lo cambiado con la lista (orden, borrados, nada que cambiar)

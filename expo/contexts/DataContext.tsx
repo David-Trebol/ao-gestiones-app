@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import createContextHook from '@nkzw/create-context-hook';
 import { Order, Manufacturer, OrderFormData, Supplier } from '@/types';
+import { orderStatusLabel, statusToSave } from '@/utils/orderStatus';
 import { calculateItemTotals, calculateShippingTotals, generateReferenceNumber, generateId } from '@/utils/calculations';
 import { supabase, describeError } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
@@ -431,7 +432,8 @@ export const [DataProvider, useData] = createContextHook(() => {
       manufacturer_name: manufacturer.name,
       manufacturer_code: manufacturer.code,
       year: formData.year,
-      status: formData.status,
+      // lo dicen sus productos (Cancelado se pone a mano): utils/orderStatus.ts
+      status: statusToSave(formData.status, formData.items),
       customer: formData.customer,
       expected_date: formData.expected_date || null,
       owner: (formData.owner ?? '').trim(),
@@ -470,7 +472,8 @@ export const [DataProvider, useData] = createContextHook(() => {
       manufacturer_name: manufacturer.name,
       manufacturer_code: manufacturer.code,
       year: formData.year,
-      status: formData.status,
+      // lo dicen sus productos (Cancelado se pone a mano): utils/orderStatus.ts
+      status: statusToSave(formData.status, formData.items),
       customer: formData.customer,
       expected_date: formData.expected_date || null,
       owner: (formData.owner ?? '').trim(),
@@ -832,7 +835,7 @@ export function useSearchOrders(searchTerm: string) {
       if (order.items?.some(item => item.product_name?.toLowerCase().includes(term))) return true;
       if (order.shipping_items?.some(s => s.description?.toLowerCase().includes(term))) return true;
       if (order.year?.toString().includes(term)) return true;
-      if (order.status?.toLowerCase().includes(term)) return true;
+      if (orderStatusLabel(order).toLowerCase().includes(term)) return true;
       return false;
     });
   }, [orders, searchTerm]);

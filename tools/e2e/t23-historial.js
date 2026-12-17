@@ -29,7 +29,9 @@ const one = s => s.replace(/\s*\n\s*/g, ' | ');
     // 1. Un cambio guardado desde el editor: estado y contacto
     await p.goto(base + '/order-detail?orderId=o1', { waitUntil: 'networkidle' }); await wt(2200);
     await p.getByTestId('edit-order-btn').click(); await wt(2800);
-    await p.getByRole('radio', { name: 'Procesando' }).click(); await wt(200);
+    // el estado del pedido lo dicen sus productos: los dos pasan a «Procesando»
+    for (const i of [0, 1]) await p.getByTestId(`edit-item-status-${i}-pending`).click();
+    await wt(200);
     await p.getByLabel('Contacto', { exact: true }).first().fill('Pedro Ruiz'); await wt(200);
     await p.getByTestId('submit-order-btn').click(); await wt(1200);
     await p.getByTestId('changes-confirm').click(); await wt(3000);

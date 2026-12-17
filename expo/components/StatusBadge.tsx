@@ -1,8 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Clock, Loader, Truck, CheckCircle, XCircle } from 'lucide-react-native';
-import { OrderStatus } from '@/types';
+import type { Order, OrderStatus } from '@/types';
 import { useTheme } from '@/contexts/ThemeContext';
+import { orderStage } from '@/utils/orderStatus';
 
 interface StatusConfig {
   label: string;
@@ -65,10 +66,12 @@ const iconMap = {
 
 interface Props {
   status: OrderStatus;
+  /** no todos los productos han llegado a ese estado: «Enviado parcialmente» */
+  partial?: boolean;
   size?: 'sm' | 'default';
 }
 
-export default React.memo(function StatusBadge({ status, size = 'default' }: Props) {
+const StatusBadge = React.memo(function StatusBadge({ status, partial = false, size = 'default' }: Props) {
   const { colors } = useTheme();
   const config = statusConfig[status] || statusConfig.pending;
   const Icon = iconMap[status] || Clock;
@@ -84,12 +87,14 @@ export default React.memo(function StatusBadge({ status, size = 'default' }: Pro
           alignSelf: 'flex-start',
           backgroundColor: bg,
           borderColor: textColor,
-          borderWidth: 0,
-          paddingHorizontal: isSmall ? 7 : 11,
-          paddingVertical: isSmall ? 3 : 5,
+          // parcialmente: borde discontinuo, para distinguirlo de un vistazo del estado completo
+          borderWidth: partial ? 1 : 0,
+          borderStyle: partial ? 'dashed' : 'solid',
+          paddingHorizontal: (isSmall ? 7 : 11) - (partial ? 1 : 0),
+          paddingVertical: (isSmall ? 3 : 5) - (partial ? 1 : 0),
         },
       ]}
-      testID={`status-badge-${status}`}
+      testID={`status-badge-${status}${partial ? '-parcial' : ''}`}
     >
       <Icon size={isSmall ? 10 : 13} color={textColor} />
       <Text
@@ -102,9 +107,18 @@ export default React.memo(function StatusBadge({ status, size = 'default' }: Pro
         ]}
       >
         {config.label}
+        {partial ? ' parcialmente' : ''}
       </Text>
     </View>
   );
+});
+
+export default StatusBadge;
+
+/** Estado de un pedido guardado, calculado con sus productos («Entregado parcialmente»…) */
+export const OrderStatusBadge = React.memo(function OrderStatusBadge({ order, size }: { order: Pick<Order, 'status' | 'items'>; size?: 'sm' | 'default' }) {
+  const st = orderStage(order);
+  return <StatusBadge status={st.status} partial={st.partial} size={size} />;
 });
 
 const styles = StyleSheet.create({

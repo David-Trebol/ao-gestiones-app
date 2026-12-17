@@ -1,13 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Briefcase, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Euro, Factory, FileText, History, IdCard, Mail, MapPin, MoreHorizontal, Package, Paperclip, Pencil, Phone, Receipt, Route, StickyNote, Tags, Truck, User, UserRound, XCircle } from 'lucide-react-native';
+import { Briefcase, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronUp, Clock, Euro, Factory, FileText, History, IdCard, Mail, MapPin, MoreHorizontal, Package, Paperclip, Pencil, Phone, Receipt, Route, StickyNote, Tags, Truck, User, UserRound, XCircle } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { CompactTitleBar, PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
 import { canvas, heroFill, panel } from '@/constants/theme';
 import { enter, fx, pulse, sheen, useCountUp } from '@/constants/motion';
-import { ITEM_STATUS_LABEL, itemProgress, itemStatusOf, itemTone } from '@/constants/itemStatus';
+import { ITEM_STATUS_COUNT, ITEM_STATUS_LABEL, itemCountText, itemProgress, itemTone } from '@/constants/itemStatus';
+import { ITEM_OF_ORDER, effectiveItemStatus, lowestStageIndex, orderStage, stageCountText, stageLabel } from '@/utils/orderStatus';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { ThemeColors } from '@/constants/colors';
@@ -219,10 +220,19 @@ export default function OrderDetailScreen() {
   const person = [c.contacto, c.departamento].filter(v => !!v?.trim()).join(' · ');
   const addr = addressLine(c);
   const it = itemsSummary(order);
-  const prog = itemProgress(order.items);
+  // los productos con el estado que se ve (en pedidos de antes, sin estado en ninguno, el del pedido)
+  const prog = itemProgress(order.items, order.status);
+  const itemSt = (x: OrderItem) => effectiveItemStatus(order, x);
+  // estado del pedido: lo dicen sus productos («Enviado parcialmente»…), salvo Cancelado
+  const stage = orderStage(order);
+  const stText = stageLabel(stage);
+  // cifra «Productos»: cuántos han llegado a la etapa del pedido («3 de 4 enviados», «4 de 4 pendientes»)
+  const stageItem = ITEM_OF_ORDER[stage.status];
+  const prodValue = stage.status === 'cancelled' ? `${prog.out} de ${prog.total}` : `${stage.done} de ${stage.total}`;
+  const prodWord = stage.status === 'cancelled' ? 'enviados' : ITEM_STATUS_COUNT[stageItem][stage.total === 1 ? 0 : 1];
   const supNames = orderSupplierNames(order.items);
-  const st = statusConfig[order.status];
-  const StIcon = STATUS_ICONS[order.status];
+  const st = statusConfig[stage.status];
+  const StIcon = STATUS_ICONS[stage.status];
   const stColor = colors[st.textKey];
   // IVA a la vista (solo se muestra; los importes son los guardados)
   const productLines = order.items.filter(x => !!x.product_name?.trim() || Number(x.quantity) > 0);
@@ -240,9 +250,9 @@ export default function OrderDetailScreen() {
     : k === 'shipped' ? (isDark ? '#38BDF8' : '#0EA5E9')
     : k === 'delivered' ? (isDark ? '#30D158' : '#22A447')
     : colors.statusCancelledText;
-  const stDot = stepTint(order.status);
+  const stDot = stepTint(stage.status);
   // icono encima del amarillo: oscuro para que se lea
-  const onDot = order.status === 'processing' ? '#3D2C00' : '#FFFFFF';
+  const onDot = stage.status === 'processing' ? '#3D2C00' : '#FFFFFF';
 
   /** «Editar» de un bloque: abre el editor en esa parte (en móviles de 320 px, solo el lápiz) */
   const editBtn = (section: EditSection, label: string) => (
@@ -262,15 +272,15 @@ export default function OrderDetailScreen() {
   // Estado del pedido: solo se ve (se cambia en «Editar»). En ordenador va arriba a la derecha, encima del total; en móvil, junto a la referencia.
   const statusBadge = (
     <View
-      key={`st-${order.status}`}
+      key={`st-${stage.status}-${stage.partial}`}
       style={[s.statusBadge, { backgroundColor: isDark ? '#0B2733' : '#FFFFFF' }, enter(0, 'bump', { base: 380 })]}
-      accessibilityLabel={`Estado del pedido: ${st.label}`}
+      accessibilityLabel={`Estado del pedido: ${stText}`}
       testID="order-status"
     >
       <View style={[s.statusIcon, { backgroundColor: stDot }]}>
         <StIcon size={17} color={onDot} strokeWidth={2.6} />
       </View>
-      <Text style={[s.statusBtnText, { color: stColor }]}>{st.label}</Text>
+      <Text style={[s.statusBtnText, { color: stColor }]}>{stText}</Text>
     </View>
   );
 
@@ -288,7 +298,7 @@ export default function OrderDetailScreen() {
 
   /** Estado de un producto (solo se ve) */
   const itemChip = (i: number, item: OrderItem) => {
-    const ist = itemStatusOf(item);
+    const ist = itemSt(item);
     const tone = itemTone(ist, colors, isDark);
     return (
       <View
@@ -361,8 +371,9 @@ export default function OrderDetailScreen() {
     });
   /** Fondo y franja de color de la fila según el estado del producto */
   const rowTone = (item: OrderItem) => {
-    const tone = itemTone(itemStatusOf(item), colors, isDark);
-    return { backgroundColor: tone.row, borderLeftWidth: 4, borderLeftColor: itemStatusOf(item) === 'none' ? 'transparent' : tone.dot };
+    const ist = itemSt(item);
+    const tone = itemTone(ist, colors, isDark);
+    return { backgroundColor: tone.row, borderLeftWidth: 4, borderLeftColor: ist === 'none' ? 'transparent' : tone.dot };
   };
 
   // ---------------------------------------------------------------- cabecera
@@ -424,7 +435,7 @@ export default function OrderDetailScreen() {
             <View style={s.heroItems}>
               {order.items.filter(x => !!x.product_name?.trim() || Number(x.quantity) > 0).slice(0, 3).map((x, k) => (
                 <View key={k} style={[s.heroItem, enter(k, 'pop', { base: 260, step: 70 })]}>
-                  <View style={[s.heroDot, { backgroundColor: itemTone(itemStatusOf(x), colors, isDark).dot }]} />
+                  <View style={[s.heroDot, { backgroundColor: itemTone(itemSt(x), colors, isDark).dot }]} />
                   <Text style={s.heroItemText} numberOfLines={1}>{`${Number(x.quantity) || 1}× ${x.product_name?.trim() || 'Sin nombre'}`}</Text>
                 </View>
               ))}
@@ -471,7 +482,7 @@ export default function OrderDetailScreen() {
         {hasCost
           ? tile(Receipt, '#22A447', 'Beneficio', formatCurrency(profit), profitMargin !== null ? `Margen ${pctFmt.format(profitMargin)}` : 'Venta − coste', profit >= 0 ? colors.success : colors.error)
           : tile(Truck, '#22A447', 'Envío', shipTotal > 0 ? formatCurrency(shipTotal) : 'Sin envío', shipLines.length ? `${shipLines.length} línea${shipLines.length === 1 ? '' : 's'}` : 'Incluido o no aplica')}
-        {tile(Package, '#3F6E92', 'Productos', `${prog.out} de ${prog.total}`, prog.total === 0 ? 'Sin productos' : `${prog.delivered === prog.total ? 'entregados' : 'enviados'} · ${it.units} ud${it.units === 1 ? '' : 's'}.`)}
+        {tile(Package, '#3F6E92', 'Productos', prodValue, prog.total === 0 ? 'Sin productos' : `${prodWord} · ${it.units} ud${it.units === 1 ? '' : 's'}.`)}
         {tile(Tags, '#3F6E92', 'Referencia de pedido', order.manufacturer_name || '—', `${order.manufacturer_code ? order.manufacturer_code + ' · ' : ''}año ${order.year}${supNames.length ? ' · ' + supNames.join(', ') : ''}`)}
       </View>
     </View>
@@ -523,52 +534,65 @@ export default function OrderDetailScreen() {
     );
   };
 
-  // ---- Progreso: pasos del pedido + productos enviados
-  const stepIdx = STEPS.indexOf(order.status);
-  const allOut = prog.total > 0 && prog.out === prog.total;
-  const allDelivered = prog.total > 0 && prog.delivered === prog.total;
-  // propuesta (no se cambia sola): todos entregados → pedido Entregado; todos enviados o entregados → pedido Enviado
-  const suggestTo: OrderStatus | null = allDelivered && order.status !== 'delivered' && order.status !== 'cancelled' ? 'delivered' : allOut && (order.status === 'pending' || order.status === 'processing') ? 'shipped' : null;
+  // ---- Progreso: pasos del pedido (los dicen sus productos) + productos
+  const stepIdx = STEPS.indexOf(stage.status);
+  // hasta dónde han llegado TODOS los productos: con «parcialmente», los pasos a los que solo ha llegado alguno van huecos
+  // (con un producto entregado y otro sin empezar, «Enviado» no sale como hecho)
+  const allIdx = stage.partial ? Math.max(lowestStageIndex(order), 0) : stepIdx;
+  const fillPct = (i: number) => `${(Math.max(i, 0) / (STEPS.length - 1)) * 100}%` as const;
   const progress = card(
     'Progreso del pedido',
     <Route size={16} color="#FFFFFF" />,
     <View style={{ gap: 18 }}>
-      {order.status === 'cancelled' ? (
+      {stage.status === 'cancelled' ? (
         <View style={[s.cancelBox, { backgroundColor: colors.statusCancelledBg }]} testID="cancelled-box">
           <XCircle size={22} color={colors.statusCancelledText} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[s.cancelTitle, { color: colors.statusCancelledText }]}>Pedido cancelado</Text>
-            <Text style={s.muted}>No cuenta en la facturación. Para reactivarlo, cambia el estado con «Editar».</Text>
+            <Text style={s.muted}>No cuenta en la facturación. Para reactivarlo, quita la cancelación con «Editar».</Text>
           </View>
         </View>
       ) : (
-        <View style={s.steps} accessibilityRole={'list' as never}>
-          <View style={[s.track, { backgroundColor: colors.fill }]}>
-            <View style={[s.trackFill, { width: `${(Math.max(stepIdx, 0) / (STEPS.length - 1)) * 100}%`, backgroundColor: stDot }, enter(0, 'grow', { base: 500 })]} />
-          </View>
-          {STEPS.map((step, k) => {
-            const cfg = statusConfig[step];
-            const Icon = STATUS_ICONS[step];
-            const done = k < stepIdx;
-            const current = k === stepIdx;
-            const col = current || done ? stColor : colors.textTertiary;
-            return (
-              <View key={step} style={s.step} accessibilityLabel={`${cfg.label}${current ? ' (estado actual)' : done ? ' (hecho)' : ''}`} testID={`step-${step}`}>
-                <View
-                  key={`${step}-${order.status}`}
-                  style={[
-                    s.stepDot,
-                    current || done ? { backgroundColor: stDot, borderColor: stDot } : { backgroundColor: colors.surface, borderColor: colors.border },
-                    enter(k, 'bump', { base: 420, step: 110 }),
-                    current && pulse(stDot + '88'),
-                  ]}
-                >
-                  {done ? <Check size={16} color={onDot} strokeWidth={3} /> : <Icon size={15} color={current ? onDot : colors.textTertiary} strokeWidth={2.4} />}
+        <View style={{ gap: 10 }}>
+          <View style={s.steps} accessibilityRole={'list' as never}>
+            <View style={[s.track, { backgroundColor: colors.fill }]}>
+              {/* claro: hasta donde ha llegado alguno; fuerte: hasta donde han llegado todos */}
+              {stage.partial && <View style={[s.trackFill, s.trackSome, { width: fillPct(stepIdx), backgroundColor: stDot + '59' }, enter(0, 'grow', { base: 500 })]} />}
+              <View style={[s.trackFill, { width: fillPct(allIdx), backgroundColor: stDot }, enter(0, 'grow', { base: 500 })]} />
+            </View>
+            {STEPS.map((step, k) => {
+              const cfg = statusConfig[step];
+              const Icon = STATUS_ICONS[step];
+              const current = k === stepIdx;
+              // hecho: todos los productos lo han pasado
+              const done = k < stepIdx && (!stage.partial || k < allIdx);
+              // lleno sin marca: todos han llegado, pero alguno sigue aquí
+              const floor = stage.partial && k === allIdx;
+              // hueco: han llegado algunos productos, no todos
+              const half = k <= stepIdx && k > allIdx;
+              const col = current || done || half || floor ? stColor : colors.textTertiary;
+              const note = current ? (half ? ' (estado actual, parcialmente)' : ' (estado actual)') : done ? ' (hecho)' : floor ? ' (todos han llegado)' : half ? ' (algunos productos)' : '';
+              return (
+                <View key={step} style={s.step} accessibilityLabel={`${cfg.label}${note}`} testID={`step-${step}`}>
+                  <View
+                    key={`${step}-${stage.status}-${stage.partial}`}
+                    style={[
+                      s.stepDot,
+                      half ? { backgroundColor: colors.surface, borderColor: stDot } : current || done || floor ? { backgroundColor: stDot, borderColor: stDot } : { backgroundColor: colors.surface, borderColor: colors.border },
+                      enter(k, 'bump', { base: 420, step: 110 }),
+                      current && pulse(stDot + '88'),
+                    ]}
+                  >
+                    {done ? <Check size={16} color={onDot} strokeWidth={3} /> : <Icon size={15} color={half ? stDot : current || floor ? onDot : colors.textTertiary} strokeWidth={2.4} />}
+                  </View>
+                  <Text style={[s.stepLabel, tiny && { fontSize: 11, letterSpacing: -0.2 }, { color: current ? col : done || half || floor ? colors.text : colors.textSecondary }, current && { fontWeight: '800' }]} numberOfLines={1}>{cfg.label}</Text>
                 </View>
-                <Text style={[s.stepLabel, tiny && { fontSize: 11, letterSpacing: -0.2 }, { color: current ? col : done ? colors.text : colors.textSecondary }, current && { fontWeight: '800' }]} numberOfLines={1}>{cfg.label}</Text>
-              </View>
-            );
-          })}
+              );
+            })}
+          </View>
+          {stage.partial && (
+            <Text style={[s.muted, { textAlign: 'center' }]} testID="stage-partial">{`${stText}: ${stageCountText(stage)}`}</Text>
+          )}
         </View>
       )}
 
@@ -580,32 +604,16 @@ export default function OrderDetailScreen() {
               {(['delivered', 'shipped', 'pending', 'none'] as ItemStatus[]).filter(k => prog[k] > 0).map(k => (
                 <View key={k} style={s.legendItem}>
                   <View style={[s.chipDot, { backgroundColor: itemTone(k, colors, isDark).dot }]} />
-                  <Text style={s.legendText}>{prog[k]} {k === 'delivered' ? (prog[k] === 1 ? 'entregado' : 'entregados') : k === 'shipped' ? (prog[k] === 1 ? 'enviado' : 'enviados') : k === 'pending' ? (prog[k] === 1 ? 'pendiente' : 'pendientes') : 'sin empezar'}</Text>
+                  <Text style={s.legendText}>{itemCountText(k, prog[k])}</Text>
                 </View>
               ))}
             </View>
           </View>
           <View style={s.segments}>
             {order.items.map((x, k) => (
-              <View key={k} style={[s.segment, { backgroundColor: itemStatusOf(x) === 'none' ? colors.fill : itemTone(itemStatusOf(x), colors, isDark).dot }, enter(k, 'grow', { base: 600, step: 90, duration: 700 })]} {...fx('tint')} />
+              <View key={k} style={[s.segment, { backgroundColor: itemSt(x) === 'none' ? colors.fill : itemTone(itemSt(x), colors, isDark).dot }, enter(k, 'grow', { base: 600, step: 90, duration: 700 })]} {...fx('tint')} />
             ))}
           </View>
-          {suggestTo && (
-            // Aviso: el estado no cambia solo; lleva al editor, donde se cambia y se confirma
-            <Pressable
-              key={suggestTo}
-              onPress={() => goEdit('pedido')}
-              style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.suggest, { backgroundColor: colors.successBg, borderColor: colors.successBorder }, hovered && { opacity: 0.85 }, enter(0, 'pop', { base: 300 })]}
-              accessibilityRole="button"
-              testID={`suggest-${suggestTo}`}
-            >
-              <Truck size={18} color={colors.success} />
-              <Text style={[s.suggestText, { color: colors.success }]}>
-                {suggestTo === 'delivered' ? 'Todos los productos están entregados. Cambia el estado del pedido a «Entregado» en el editor.' : 'Todos los productos han salido. Cambia el estado del pedido a «Enviado» en el editor.'}
-              </Text>
-              <ChevronRight size={18} color={colors.success} />
-            </Pressable>
-          )}
         </View>
       )}
     </View>,
@@ -1204,6 +1212,7 @@ function makeStyles(c: ThemeColors) {
     steps: { flexDirection: 'row', alignItems: 'flex-start', position: 'relative' },
     track: { position: 'absolute', top: 17, left: '12.5%', right: '12.5%', height: 4, borderRadius: 2, overflow: 'hidden' },
     trackFill: { height: '100%', borderRadius: 2 },
+    trackSome: { position: 'absolute', left: 0, top: 0 },
     step: { flex: 1, alignItems: 'center', gap: 8, minWidth: 0 },
     stepDot: { width: 38, height: 38, borderRadius: 19, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
     stepLabel: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
@@ -1217,8 +1226,6 @@ function makeStyles(c: ThemeColors) {
     legendText: { fontSize: 13, color: c.textSecondary, fontWeight: '600' },
     segments: { flexDirection: 'row', gap: 5, height: 10 },
     segment: { flex: 1, borderRadius: 5, ...(Platform.OS === 'web' ? ({ transformOrigin: 'left center' } as object) : {}) },
-    suggest: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1 },
-    suggestText: { flex: 1, fontSize: 14, fontWeight: '700' },
     heroClient: { fontSize: 32, lineHeight: 37, fontWeight: '800', color: c.onPrimary, letterSpacing: -0.9 },
     heroLine: { fontSize: 15, color: 'rgba(0, 42, 57, 0.78)', fontWeight: '600' },
     heroFacts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6, marginTop: 8 },

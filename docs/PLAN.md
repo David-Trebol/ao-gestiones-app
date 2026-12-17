@@ -190,6 +190,11 @@ Del plan de 47 mejoras de la auditoría (documento privado; los números 1.1, 2.
 - Con matiz: 1.3 borrador automático y 3.2 búsquedas recientes guardarían datos en el navegador (irían a Supabase o se descartan); 7.7 un solo formato de importes depende de la pregunta del punto de miles.
 - No se harán ahora: 6.2 (solo con más de 10.000 pedidos) y 6.3 (consultar sin conexión: obliga a guardar pedidos en el navegador, lo contrario de lo pedido el 17/12).
 
+## Estado del pedido por productos (aprobado el 17/12/2026)
+
+- [x] «Cada producto manda y el pedido lo resume»: estado calculado con «… parcialmente», Cancelado a mano, pedidos de antes sin cambios (`utils/orderStatus.ts`). Pruebas: `unit/orderStatus.test.ts`, `unit/analytics.test.ts`, `e2e/t34-estado-por-productos.js` y `e2e/t16-estado-productos.js`.
+- [ ] Siguiente, cuando él diga qué no le encaja: aspecto de la ficha del pedido.
+
 ## Fase 4 · Propuestas de negocio (solo con aprobación)
 
 - [ ] Fichas de clientes reutilizables (hoy el cliente se copia en cada pedido).
@@ -202,7 +207,7 @@ Del plan de 47 mejoras de la auditoría (documento privado; los números 1.1, 2.
 3. ¿Importes con punto de miles siempre?
 4. ¿Exportación a Excel con las mismas columnas y orden que su hoja actual? (pedir una hoja vacía de ejemplo)
 5. ¿Fichas de clientes? ¿Población y Vencimiento del recibo como campos?
-6. ¿«Enviado» = enviado por el fabricante o entregado al cliente?
+6. ~~¿«Enviado» = enviado por el fabricante o entregado al cliente?~~ Resuelto el 17/12/2026: el estado lo dicen sus productos (ver `docs/datos.md`, «Estados»).
 7. Al leer documentos, ¿los precios son de venta o de coste? (hoy se asume venta, con opción de cambiar en la revisión)
 8. ¿Quién más usará la app y con qué permisos?
 

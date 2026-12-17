@@ -72,22 +72,17 @@ const cut = (p, sel) => p.evaluate(s => Array.from(document.querySelectorAll(s +
     await b.close();
   }
 
-  // 4. Editor: selector de estado agrupado (una fila en 390, 3 + 2 en 320), con nombres enteros
+  // 4. Editor: el estado del pedido se ve calculado por sus productos (sin selector), entero y con el botón de cancelar
   for (const [w, h] of [[390, 844], [320, 640]]) {
     const { b, p, wait } = await start(w, h);
     await p.goto(base() + '/order-form?editOrderId=o1', { waitUntil: 'networkidle' }); await wait(2200);
-    const ids = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
-    const bx = await Promise.all(ids.map(s => box(p.getByTestId(`status-option-${s}`))));
-    const tops = bx.map(x => Math.round(x.y));
-    const widths = bx.map(x => Math.round(x.width));
-    const one = tops.every(t => t === tops[0]) && widths.every(x => Math.abs(x - widths[0]) <= 1);
-    const two = tops[0] === tops[2] && tops[3] === tops[4] && tops[3] > tops[0] && Math.abs(widths[0] - widths[2]) <= 1 && Math.abs(widths[3] - widths[4]) <= 1;
-    check(`[${w}] editor: estados ${w >= 360 ? 'en una fila, del mismo ancho' : 'en 3 + 2, cada fila del mismo ancho'}`, w >= 360 ? one : two, `${tops.join('/')} · ${widths.join('/')}`);
-    check(`[${w}] editor: ningún nombre de estado sale cortado`, (await cut(p, '[data-testid="status-selector"]')).length === 0, (await cut(p, '[data-testid="status-selector"]')).join(', '));
-    const checked = async s => p.getByTestId(`status-option-${s}`).getAttribute('aria-checked');
-    const before = await checked('delivered');
-    await p.getByRole('radio', { name: 'Procesando' }).click(); await wait(300);
-    check(`[${w}] editor: elegir «Procesando» lo marca y desmarca «Entregado»`, before === 'true' && (await checked('processing')) === 'true' && (await checked('delivered')) === 'false');
+    const bx = await box(p.getByTestId('order-stage-box'));
+    const btn = await box(p.getByTestId('order-cancel-toggle'));
+    check(`[${w}] editor: el estado calculado cabe en la pantalla`, bx.width > 0 && bx.x >= 0 && bx.x + bx.width <= w, `${Math.round(bx.x)} + ${Math.round(bx.width)}`);
+    check(`[${w}] editor: ningún texto del estado sale cortado`, (await cut(p, '[data-testid="order-stage-box"]')).length === 0, (await cut(p, '[data-testid="order-stage-box"]')).join(', '));
+    check(`[${w}] editor: «Cancelar pedido» se pulsa bien (≥ 40 px)`, btn.height >= 40, String(Math.round(btn.height)));
+    check(`[${w}] editor: dice «Entregado» y «2 entregados»`, /Entregado[\s\S]*2 entregados/.test(await p.getByTestId('order-stage-box').innerText()));
+    check(`[${w}] editor: ya no hay selector de estado`, (await p.locator('[data-testid^="status-option-"]').count()) === 0);
     await b.close();
   }
 

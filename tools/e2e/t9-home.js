@@ -36,9 +36,10 @@ const check = (n, ok, x = '') => results.push((ok ? 'OK  ' : 'FAIL') + ' ' + n +
     // abrir un pedido y volver: se conservan filtros
     await p.getByText('TPG-2026-001').first().click(); await w(1500); t = await txt();
     check(`${tag} detalle: referencia, estado y total arriba`, /Referencia \| TPG-2026-001/.test(t) && /Total con IVA/.test(t) && /Enviado/.test(t));
-    // el estado se cambia en el editor (la ficha es de solo lectura); al guardar vuelve a la ficha
+    // el estado se cambia en el editor (la ficha es de solo lectura): lo dicen sus productos; al guardar vuelve a la ficha
     await p.getByTestId('edit-order-btn').click(); await w(2500);
-    await p.getByTestId('section-pedido').getByRole('radio', { name: 'Entregado' }).click(); await w(200);
+    for (const i of [0, 1]) await p.getByTestId(`edit-item-status-${i}-delivered`).click();
+    await w(200);
     await p.getByTestId('submit-order-btn').click(); await w(1200);
     await p.getByTestId('changes-confirm').click(); await w(2500);
     check(`${tag} cambiar estado desde el editor`, mock.db.orders.find(o => o.id === 'o3').status === 'delivered' && p.url().includes('/order-detail'), p.url());

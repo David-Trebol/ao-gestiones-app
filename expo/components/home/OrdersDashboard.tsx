@@ -7,9 +7,10 @@ import { useData } from '@/contexts/DataContext';
 import { ThemeColors , SystemTint } from '@/constants/colors';
 import { panel, radius } from '@/constants/theme';
 import { fx, enter, useCountUp } from '@/constants/motion';
-import { itemProgress, itemStatusOf, itemTone } from '@/constants/itemStatus';
+import { itemCountText, itemProgress, itemTone } from '@/constants/itemStatus';
+import { effectiveItemStatus, hasItemStatuses, orderStage, orderStatusLabel } from '@/utils/orderStatus';
 import { SUPPLIER_EVENT_TINT, orderIncidents, orderSupplierNames } from '@/constants/supplierLog';
-import StatusBadge, { STATUS_ICONS, STATUS_ORDER, statusConfig } from '@/components/StatusBadge';
+import { OrderStatusBadge, STATUS_ICONS, STATUS_ORDER, statusConfig } from '@/components/StatusBadge';
 import SelectSheet, { SheetOption } from '@/components/SelectSheet';
 import { usePageLayout } from '@/components/Page';
 import type { Order, OrderStatus } from '@/types';
@@ -89,7 +90,8 @@ export default function OrdersDashboard() {
       cancelled: { n: 0, total: 0 },
     };
     for (const o of orders) {
-      const k = c[o.status] ?? c.pending;
+      // el estado que dicen sus productos («Enviado parcialmente» cuenta en Enviado)
+      const k = c[orderStage(o).status] ?? c.pending;
       k.n++;
       k.total += o.total_with_vat || 0;
     }
@@ -573,7 +575,7 @@ export function OrderTable({ orders, onOpen, showReasons }: { orders: Order[]; o
             onPress={() => onOpen(o)}
             style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [s.tr, s.trBody, enter(i, 'rise', { base: 120, step: 35 }), i > 0 && s.rowBorder, (hovered || pressed) && { backgroundColor: colors.primarySoft }, Platform.OS === 'web' && ({ cursor: 'pointer' } as object)]}
             accessibilityRole="link"
-            accessibilityLabel={`Pedido ${orderRefLabel(o)}, ${c?.nombre_empresa || 'sin cliente'}, ${it.label}, ${statusConfig[o.status].label}, ${formatCurrency(o.total_with_vat)}`}
+            accessibilityLabel={`Pedido ${orderRefLabel(o)}, ${c?.nombre_empresa || 'sin cliente'}, ${it.label}, ${orderStatusLabel(o)}, ${formatCurrency(o.total_with_vat)}`}
             testID={`order-row-${o.id}`}
           >
             <View style={[s.cClient, { gap: 3 }]}>
@@ -626,7 +628,7 @@ export function OrderTable({ orders, onOpen, showReasons }: { orders: Order[]; o
             </View>
             <View style={[s.cTotal, { gap: 4, alignItems: 'flex-end' }]}>
               <Text style={s.totalText}>{formatCurrency(o.total_with_vat)}</Text>
-              <View style={{ alignSelf: 'flex-end' }}><StatusBadge status={o.status} size="sm" /></View>
+              <View style={{ alignSelf: 'flex-end' }}><OrderStatusBadge order={o} size="sm" /></View>
               <LateLine o={o} />
             </View>
           </Pressable>
@@ -658,7 +660,7 @@ export function OrderCardItem({ order: o, onOpen, twoCols, showReasons, grouped,
         (pressed || hovered) && { backgroundColor: grouped ? colors.fill : colors.primarySoft },
       ]}
       accessibilityRole="link"
-      accessibilityLabel={`Pedido ${orderRefLabel(o)}, ${c?.nombre_empresa || 'sin cliente'}, ${it.label}, ${statusConfig[o.status].label}, ${formatCurrency(o.total_with_vat)}`}
+      accessibilityLabel={`Pedido ${orderRefLabel(o)}, ${c?.nombre_empresa || 'sin cliente'}, ${it.label}, ${orderStatusLabel(o)}, ${formatCurrency(o.total_with_vat)}`}
       testID={`order-card-${o.id}`}
       {...(grouped ? {} : fx('lift'))}
     >
@@ -666,7 +668,7 @@ export function OrderCardItem({ order: o, onOpen, twoCols, showReasons, grouped,
       {/* El cliente primero y más grande (es lo que se busca); la referencia, debajo */}
       <View style={s.oTop}>
         <Text style={s.oClient} numberOfLines={2}>{c?.nombre_empresa || 'Sin cliente'}</Text>
-        <StatusBadge status={o.status} size="sm" />
+        <OrderStatusBadge order={o} size="sm" />
       </View>
       {/* En dos líneas: una referencia manual larga no se corta con «…» */}
       <RefText o={o} style={s.oRef} yearStyle={s.refYear} lines={2} />
@@ -825,17 +827,19 @@ function makeStyles(c: ThemeColors) {
   });
 }
 
-/** Un punto de color por producto (verde enviado, amarillo pendiente, gris sin empezar) y el recuento; solo si alguno tiene estado */
+/** Un punto de color por producto (verde entregado, azul enviado, amarillo procesando, gris pendiente) y el recuento;
+ *  solo si algún producto tiene estado propio (los pedidos de antes se ven como siempre) */
 function ItemDots({ o }: { o: Order }) {
   const { colors, isDark } = useTheme();
-  const p = itemProgress(o.items ?? []);
-  if (p.total === 0 || p.out + p.pending === 0) return null;
-  const parts = [p.delivered ? `${p.delivered} entregado${p.delivered === 1 ? '' : 's'}` : '', p.shipped ? `${p.shipped} enviado${p.shipped === 1 ? '' : 's'}` : '', p.pending ? `${p.pending} pendiente${p.pending === 1 ? '' : 's'}` : ''].filter(Boolean);
+  const items = o.items ?? [];
+  const p = itemProgress(items, o.status);
+  if (p.total === 0 || !hasItemStatuses(items)) return null;
+  const parts = (['delivered', 'shipped', 'pending', 'none'] as const).filter(k => p[k] > 0).map(k => itemCountText(k, p[k]));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }} accessibilityLabel={parts.join(', ')}>
       <View style={{ flexDirection: 'row', gap: 3 }}>
-        {(o.items ?? []).slice(0, 10).map((x, k) => (
-          <View key={k} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: itemTone(itemStatusOf(x), colors, isDark).dot }} />
+        {items.slice(0, 10).map((x, k) => (
+          <View key={k} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: itemTone(effectiveItemStatus(o, x), colors, isDark).dot }} />
         ))}
       </View>
       <Text style={{ fontSize: 12.5, fontWeight: '600', color: colors.textSecondary }} numberOfLines={1}>{parts.join(' · ')}</Text>

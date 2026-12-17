@@ -10,6 +10,7 @@
  * Todo se hace en el navegador con los datos ya cargados: sin servicios externos.
  */
 import type { Manufacturer, Order, OrderStatus, Supplier } from '../types';
+import { ORDER_STATUS_LABEL, orderStatusLabel } from './orderStatus';
 
 // ------------------------------------------------------------------ normalizar
 
@@ -171,13 +172,7 @@ function snippetsOf(pairs: [Term, Field][], max = 2): Snippet[] {
 
 // ------------------------------------------------------------------ índice
 
-export const STATUS_TEXT: Record<OrderStatus, string> = {
-  pending: 'Pendiente',
-  processing: 'Procesando',
-  shipped: 'Enviado',
-  delivered: 'Entregado',
-  cancelled: 'Cancelado',
-};
+export const STATUS_TEXT: Record<OrderStatus, string> = ORDER_STATUS_LABEL;
 
 const ddmmyyyy = (iso: string | null | undefined): string => {
   if (!iso) return '';
@@ -201,7 +196,7 @@ function orderFields(o: Order, refs: Map<string, Manufacturer>, supNames: Map<st
     // el nombre que tenía al crearse, por si la referencia se renombró después
     ref && o.manufacturer_name && fold(o.manufacturer_name) !== fold(ref.name) ? mk('Referencia de pedido', o.manufacturer_name, 4) : null,
     mk('Año', o.year, 3, { shown: true }),
-    mk('Estado', STATUS_TEXT[o.status], 2, { shown: true }),
+    mk('Estado', orderStatusLabel(o), 2, { shown: true }),
     mk('Cliente', c.nombre_empresa, 8, { shown: true }),
     mk('Contacto', c.contacto, 6, { shown: true }),
     mk('Dpto.', c.departamento, 3),

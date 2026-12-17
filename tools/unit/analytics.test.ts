@@ -1,5 +1,5 @@
 // Cifras de Gráficos: solo lo entregado, mismas fórmulas que la ficha, coste y beneficio solo con coste apuntado
-import { buildAnalytics, margin, NO_SUPPLIER, orderFigures, toQuarters } from '../../expo/utils/analytics';
+import { buildAnalytics, isInProgress, isInvoiced, margin, NO_SUPPLIER, orderFigures, toQuarters } from '../../expo/utils/analytics';
 import { calculateItemTotals } from '../../expo/utils/calculations';
 let fails = 0;
 const eq = (name: string, got: unknown, exp: unknown) => {
@@ -61,5 +61,13 @@ const stored = order('9', 'delivered', 2026, '2026-11-01T10:00:00Z', [{ ...line(
 eq('usa los importes guardados de la línea', [r2(orderFigures(stored).base), r2(orderFigures(stored).total), r2(orderFigures(stored).profit)], [99.99, 120.99, 49.99]);
 const legacy = order('10', 'delivered', 2026, '2026-11-01T10:00:00Z', [{ product_name: 'Antigua', quantity: 2, total_sin_iva: 0, tpv_unitario: 50, descuento_porcentaje: 10, costo_unitario: 30, vat_percentage: 21 }], { shipping_items: [{ description: 'Envío', quantity: 1, costo_unitario: 10, total_sin_iva: 0, vat_percentage: 21 }] });
 eq('sin importes guardados: los calcula (2 × 50 − 10 % = 90; envío 10 + IVA)', [r2(orderFigures(legacy).base), r2(orderFigures(legacy).profit), r2(orderFigures(legacy).shipping)], [90, 30, 12.1]);
+
+// Facturado = entregado del todo (17/12/2026): lo dicen sus productos; «Entregado parcialmente» sigue en curso
+const it = (s?: string) => ({ product_name: 'P', quantity: 1, ...(s ? { item_status: s } : {}) });
+eq('facturado: pedido de antes, entregado y sin estado en sus productos', isInvoiced({ status: 'delivered', items: [it(), it()] } as never), true);
+eq('facturado: 2 de 2 entregados', isInvoiced({ status: 'delivered', items: [it('delivered'), it('delivered')] } as never), true);
+eq('no facturado: 3 de 4 entregados (sigue en curso)', [isInvoiced({ status: 'delivered', items: [it('delivered'), it('delivered'), it('delivered'), it('shipped')] } as never), isInProgress({ status: 'delivered', items: [it('delivered'), it('delivered'), it('delivered'), it('shipped')] } as never)], [false, true]);
+eq('no facturado: guardado «Entregado» pero su producto solo enviado', isInvoiced({ status: 'delivered', items: [it('shipped')] } as never), false);
+eq('cancelado: ni facturado ni en curso', [isInvoiced({ status: 'cancelled', items: [it('delivered')] } as never), isInProgress({ status: 'cancelled', items: [it('delivered')] } as never)], [false, false]);
 
 process.exit(fails ? 1 : 0);

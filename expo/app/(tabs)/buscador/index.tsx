@@ -4,7 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowRight, Building2, CalendarDays, ChevronRight, Factory, FolderOpen, Package, Search, Tags, X } from 'lucide-react-native';
 import { PageHeader, usePageLayout } from '@/components/Page';
 import { TintChip } from '@/components/AppNav';
-import StatusBadge from '@/components/StatusBadge';
+import { OrderStatusBadge } from '@/components/StatusBadge';
 import { canvas, heroFill, panel, webInputReset } from '@/constants/theme';
 import { FOCUS_SEARCH_EVENT } from '@/constants/navigation';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -177,7 +177,7 @@ export default function SearchScreen() {
                 </Text>
               )}
             </Text>
-            <StatusBadge status={o.status} size="sm" />
+            <OrderStatusBadge order={o} size="sm" />
           </View>
           {narrow && !!contact && (
             // móvil: el contacto en su línea, para que no se corte al final de la del cliente

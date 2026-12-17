@@ -1,5 +1,6 @@
 import type { Order, OrderStatus } from '@/types';
 import { orderIncidents } from '@/constants/supplierLog';
+import { isOrderOpen, orderStage, stageLabel } from '@/utils/orderStatus';
 
 export type SortKey = 'created_desc' | 'created_asc' | 'updated_desc' | 'expected_asc' | 'amount_desc' | 'amount_asc';
 export type PeriodKey = 'all' | '7' | '30' | '90' | 'year';
@@ -91,7 +92,8 @@ function daysBetween(fromISO: string, toISO: string): number {
 }
 
 export function isOpen(o: Order): boolean {
-  return o.status !== 'delivered' && o.status !== 'cancelled';
+  // abierto: ni cancelado ni entregado del todo («Entregado parcialmente» sigue abierto)
+  return isOrderOpen(o);
 }
 
 /** Días de retraso respecto a la fecha prevista (0 = vence hoy, null = sin fecha o cerrado o aún no vence) */
@@ -114,9 +116,9 @@ export function attentionReasons(o: Order, now = Date.now()): string[] {
   const late = overdueDays(o, now);
   if (late !== null) out.push(late === 0 ? `Fecha prevista hoy (${formatISODate(o.expected_date)})` : `Retrasado ${late} día${late === 1 ? '' : 's'} (previsto ${formatISODate(o.expected_date)})`);
   const idle = Math.floor((now - new Date(o.updated_at || o.created_at).getTime()) / DAY);
-  if (o.status === 'pending' && idle > ATTENTION_RULES.pendingDays) out.push(`Pendiente sin cambios hace ${idle} días`);
-  if ((o.status === 'processing' || o.status === 'shipped') && idle > ATTENTION_RULES.activeDays)
-    out.push(`${o.status === 'processing' ? 'Procesando' : 'Enviado'} sin cambios hace ${idle} días`);
+  const st = orderStage(o);
+  if (st.status === 'pending' && idle > ATTENTION_RULES.pendingDays) out.push(`Pendiente sin cambios hace ${idle} días`);
+  if (st.status !== 'pending' && idle > ATTENTION_RULES.activeDays) out.push(`${stageLabel(st)} sin cambios hace ${idle} días`);
   if (!o.customer?.nombre_empresa?.trim()) out.push('Sin cliente');
   if (!(o.total_with_vat > 0)) out.push('Importe 0 €');
   return out;
@@ -143,7 +145,7 @@ export function filterOrders(orders: Order[], f: OrderFilters, now = Date.now())
     } else if (f.status === 'overdue') {
       const late = overdueDays(o, now);
       if (late === null || late === 0) return false;
-    } else if (f.status !== 'all' && o.status !== f.status) return false;
+    } else if (f.status !== 'all' && orderStage(o).status !== f.status) return false;
     if (f.manufacturerId && o.manufacturer_id !== f.manufacturerId) return false;
     if (f.owner && (f.owner === '__none' ? !!o.owner?.trim() : o.owner?.trim() !== f.owner)) return false;
     if (f.year && String(o.year) !== f.year) return false;

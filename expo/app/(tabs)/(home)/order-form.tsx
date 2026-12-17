@@ -28,7 +28,7 @@ import EditLockScreen from '@/components/editor/EditLockScreen';
 import Button from '@/components/Button';
 import { plural } from '@/utils/text';
 import { readTypedNumber } from '@/utils/numbers';
-import { OrderFormData, OrderFormItem, ShippingFormItem, OrderStatus, Customer, DELIVERY_KEYS, type ItemStatus, type OrderDocKind, type OrderDocument, type OrderHistoryEntry, type OrderItem } from '@/types';
+import { OrderFormData, OrderFormItem, ShippingFormItem, OrderStatus, Customer, DELIVERY_KEYS, type ItemStatus, type OrderDocKind, type OrderDocument, type OrderHistoryEntry } from '@/types';
 import { calculateItemTotals, calculateShippingTotals, formatCurrency, generateId } from '@/utils/calculations';
 import * as Haptics from 'expo-haptics';
 import * as DocumentPicker from 'expo-document-picker';
@@ -37,14 +37,15 @@ import DocumentReview from '@/components/DocumentReview';
 import DateField from '@/components/DateField';
 import ManualRefField from '@/components/ManualRefField';
 import ItemTrackingEditor, { type TrackingPatch } from '@/components/editor/ItemTrackingEditor';
-import StatusSelector from '@/components/editor/StatusSelector';
+import OrderStageBox from '@/components/editor/OrderStageBox';
+import { stageFromItems, statusToSave, type OrderStage } from '@/utils/orderStatus';
 import { FilesList, FilesPanel, FileViewerModal, type FileEntry } from '@/components/editor/OrderFiles';
 import ChangesReview from '@/components/editor/ChangesReview';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
 import { diffOrder, formFingerprint, type ChangeLine } from '@/utils/orderDiff';
 import { orderToFormData, type EditSection } from '@/utils/orderForm';
 import { historyDate, useOrderHistory } from '@/hooks/useOrderHistory';
-import { ITEM_STATUS_HINT, ITEM_STATUS_LABEL, ITEM_STATUS_ORDER, itemProgress, itemStatusOf } from '@/constants/itemStatus';
+import { ITEM_STATUS_HINT, ITEM_STATUS_LABEL, ITEM_STATUS_ORDER, itemStatusOf } from '@/constants/itemStatus';
 import { DOC_ACCEPT, DOC_MAX_BYTES, guessDocKind, mimeOf, prepareForUpload, uploadOrderDocument, type PendingDocument } from '@/utils/orderDocuments';
 import { manualRefOwner, nextManualRef, normalizeManualRef, orderRefLabel } from '@/utils/references';
 import { useAuth } from '@/contexts/AuthContext';
@@ -55,14 +56,6 @@ import type { ParsedDoc, ReadResult } from '@/utils/docread/types';
 
 /** Parte del editor a la que se llega desde un «Editar» de la ficha (se abre, se enseña y se resalta un momento) */
 const SectionFocus = createContext<string | null>(null);
-
-const STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
-  { value: 'pending', label: 'Pendiente' },
-  { value: 'processing', label: 'Procesando' },
-  { value: 'shipped', label: 'Enviado' },
-  { value: 'delivered', label: 'Entregado' },
-  { value: 'cancelled', label: 'Cancelado' },
-];
 
 const emptyCustomer: Customer = {
   nombre_empresa: '',
@@ -238,7 +231,6 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
 
   const [selectedManufacturerIndex, setSelectedManufacturerIndex] = useState<number>(-1);
   const [mfSheetOpen, setMfSheetOpen] = useState(false);
-  const [selectedStatusIndex, setSelectedStatusIndex] = useState<number>(0);
   const [scan, setScan] = useState<{ step: string; fraction?: number; fileName: string } | null>(null);
   const isExtracting = !!scan;
   const [scanError, setScanError] = useState<string | null>(null);
@@ -304,8 +296,6 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
       setShowDelivery(DELIVERY_KEYS.some(k => !!initial.customer?.[k]?.trim()));
       const mIdx = manufacturers.findIndex(m => m.id === initial.manufacturer_id);
       setSelectedManufacturerIndex(mIdx);
-      const sIdx = STATUS_OPTIONS.findIndex(s => s.value === initial.status);
-      setSelectedStatusIndex(sIdx >= 0 ? sIdx : 0);
     } else if (initialPrintRef.current === null) {
       initialPrintRef.current = formFingerprint(formRef.current);
     }
@@ -503,9 +493,17 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
     setFormData(prev => ({ ...prev, manufacturer_id: manufacturers[index]?.id || '' }));
   }, [manufacturers]);
 
-  const selectStatus = useCallback((index: number) => {
-    setSelectedStatusIndex(index);
-    setFormData(prev => ({ ...prev, status: STATUS_OPTIONS[index].value }));
+  // Cancelar el pedido o quitar la cancelación: al quitarla, vuelve lo que dicen sus productos
+  // (y, en un pedido sin productos, el estado que tenía antes de cancelarlo)
+  const beforeCancelRef = useRef<OrderStatus>('pending');
+  const toggleCancel = useCallback(() => {
+    const now = formRef.current.status;
+    if (now === 'cancelled') {
+      setFormData(prev => ({ ...prev, status: statusToSave(beforeCancelRef.current, prev.items) }));
+    } else {
+      beforeCancelRef.current = now;
+      setFormData(prev => ({ ...prev, status: 'cancelled' }));
+    }
   }, []);
 
   // «Estado de todos»: el mismo estado para todos los productos a la vez (como antes en la ficha)
@@ -664,7 +662,13 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
     orders.forEach(o => o.owner?.trim() && names.add(o.owner.trim()));
     return Array.from(names).sort((a, b) => a.localeCompare(b, 'es'));
   }, [users, currentUser, orders]);
-  const expectedLate = !!formData.expected_date && formData.expected_date < todayISO() && formData.status !== 'delivered' && formData.status !== 'cancelled';
+  // Estado del pedido: lo dicen sus productos (utils/orderStatus.ts); aquí solo se cancela o se quita la cancelación
+  const formStage: OrderStage = formData.status === 'cancelled'
+    ? { status: 'cancelled', partial: false, done: 0, total: formData.items.length }
+    : stageFromItems(formData.items) ?? { status: formData.status, partial: false, done: 0, total: 0 };
+  // abierto: ni cancelado ni entregado del todo (un pedido «Entregado parcialmente» puede ir con retraso)
+  const formStageOpen = formStage.status !== 'cancelled' && !(formStage.status === 'delivered' && !formStage.partial);
+  const expectedLate = !!formData.expected_date && formData.expected_date < todayISO() && formStageOpen;
 
   // Autocompletar cliente con pedidos anteriores
   const [empresaFocused, setEmpresaFocused] = useState(false);
@@ -846,14 +850,6 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
   const formColW = (split ? Math.min(980, areaW - panelWidth - pad) : Math.min(PAGE_MAX, areaW)) - pad * 2;
   const cardWide = (wideForm ? ((formColW - 20) * 1.9) / 2.9 : formColW) >= 820;
   const bigScanVisible = DOC_READ_SUPPORTED && !editingOrder && !scan && fileEntries.length === 0;
-  // Propuesta (no se cambia sola): todos los productos entregados → pedido «Entregado»; todos han salido → «Enviado»
-  const formProg = itemProgress(formData.items as unknown as OrderItem[]);
-  const statusSuggest: OrderStatus | null =
-    formProg.total > 0 && formProg.delivered === formProg.total && formData.status !== 'delivered' && formData.status !== 'cancelled'
-      ? 'delivered'
-      : formProg.total > 0 && formProg.out === formProg.total && (formData.status === 'pending' || formData.status === 'processing')
-        ? 'shipped'
-        : null;
 
   const filesSection = (
     <FormSection
@@ -1098,23 +1094,8 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                   {refCode ? `Vuestra referencia: ${refCode}- y el número. El año va aparte. Si la dejas vacía, se usa la automática (${refCode}-${formData.year}-…).` : 'Elige la referencia de pedido para numerar el pedido.'}
                 </Text>
 
-                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
-                  Estado <Text style={{ color: colors.error }}>*</Text>
-                </Text>
-                <StatusSelector options={STATUS_OPTIONS} selected={selectedStatusIndex} onSelect={selectStatus} />
-                {statusSuggest && (
-                  <Pressable
-                    onPress={() => selectStatus(STATUS_OPTIONS.findIndex(o => o.value === statusSuggest))}
-                    style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.statusHint, { backgroundColor: colors.successBg, borderColor: colors.successBorder }, hovered && { opacity: 0.85 }]}
-                    accessibilityRole="button"
-                    testID={`edit-suggest-${statusSuggest}`}
-                  >
-                    <Truck size={18} color={colors.success} />
-                    <Text style={[styles.statusHintText, { color: colors.success }]}>
-                      {statusSuggest === 'delivered' ? 'Todos los productos están entregados: marcar el pedido como «Entregado»' : 'Todos los productos han salido: marcar el pedido como «Enviado»'}
-                    </Text>
-                  </Pressable>
-                )}
+                <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>Estado</Text>
+                <OrderStageBox stage={formStage} onToggleCancel={toggleCancel} />
               </FormSection>
             );
 
@@ -1907,8 +1888,6 @@ const styles = StyleSheet.create({
   legend: { fontSize: 13, marginBottom: 12, paddingHorizontal: 4 },
   restoreBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, marginBottom: 14 },
   restoreText: { flex: 1, minWidth: 0, fontSize: 14.5, lineHeight: 21 },
-  statusHint: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, marginTop: 12 },
-  statusHintText: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '700' as const },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
   chipSmall: { minHeight: 32, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center' },

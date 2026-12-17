@@ -5,14 +5,7 @@
  */
 import { Platform } from 'react-native';
 import type { Manufacturer, Order } from '@/types';
-
-const STATUS: Record<string, string> = {
-  pending: 'Pendiente',
-  processing: 'Procesando',
-  shipped: 'Enviado',
-  delivered: 'Entregado',
-  cancelled: 'Cancelado',
-};
+import { orderStatusLabel } from '@/utils/orderStatus';
 
 const day = (iso?: string | null) => {
   if (!iso) return '';
@@ -33,7 +26,7 @@ export async function exportOrdersToExcel(orders: Order[], manufacturers: Manufa
     return {
       Referencia: o.reference_number,
       'Ref. manual': o.custom_reference || '',
-      Estado: STATUS[o.status] ?? o.status,
+      Estado: orderStatusLabel(o),
       Fabricante: o.manufacturer_name,
       'Código fab.': o.manufacturer_code,
       Año: o.year,

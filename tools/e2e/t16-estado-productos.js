@@ -1,6 +1,6 @@
-// Estado de cada producto (sin empezar / pendiente / enviado / entregado): se cambia en el editor (también «Estado de todos»),
-// se guarda sin tocar importes y la ficha lo enseña con su color; propuestas de estado del pedido; la copia empieza sin estados;
-// la lista lo muestra. Además: barra de progreso y animaciones.
+// Estado de cada producto (pendiente / procesando / enviado / entregado): se cambia en el editor (también «Estado de todos»),
+// se guarda sin tocar importes y la ficha lo enseña con su color; el estado del pedido lo dicen sus productos («Enviado»,
+// «Entregado parcialmente»…) y solo se cancela a mano; la copia empieza sin estados; la lista lo muestra. Además: barra de progreso y animaciones.
 const { chromium } = require('playwright');
 const { createMock, PASSWORD } = require('./mock');
 const { seed } = require('./seed');
@@ -54,40 +54,59 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} $
     await edit();
     await p.getByTestId('edit-item-status-1-none').click(); await wt(200);
     await save();
-    check(`[${tag}] «Sin empezar» quita el estado`, o1().items[1].item_status === undefined, String(o1().items[1].item_status));
+    check(`[${tag}] «Pendiente» quita el estado`, o1().items[1].item_status === undefined, String(o1().items[1].item_status));
     // «Estado de todos» en el editor (o1 tiene 2 productos)
     await edit();
     await p.getByTestId('edit-items-status-all').click(); await wt(600);
-    check(`[${tag}] «Estado de todos» abre las 4 opciones`, (await Promise.all(['Sin empezar', 'Pendiente', 'Enviado', 'Entregado'].map(l => p.getByText(l, { exact: true }).last().isVisible()))).every(Boolean));
+    check(`[${tag}] «Estado de todos» abre las 4 opciones`, (await Promise.all(['Pendiente', 'Procesando', 'Enviado', 'Entregado'].map(l => p.getByText(l, { exact: true }).last().isVisible()))).every(Boolean));
     await p.getByText('Enviado', { exact: true }).last().click(); await wt(500);
     await save();
     check(`[${tag}] «Estado de todos» marca todos los productos`, o1().items.every(x => x.item_status === 'shipped'), JSON.stringify(o1().items.map(x => x.item_status)));
-    // Propuesta de estado del pedido: la ficha avisa y lleva al editor; allí se marca y se guarda
+    // El estado del pedido lo dicen sus productos: se calcula al marcarlos y se guarda solo
+    const stageText = async () => (await p.getByTestId('order-stage-label').innerText()).trim();
     const target = mock.db.orders.find(o => (o.status === 'pending' || o.status === 'processing') && o.items.length > 0);
     const tgt = () => mock.db.orders.find(o => o.id === target.id);
     await edit(target.id);
+    check(`[${tag}] el editor enseña el estado calculado, sin selector`, await p.getByTestId('order-stage-box').isVisible() && (await p.locator('[data-testid^="status-option-"]').count()) === 0);
     for (let i = 0; i < target.items.length; i++) await p.getByTestId(`edit-item-status-${i}-shipped`).click();
-    check(`[${tag}] el editor propone «Enviado» si todos han salido`, await p.getByTestId('edit-suggest-shipped').isVisible());
+    await wt(200);
+    check(`[${tag}] todos enviados → «Enviado»`, (await stageText()) === 'Enviado', await stageText());
     await save();
+    check(`[${tag}] … y se guarda solo`, tgt().status === 'shipped', tgt().status);
     await p.goto(base + '/order-detail?orderId=' + target.id, { waitUntil: 'networkidle' }); await wt(2500);
-    check(`[${tag}] la ficha avisa de que todos han salido sin cambiar el estado`, await p.getByTestId('suggest-shipped').isVisible() && tgt().status === target.status);
-    await p.getByTestId('suggest-shipped').click(); await wt(2800);
-    check(`[${tag}] el aviso lleva al editor, a «Pedido»`, /section=pedido/.test(p.url()) && await p.getByTestId('edit-suggest-shipped').isVisible(), p.url());
-    await p.getByTestId('edit-suggest-shipped').click(); await wt(300);
+    check(`[${tag}] la ficha dice «Enviado» y ya no hay aviso`, (await p.getByTestId('order-status').innerText()).includes('Enviado') && (await p.locator('[data-testid^="suggest-"]').count()) === 0);
+    // parcialmente: uno de dos entregado
+    const two = mock.db.orders.find(o => o.status !== 'cancelled' && o.items.length >= 2 && o.id !== 'o1');
+    const tw = () => mock.db.orders.find(o => o.id === two.id);
+    await edit(two.id);
+    await p.getByTestId('edit-item-status-0-delivered').click(); await p.getByTestId('edit-item-status-1-shipped').click(); await wt(200);
+    check(`[${tag}] 1 de 2 entregados → «Entregado parcialmente»`, (await stageText()) === 'Entregado parcialmente', await stageText());
+    check(`[${tag}] … con el recuento`, (await p.getByTestId('order-stage-box').innerText()).includes('1 de 2 entregados'));
     await save();
-    check(`[${tag}] la propuesta cambia el estado del pedido al guardar`, tgt().status === 'shipped', tgt().status);
-    await edit(target.id);
-    for (let i = 0; i < target.items.length; i++) await p.getByTestId(`edit-item-status-${i}-delivered`).click();
-    check(`[${tag}] con todo entregado propone «Entregado»`, await p.getByTestId('edit-suggest-delivered').isVisible());
-    await p.getByTestId('edit-suggest-delivered').click(); await wt(300);
+    check(`[${tag}] se guarda la etapa (Entregado) sin «parcialmente»`, tw().status === 'delivered', tw().status);
+    await p.goto(base + '/order-detail?orderId=' + two.id, { waitUntil: 'networkidle' }); await wt(2500);
+    check(`[${tag}] la ficha dice «Entregado parcialmente»`, (await p.getByTestId('order-status').innerText()).includes('Entregado parcialmente'));
+    check(`[${tag}] el paso «Entregado» va a medias`, /parcialmente/.test(await p.getByTestId('step-delivered').getAttribute('aria-label') || '') && await p.getByTestId('stage-partial').isVisible());
+    check(`[${tag}] la cifra «Productos» dice 1 de 2 entregados`, /1 de 2[\s\S]*entregado/.test(await p.getByTestId('kpi-Productos').innerText()), await p.getByTestId('kpi-Productos').innerText());
+    // cancelar y quitar la cancelación
+    await edit(two.id);
+    await p.getByTestId('order-cancel-toggle').click(); await wt(200);
+    check(`[${tag}] «Cancelar pedido» lo pone en Cancelado`, (await stageText()) === 'Cancelado');
     await save();
-    check(`[${tag}] … y se guarda`, tgt().status === 'delivered', tgt().status);
+    check(`[${tag}] … y se guarda Cancelado`, tw().status === 'cancelled', tw().status);
+    await edit(two.id);
+    await p.getByTestId('order-cancel-toggle').click(); await wt(200);
+    check(`[${tag}] al quitar la cancelación vuelve lo que dicen sus productos`, (await stageText()) === 'Entregado parcialmente', await stageText());
+    await p.getByTestId('edit-item-status-1-delivered').click(); await wt(200);
+    check(`[${tag}] 2 de 2 entregados → «Entregado»`, (await stageText()) === 'Entregado', await stageText());
+    await save();
+    check(`[${tag}] … y se guarda Entregado`, tw().status === 'delivered', tw().status);
     // En la ficha, los pasos ya no cambian el estado
     await p.goto(base + '/order-detail?orderId=' + target.id, { waitUntil: 'networkidle' }); await wt(2200);
     // (en el centro de la pantalla: en móvil, abajo está la barra de pestañas)
     await p.getByTestId('step-pending').evaluate(e => e.scrollIntoView({ block: 'center' })); await wt(400);
     await p.getByTestId('step-pending').click({ force: true }); await wt(800);
-    check(`[${tag}] pulsar un paso de la ficha no cambia el estado`, tgt().status === 'delivered');
+    check(`[${tag}] pulsar un paso de la ficha no cambia el estado`, tgt().status === 'shipped', tgt().status);
     // copia sin estados (Duplicar está en el menú «…»)
     const n0 = mock.db.orders.length;
     await p.getByTestId('more-actions-btn').click(); await wt(600);

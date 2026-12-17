@@ -2,12 +2,12 @@
  * Resumen de lo que cambia al guardar un pedido en el editor: se enseña antes de guardar
  * para que nada cambie sin querer («Estado: Pendiente → Enviado»).
  */
-import type { Customer, Manufacturer, Order, OrderDocument, OrderFormData, OrderFormItem, ShippingFormItem, SupplierEvent } from '@/types';
+import type { Customer, ItemStatus, Manufacturer, Order, OrderDocument, OrderFormData, OrderFormItem, ShippingFormItem, SupplierEvent } from '@/types';
 import { calculateItemTotals, calculateShippingTotals, formatCurrency } from '@/utils/calculations';
 import { formatISODate } from '@/utils/orderFilters';
 import { ITEM_STATUS_LABEL } from '@/constants/itemStatus';
 import { SUPPLIER_EVENT_LABEL, dmy } from '@/constants/supplierLog';
-import { statusConfig } from '@/components/StatusBadge';
+import { effectiveItemStatus, orderStatusLabel, stageLabel, statusToSave, stageFromItems } from '@/utils/orderStatus';
 import { DOC_KIND_LABEL } from '@/utils/orderDocuments';
 
 export interface ChangeLine {
@@ -57,7 +57,7 @@ const CUSTOMER_LABELS: [keyof Customer, string, string][] = [
 const itemName = (it: { product_name?: string; quantity?: number }) => `${Number(it.quantity) || 0}× ${(it.product_name || '').trim() || 'Sin nombre'}`;
 const logText = (e: SupplierEvent) => `${SUPPLIER_EVENT_LABEL[e.type]} ${dmy(e.date)}${e.note ? ` (${e.note})` : ''}`;
 
-function diffItem(out: ChangeLine[], n: number, a: OrderFormItem, b: OrderFormItem) {
+function diffItem(out: ChangeLine[], n: number, a: OrderFormItem, b: OrderFormItem, aStatus: ItemStatus) {
   const sec = `Producto ${n}`;
   const add = (label: string, x: string, y: string) => {
     if (x !== y) out.push({ section: sec, label, before: x, after: y });
@@ -69,7 +69,7 @@ function diffItem(out: ChangeLine[], n: number, a: OrderFormItem, b: OrderFormIt
   add('Descuento', pct(a.descuento_porcentaje), pct(b.descuento_porcentaje));
   add('IVA', pct(a.vat_percentage), pct(b.vat_percentage));
   add('Coste ud.', money(a.costo_unitario), money(b.costo_unitario));
-  add('Estado del producto', ITEM_STATUS_LABEL[a.item_status ?? 'none'], ITEM_STATUS_LABEL[b.item_status ?? 'none']);
+  add('Estado del producto', ITEM_STATUS_LABEL[aStatus], ITEM_STATUS_LABEL[b.item_status ?? 'none']);
   add('Fabricante', txt(a.supplier_name), txt(b.supplier_name));
   const before = new Map((a.supplier_log ?? []).map(e => [e.id, e]));
   const after = new Map((b.supplier_log ?? []).map(e => [e.id, e]));
@@ -107,7 +107,9 @@ export function diffOrder(
     out.push({ section: 'Pedido', label: 'Referencia de pedido', before: `${before.manufacturer_name} (${before.manufacturer_code})`, after: mf ? `${mf.name} (${mf.code})` : EMPTY });
   }
   push('Pedido', 'Año', String(before.year), String(after.year));
-  push('Pedido', 'Estado', statusConfig[before.status]?.label ?? before.status, statusConfig[after.status]?.label ?? after.status);
+  // el estado que dicen los productos, antes y después («Enviado» → «Entregado parcialmente»)
+  const afterStage = after.status === 'cancelled' ? null : stageFromItems(after.items);
+  push('Pedido', 'Estado', orderStatusLabel(before), afterStage ? stageLabel(afterStage) : orderStatusLabel({ status: statusToSave(after.status, after.items) }));
   push('Pedido', 'Referencia', txt(before.custom_reference), txt(after.custom_reference));
 
   // Cliente, entrega, documentos y condiciones
@@ -120,7 +122,8 @@ export function diffOrder(
     const b = after.items[i];
     if (a && !b) out.push({ section: `Producto ${i + 1}`, label: 'Producto quitado', before: `${itemName(a)} · ${money(a.valor_sin_iva)}`, after: EMPTY });
     else if (!a && b) out.push({ section: `Producto ${i + 1}`, label: 'Producto nuevo', before: EMPTY, after: `${itemName(b)} · ${money(calculateItemTotals(b).valor_sin_iva)}` });
-    else if (a && b) diffItem(out, i + 1, a, b);
+    // el estado de antes, como se veía (en los pedidos de antes, el del pedido)
+    else if (a && b) diffItem(out, i + 1, a, b, effectiveItemStatus(before, a));
   }
 
   // Envío

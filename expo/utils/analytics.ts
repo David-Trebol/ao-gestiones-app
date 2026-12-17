@@ -1,17 +1,19 @@
 import type { Order, OrderItem } from '@/types';
 import { calculateItemTotals, calculateShippingTotals } from './calculations';
+import { isFullyDelivered, isOrderOpen } from './orderStatus';
 
 /**
  * Cifras de la sección Gráficos (solo administradores).
  *
- * - Cuenta como facturado **solo lo entregado** (decisión del propietario, 16/12/2026).
+ * - Cuenta como facturado **solo lo entregado** (decisión del propietario, 16/12/2026), y desde el 17/12/2026
+ *   solo lo entregado del todo: un pedido «Entregado parcialmente» sigue en curso (`utils/orderStatus.ts`).
  * - Los importes salen de las mismas fórmulas que la ficha (`calculateItemTotals`, `calculateShippingTotals`).
  * - Coste y beneficio solo de los productos que tienen apuntado su coste: un producto sin coste no se cuenta
  *   como beneficio entero (se avisa aparte de cuánta venta no tiene coste).
  */
 
-export const isInvoiced = (o: Pick<Order, 'status'>) => o.status === 'delivered';
-export const isInProgress = (o: Pick<Order, 'status'>) => o.status === 'pending' || o.status === 'processing' || o.status === 'shipped';
+export const isInvoiced = (o: Pick<Order, 'status' | 'items'>) => isFullyDelivered(o);
+export const isInProgress = (o: Pick<Order, 'status' | 'items'>) => isOrderOpen(o);
 
 export interface Figures {
   /** pedidos distintos */

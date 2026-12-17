@@ -8,6 +8,7 @@ import { STATUS_ORDER, statusConfig } from '@/components/StatusBadge';
 import { STATUS_TINT } from '@/components/home/OrdersDashboard';
 import { formatCurrency, formatDate } from '@/utils/calculations';
 import type { Order } from '@/types';
+import { orderStage } from '@/utils/orderStatus';
 
 interface Props {
   /** «year»: el año en grande; «manufacturer»: código en un cuadrado naranja y el nombre */
@@ -34,7 +35,7 @@ export default function FolderTile({ kind, title, code, orders, extraLabel, extr
     let amount = 0;
     let last = '';
     for (const o of orders) {
-      counts[o.status] += 1;
+      counts[orderStage(o).status] += 1;
       if (o.status !== 'cancelled') amount += o.total_with_vat;
       if (o.created_at > last) last = o.created_at;
     }

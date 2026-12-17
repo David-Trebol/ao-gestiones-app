@@ -134,6 +134,19 @@ Pidió «aprovecha a Codex y haz una auditoría funcional, visual y de bugs, de 
   - Editor: el estado se elige en un selector agrupado, con las 5 opciones del mismo ancho y el color de cada estado (en 320 px, 3 + 2).
   - Gráficos: cada periodo ocupa como mucho 120 px; con uno o dos meses el gráfico ya no es una barra suelta en un recuadro enorme.
 
+## 17/12/2026 · Estado del pedido por productos
+
+Explicó que un pedido no cabe en un solo estado: «cada producto es de su padre y de su madre» (uno se pide a un fabricante, otro ya está pagado, otro entregado). Su sentido de los estados: Pendiente = no se ha hecho nada; Procesando = ya se ha pedido al fabricante; Enviado = enviado; Entregado = el cierre final.
+- Eligió la propuesta «cada producto manda y el pedido lo resume», con estados parciales: «si hay 3 de 4 enviados, enviado parcialmente; 3 entregados de 4, entregado parcialmente; 2 de 2 entregados, entregado (no "entregado completamente")».
+- Hecho (`utils/orderStatus.ts`; detalle en `docs/datos.md`, «Estados»):
+  - Cada producto se marca en el editor: Pendiente, Procesando, Enviado o Entregado (antes «Sin empezar», «Pendiente»…). El registro con el fabricante (pedido, pendiente de pago, pagado, recibido) sigue igual, por producto.
+  - El estado del pedido ya no se elige: lo dicen sus productos. En el editor se ve calculado, con su recuento («3 de 4 enviados»), y solo hay un botón «Cancelar pedido» / «Quitar la cancelación».
+  - Lista, Buscador, ficha, Excel e historial de cambios dicen «Enviado parcialmente», «Entregado parcialmente»…; la insignia parcial lleva el borde discontinuo y, en la ficha, el paso va a medias con su recuento.
+  - Pedidos de antes, sin estado en ningún producto: se ven igual que antes (sus productos siguen el estado del pedido). No se ha cambiado ningún dato guardado.
+  - Contadores y filtro por estado: lo parcial cuenta en su etapa («Entregado parcialmente» en Entregado). Gráficos: facturado solo lo entregado del todo.
+  - Fuera los avisos «Todos los productos han salido, cambia el estado…», que ya no hacen falta.
+- No hecho (se propone si hace falta): cancelar un producto suelto (cambiaría importes) y que apuntar «Pedido» en el registro del fabricante pase el producto a Procesando solo.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |
@@ -143,7 +156,7 @@ Pidió «aprovecha a Codex y haz una auditoría funcional, visual y de bugs, de 
 | Pausa de Supabase | Llamada a `keepalive()` cada 3 días con GitHub Actions (no plan Pro) |
 | Archivos adjuntos | Se guardan reducidos en Supabase (fotos y PDF de más de 600 KB); un PDF digital ligero, tal cual. Nunca en el navegador |
 | Facturación total | Sin pedidos cancelados |
-| Gráficos | Solo administradores; facturado = solo entregados; por referencia de pedido y por fabricante |
+| Gráficos | Solo administradores; facturado = solo entregados del todo; por referencia de pedido y por fabricante |
 | Búsqueda | Una sola pestaña «Buscador» para todo; sin buscadores en cada pantalla |
 | Edición simultánea | Bloqueo: un pedido lo edita una persona a la vez |
 | Copia automática | A Google Drive, con un correo de aviso cada semana (resultado, sin datos de clientes). No por correo con la copia adjunta: los archivos no caben y es menos seguro. Confirmado el 17/12/2026 |
@@ -154,10 +167,11 @@ Pidió «aprovecha a Codex y haz una auditoría funcional, visual y de bugs, de 
 | Palabra «Referencia» | Se deja como está |
 | Proyecto TaskFlow | Pausado para dejar sitio a AO Gestiones (plan gratis: 2 activos) |
 | Mejoras de la auditoría | Por pasos: cada uno se publica y lo ve él antes de empezar el siguiente |
+| Estado del pedido | Lo dicen sus productos (Pendiente → Procesando → Enviado → Entregado, con «… parcialmente»); solo Cancelado se pone a mano. Decidido el 17/12/2026 |
 
 ## Decisiones que siguen abiertas
 
-Ver la lista al final de `docs/PLAN.md` (vista «Por año», punto de miles, columnas del Excel exportado, fichas de clientes, Población y Vencimiento del recibo, significado de «Enviado», precios de venta o coste al leer documentos, otros usuarios y permisos). Además:
+Ver la lista al final de `docs/PLAN.md` (vista «Por año», punto de miles, columnas del Excel exportado, fichas de clientes, Población y Vencimiento del recibo, precios de venta o coste al leer documentos, otros usuarios y permisos). Además:
 - Comprobar en Supabase Auth el Site URL del correo de recuperar contraseña y activar la protección de contraseñas filtradas (lo tiene que hacer él en el panel o aprobarlo).
 - Probar en un iPhone real.
 

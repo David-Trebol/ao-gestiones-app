@@ -1,22 +1,26 @@
 import type { Order, OrderFormData } from '@/types';
+import { statusToSave, withEffectiveItemStatus } from '@/utils/orderStatus';
 
 /**
  * Datos de un pedido guardado tal como los usa el editor.
  * Sirve para abrir el editor, para comparar versiones del historial y para restaurar una versión anterior.
  */
 export function orderToFormData(order: Order): OrderFormData {
+  // pedidos de antes, sin estado en ningún producto: sus productos toman el del pedido (se ven igual que en la ficha)
+  const items = withEffectiveItemStatus(order.status, order.items ?? []);
   return {
     customer: { ...order.customer },
     manufacturer_id: order.manufacturer_id,
     year: order.year,
-    status: order.status,
+    // el que dicen sus productos (Cancelado se queda): así cancelar y quitar la cancelación no deja cambios de más
+    status: statusToSave(order.status, items),
     shipping_cost: order.shipping_cost,
     custom_reference: order.custom_reference ?? '',
     expected_date: order.expected_date ?? null,
     owner: order.owner ?? '',
     next_action: order.next_action ?? '',
     notes: order.notes ?? '',
-    items: (order.items ?? []).map(item => ({
+    items: items.map(item => ({
       item_status: item.item_status,
       supplier_id: item.supplier_id,
       supplier_name: item.supplier_name,

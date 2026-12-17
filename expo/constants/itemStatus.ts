@@ -1,25 +1,36 @@
-import type { ItemStatus, OrderItem } from '@/types';
+import type { ItemStatus, OrderItem, OrderStatus } from '@/types';
 import type { ThemeColors } from '@/constants/colors';
+import { effectiveItemStatus } from '@/utils/orderStatus';
 
 /**
- * Estado de cada producto de un pedido. Usa los MISMOS colores que el progreso del pedido:
- * - Sin empezar: el color normal (no se ha hecho nada con él)
- * - Pendiente: amarillo, como «Procesando» (en marcha, a la espera de enviarse)
- * - Enviado: azul cielo, como «Enviado»
- * - Entregado: verde, como «Entregado»
+ * Estado de cada producto de un pedido: los MISMOS nombres y colores que el pedido (17/12/2026),
+ * porque el estado del pedido sale de sus productos (`utils/orderStatus.ts`).
+ * - Pendiente (sin valor guardado): el color normal, no se ha hecho nada con él
+ * - Procesando (`pending`): amarillo, pedido al fabricante
+ * - Enviado (`shipped`): azul cielo
+ * - Entregado (`delivered`): verde
  */
 export const ITEM_STATUS_ORDER: ItemStatus[] = ['none', 'pending', 'shipped', 'delivered'];
 
 export const ITEM_STATUS_LABEL: Record<ItemStatus, string> = {
-  none: 'Sin empezar',
-  pending: 'Pendiente',
+  none: 'Pendiente',
+  pending: 'Procesando',
   shipped: 'Enviado',
   delivered: 'Entregado',
 };
 
+/** Para los recuentos: «2 pendientes», «1 en proceso», «3 enviados»… */
+export const ITEM_STATUS_COUNT: Record<ItemStatus, [string, string]> = {
+  none: ['pendiente', 'pendientes'],
+  pending: ['en proceso', 'en proceso'],
+  shipped: ['enviado', 'enviados'],
+  delivered: ['entregado', 'entregados'],
+};
+export const itemCountText = (st: ItemStatus, n: number): string => `${n} ${ITEM_STATUS_COUNT[st][n === 1 ? 0 : 1]}`;
+
 export const ITEM_STATUS_HINT: Record<ItemStatus, string> = {
   none: 'Todavía no se ha hecho nada con este producto',
-  pending: 'En marcha, a la espera de enviarse',
+  pending: 'Pedido al fabricante, en marcha',
   shipped: 'Ya ha salido hacia el cliente',
   delivered: 'El cliente ya lo tiene',
 };
@@ -39,12 +50,16 @@ export function itemTone(st: ItemStatus | undefined, c: ThemeColors, isDark: boo
   }
 }
 
+/** Estado guardado del producto (sin valor = Pendiente). Para el que se ve en un pedido guardado, `effectiveItemStatus`. */
 export const itemStatusOf = (it: Pick<OrderItem, 'item_status'>): ItemStatus => it.item_status ?? 'none';
 
-/** Recuento de productos por estado */
-export function itemProgress(items: OrderItem[]): { total: number; shipped: number; delivered: number; pending: number; none: number; out: number } {
+/**
+ * Recuento de productos por estado, tal como se ven: con `orderStatus`, si ningún producto tiene estado propio,
+ * todos cuentan con el del pedido (pedidos de antes del 17/12/2026).
+ */
+export function itemProgress(items: Pick<OrderItem, 'item_status'>[], orderStatus?: OrderStatus): { total: number; shipped: number; delivered: number; pending: number; none: number; out: number } {
   const r = { total: items.length, shipped: 0, delivered: 0, pending: 0, none: 0, out: 0 };
-  for (const it of items) r[itemStatusOf(it)]++;
+  for (const it of items) r[orderStatus ? effectiveItemStatus({ status: orderStatus, items }, it) : itemStatusOf(it)]++;
   // «out»: ya han salido (enviados o entregados)
   r.out = r.shipped + r.delivered;
   return r;
