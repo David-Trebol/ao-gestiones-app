@@ -2,7 +2,7 @@
 
 Cada domingo de madrugada, un programa de **tu cuenta de Google** guarda en tu Drive una copia de toda la base de datos y de los archivos adjuntos de los pedidos. Si algo falla, te llega un correo. Código: [`tools/copias/copia-drive.js`](../tools/copias/copia-drive.js) (Google Apps Script). Elegido por el propietario el 17/12/2026 («Google Drive»).
 
-**Estado:** el programa está escrito y probado con Drive y Supabase simulados (121 comprobaciones). **Todavía no está instalado ni probado en Google de verdad**: hasta que el propietario siga los pasos de abajo y salga la primera copia, no cuenta como hecho.
+**Estado:** el programa está escrito y probado con Drive y Supabase simulados (126 comprobaciones). **Todavía no está instalado ni probado en Google de verdad**: hasta que el propietario siga los pasos de abajo y salga la primera copia, no cuenta como hecho.
 
 ## Qué guarda
 
@@ -11,7 +11,7 @@ En «Mi unidad» se crea la carpeta **AO Gestiones · Copias**:
 | Dónde | Qué |
 |---|---|
 | `Base de datos / copia-AAAA-MM-DD_HHMM.zip` | Un `.json` por tabla (pedidos, historial y pedidos borrados, referencias de pedido, fabricantes, años, usuarios), `resumen.json` y un `LEEME.txt`. Al guardarla se abre y se comprueba que cada tabla trae todas sus filas; si no, no se queda. |
-| `Archivos / order-documents / <pedido> / <archivo>` | Los PDF y fotos de los pedidos, también los que se quitaron de un pedido y siguen en su historial. Solo se añaden, nunca se borran; cada archivo se copia una vez. |
+| `Archivos / order-documents / <pedido> / <archivo>` | Los PDF y fotos de los pedidos, también los que se quitaron de un pedido y siguen en su historial. Cada semana se revisan los archivos del índice. Si faltan, están en la papelera o tienen otro tamaño, se vuelven a copiar desde Supabase. El resumen indica cuántos se recuperaron. Si cambia el tamaño, se conserva también la versión dañada con el mismo nombre. |
 | `Estado de la copia.txt` | Cómo salió la última copia, con los recuentos. |
 
 - **Cuántas copias se guardan:** todas las de las últimas 12 semanas y, de las anteriores, la primera de cada mes. Las demás pasan a la papelera de Drive (30 días para recuperarlas). Solo se quitan después de hacer bien una copia nueva.
@@ -48,7 +48,7 @@ En la lista de funciones del editor también salen `continuarArchivos` y `vigila
 | Hay tablas nuevas que esta copia no guarda | Se añadió una tabla a la app y falta en la copia: pídele a Claude que la añada (a `tools/copias/copia-drive.js` y a `expo/utils/backup.ts`; una prueba comprueba que coincidan). |
 | No se pudo copiar el archivo «…» | Ese archivo falla y los demás se copian; la semana siguiente se reintenta. Si se repite, pídele ayuda a Claude. |
 | Ya hay otra copia en marcha | Espera unos minutos. |
-| Quedan archivos por copiar… | Hay muchos archivos nuevos: la copia sigue sola en otra ejecución (hasta 30 seguidas); si no acaba, ejecuta `copiaSemanal`. |
+| Quedan archivos por copiar… | Quedan archivos por revisar o copiar: la copia sigue sola en otra ejecución (hasta 30 seguidas); si no acaba, ejecuta `copiaSemanal`. |
 
 ## Recuperar datos
 

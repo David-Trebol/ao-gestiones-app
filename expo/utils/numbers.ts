@@ -42,3 +42,26 @@ export function parseLocaleNumber(text: string, integer?: boolean): number | nul
   if (!Number.isFinite(n)) return null;
   return negative ? -n : n;
 }
+
+/**
+ * Lo que se escribe en un campo de número del editor: { value, valid }.
+ * - valid: false si no se entiende sin adivinar («12,3,4», «1.2.3», «1,2.3,4») o, en un campo de números enteros
+ *   (Cantidad, Año), si lleva decimales o signo menos («1,5», «1.5», «-3»). Lo de miles sí vale: «1.500» → 1500.
+ * - Vacío, solo el signo («-») o solo un separador: valid y value null (aún no hay número).
+ * Antes «12,3,4» se guardaba como 1234 y «1,5» en Cantidad como 15, sin avisar.
+ */
+export function readTypedNumber(text: string, integer?: boolean): { value: number | null; valid: boolean } {
+  const s = String(text ?? '').replace(/[\s\u00a0\u202f€]/g, '');
+  if (integer) {
+    if (s === '') return { value: null, valid: true };
+    if (/^\d+$/.test(s) || /^\d{1,3}(\.\d{3})+$/.test(s)) return { value: parseInt(s.replace(/\./g, ''), 10), valid: true };
+    return { value: null, valid: false };
+  }
+  if (/^-?[.,]?$/.test(s)) return { value: null, valid: true };
+  const body = s.replace(/^-/, '');
+  const ok =
+    /^\d*[.,]?\d*$/.test(body) || // un separador como mucho: 1234 · 1234,56 · 12.5 · 1.234 · ,5 · 12,
+    /^\d{1,3}(\.\d{3})+(,\d*)?$/.test(body) || // punto de miles: 1.234.567 · 1.234,56
+    /^\d{1,3}(,\d{3})+(\.\d*)?$/.test(body); // estilo inglés: 1,234,567 · 1,234.56
+  return ok ? { value: parseLocaleNumber(s), valid: true } : { value: null, valid: false };
+}

@@ -27,7 +27,7 @@ import { useOrderEditLock, type EditLock } from '@/hooks/useOrderEditLock';
 import EditLockScreen from '@/components/editor/EditLockScreen';
 import Button from '@/components/Button';
 import { plural } from '@/utils/text';
-import { parseLocaleNumber } from '@/utils/numbers';
+import { readTypedNumber } from '@/utils/numbers';
 import { OrderFormData, OrderFormItem, ShippingFormItem, OrderStatus, Customer, DELIVERY_KEYS, type ItemStatus, type OrderDocKind, type OrderDocument, type OrderHistoryEntry, type OrderItem } from '@/types';
 import { calculateItemTotals, calculateShippingTotals, formatCurrency, generateId } from '@/utils/calculations';
 import * as Haptics from 'expo-haptics';
@@ -205,6 +205,16 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
   const restoreWaiting = !!restore && !restoreEntry && !historyQuery.isError && (historyQuery.isPending || historyQuery.isFetching);
   const [restoredFrom, setRestoredFrom] = useState<OrderHistoryEntry | null>(null);
   const [restoreMissing, setRestoreMissing] = useState(false);
+  // Avisos de números mal escritos en la tabla ancha de productos: uno por campo, debajo de su línea (se borran al quitar una línea)
+  const [numWarn, setNumWarn] = useState<Record<string, string>>({});
+  const rowWarn = (i: number) => (m: string | null, campo: string) => setNumWarn(w => {
+    const k = `${i}|${campo}`;
+    if ((w[k] ?? null) === m) return w;
+    const n = { ...w };
+    if (m) n[k] = m; else delete n[k];
+    return n;
+  });
+  const rowWarnings = (i: number) => Object.keys(numWarn).filter(k => k.startsWith(`${i}|`)).map(k => numWarn[k]);
 
   const [formData, setFormData] = useState<OrderFormData>({
     customer: { ...emptyCustomer },
@@ -372,6 +382,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
   }, []);
 
   const removeItem = useCallback((index: number) => {
+    setNumWarn({});
     setFormData(prev => {
       if (prev.items.length <= 1) return prev;
       return { ...prev, items: prev.items.filter((_, i) => i !== index) };
@@ -1250,17 +1261,17 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                         <View key={index} style={index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider }} testID={`item-row-${index}`}>
                         <View style={styles.tRow}>
                           <View style={styles.tQty}>
-                            <NumberFormField bare align="center" label="Cantidad" required value={item.quantity} onChangeValue={(n) => updateItem(index, 'quantity', n)} integer emptyValue={1} error={err(`item_qty_${index}`)} />
+                            <NumberFormField bare onWarn={rowWarn(index)} align="center" label="Cantidad" required value={item.quantity} onChangeValue={(n) => updateItem(index, 'quantity', n)} integer emptyValue={1} error={err(`item_qty_${index}`)} />
                           </View>
                           <View style={styles.tName}>
                             <FormField bare label="Producto" required value={item.product_name} onChangeText={(v) => updateItem(index, 'product_name', v)} testID={`product-name-${index}`} error={err(`item_name_${index}`)} placeholder="Equipo, modelo y referencia" multiline={item.product_name.length > 50} />
                             {!!err(`item_name_${index}`) && <Text style={[styles.tErr, { color: colors.error }]}>{err(`item_name_${index}`)}</Text>}
                           </View>
-                          <View style={styles.tMoney}><NumberFormField bare align="right" label="Precio venta unit. (sin IVA)" value={item.tpv_unitario} onChangeValue={(n) => updateItem(index, 'tpv_unitario', n)} /></View>
-                          <View style={styles.tMoney}><NumberFormField bare align="right" label="Importe línea antes de dto." value={item.total_sin_iva} onChangeValue={(n) => updateItem(index, 'total_sin_iva', n)} /></View>
-                          <View style={styles.tPct}><NumberFormField bare align="right" label="Descuento %" value={item.descuento_porcentaje} onChangeValue={(n) => updateItem(index, 'descuento_porcentaje', Math.min(100, Math.max(0, n)))} /></View>
-                          <View style={styles.tPct}><NumberFormField bare align="right" label="IVA %" value={item.vat_percentage} onChangeValue={(n) => updateItem(index, 'vat_percentage', n)} /></View>
-                          <View style={styles.tMoney}><NumberFormField bare align="right" label="Coste unitario (fabricante)" value={item.costo_unitario} onChangeValue={(n) => updateItem(index, 'costo_unitario', n)} /></View>
+                          <View style={styles.tMoney}><NumberFormField bare onWarn={rowWarn(index)} align="right" label="Precio venta unit. (sin IVA)" value={item.tpv_unitario} onChangeValue={(n) => updateItem(index, 'tpv_unitario', n)} /></View>
+                          <View style={styles.tMoney}><NumberFormField bare onWarn={rowWarn(index)} align="right" label="Importe línea antes de dto." value={item.total_sin_iva} onChangeValue={(n) => updateItem(index, 'total_sin_iva', n)} /></View>
+                          <View style={styles.tPct}><NumberFormField bare onWarn={rowWarn(index)} align="right" label="Descuento %" value={item.descuento_porcentaje} onChangeValue={(n) => updateItem(index, 'descuento_porcentaje', Math.min(100, Math.max(0, n)))} /></View>
+                          <View style={styles.tPct}><NumberFormField bare onWarn={rowWarn(index)} align="right" label="IVA %" value={item.vat_percentage} onChangeValue={(n) => updateItem(index, 'vat_percentage', n)} /></View>
+                          <View style={styles.tMoney}><NumberFormField bare onWarn={rowWarn(index)} align="right" label="Coste unitario (fabricante)" value={item.costo_unitario} onChangeValue={(n) => updateItem(index, 'costo_unitario', n)} /></View>
                           <View style={styles.tCalc} accessibilityLabel={`Calculado: ${formatCurrency(calc.valor_sin_iva)} sin IVA, ${formatCurrency(calc.valor_con_iva)} con IVA`}>
                             <Text style={[styles.tCalcMain, { color: colors.text }]} numberOfLines={1}>{formatCurrency(calc.valor_sin_iva)}</Text>
                             <Text style={[styles.tCalcSub, { color: colors.textSecondary }]} numberOfLines={1}>con IVA {formatCurrency(calc.valor_con_iva)}</Text>
@@ -1278,6 +1289,11 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                             )}
                           </View>
                         </View>
+                        {rowWarnings(index).length > 0 && (
+                          <View style={styles.tWarn} testID={`num-warn-${index}`} accessibilityLiveRegion="polite">
+                            {rowWarnings(index).map(m => <Text key={m} style={[styles.tErr, { color: colors.error }]}>{m}</Text>)}
+                          </View>
+                        )}
                         <View style={styles.tSub}>
                           <ItemTrackingEditor wide item={item} index={index} onChange={(p) => updateItemTracking(index, p)} />
                         </View>
@@ -1788,31 +1804,50 @@ interface NumberFormFieldProps {
   error?: string;
   bare?: boolean;
   align?: 'left' | 'right' | 'center';
+  /** Dónde avisar si lo escrito no vale (en la tabla ancha, debajo de la línea); si no, debajo del campo */
+  onWarn?: (msg: string | null, label: string) => void;
 }
 
 function formatForInput(n: number): string {
   return Number.isFinite(n) ? String(n).replace('.', ',') : '';
 }
 
-function NumberFormField({ label, value, onChangeValue, integer, emptyValue = 0, half, third, grid, required, error, bare, align }: NumberFormFieldProps) {
+function NumberFormField({ label, value, onChangeValue, integer, emptyValue = 0, half, third, grid, required, error, bare, align, onWarn }: NumberFormFieldProps) {
   const [text, setText] = useState<string>(formatForInput(value));
+  const [warn, setWarnState] = useState<string | null>(null);
+  const setWarn = (m: string | null) => { setWarnState(m); onWarn?.(m, label); };
   useEffect(() => {
-    const current = parseLocaleNumber(text, integer);
-    if ((current ?? emptyValue) !== value) setText(formatForInput(value));
+    // Si el número cambia desde fuera (otra línea, el lector de documentos…), el aviso ya no viene a cuento
+    if (warn) setWarn(null);
+    const r = readTypedNumber(text, integer);
+    if (!r.valid || (r.value ?? emptyValue) !== value) setText(formatForInput(value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
+  // Lo que no vale («1,5» en Cantidad, «12,3,4» en un precio) no llega al pedido: al salir del campo se avisa
+  // y se deja el último número bueno. Antes se quitaban comas y signos sin decir nada (1,5 → 15).
   const handleChange = (v: string) => {
-    const allowed = integer ? v.replace(/[^0-9]/g, '') : v.replace(/[^0-9.,-]/g, '');
+    const allowed = v.replace(/[^0-9.,-]/g, '');
     setText(allowed);
-    const n = parseLocaleNumber(allowed, integer);
-    onChangeValue(n ?? emptyValue);
+    const r = readTypedNumber(allowed, integer);
+    if (!r.valid) return;
+    if (warn) setWarn(null);
+    onChangeValue(r.value ?? emptyValue);
   };
   // Al salir del campo, si se escribió con puntos (miles o decimal inglés), se muestra tal y como se va a guardar:
   // «1.234» → «1234», «1.234,56» → «1234,56», «12.5» → «12,5». Lo escrito solo con coma se deja igual («120,50»).
   const handleBlur = () => {
+    const r = readTypedNumber(text, integer);
+    if (!r.valid) {
+      const kept = formatForInput(value) || 'vacío';
+      const campo = label.replace(/[.\s]+$/, '');
+      setWarn(integer
+        ? `«${text}» no vale en ${campo}: solo números enteros, sin decimales ni signo menos. Se queda ${kept}.`
+        : `«${text}» no es un número válido en ${campo}. Usa la coma para los decimales (1234,56). Se queda ${kept}.`);
+      setText(formatForInput(value));
+      return;
+    }
     if (!text.includes('.') && (text.match(/,/g) || []).length <= 1) return;
-    const n = parseLocaleNumber(text, integer);
-    const shown = n === null ? '' : formatForInput(n);
+    const shown = r.value === null ? '' : formatForInput(r.value);
     if (shown !== text) setText(shown);
   };
   return (
@@ -1825,7 +1860,7 @@ function NumberFormField({ label, value, onChangeValue, integer, emptyValue = 0,
       third={third}
       grid={grid}
       required={required}
-      error={error}
+      error={warn ?? error}
       onBlur={handleBlur}
       placeholder={integer ? undefined : '0,00'}
       bare={bare}
@@ -2267,4 +2302,5 @@ const styles = StyleSheet.create({
   tDel: { width: 36, alignItems: 'center' },
   tDelBtn: { width: 36, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   tErr: { fontSize: 12, marginTop: 2 },
+  tWarn: { paddingHorizontal: 12, marginTop: -4, marginBottom: 8 },
 });

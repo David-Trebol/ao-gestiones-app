@@ -2,9 +2,10 @@ const { chromium } = require('playwright');
 const { createMock, PASSWORD } = require('./mock');
 // BASE=https://… para probar la web publicada (Supabase sigue simulado); si no, el servidor local en PORT
 exports.base = () => process.env.BASE || 'http://localhost:' + (process.env.PORT || '8766');
-exports.boot = async ({ login = true, viewport = { width: 390, height: 844 } } = {}) => {
+// context: opciones de más para el navegador (p. ej. { timezoneId: 'Europe/Madrid' })
+exports.boot = async ({ login = true, viewport = { width: 390, height: 844 }, context = {} } = {}) => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport });
+  const ctx = await b.newContext({ viewport, ...context });
   const mock = createMock();
   await ctx.route('https://ixsosbtieclihoizmszq.supabase.co/**', mock.handler);
   await ctx.route('wss://**', r => r.abort());

@@ -1,5 +1,5 @@
 // Importes escritos a mano: coma decimal, punto de miles y lo que se teclea a medias
-import { parseLocaleNumber as p } from '../../expo/utils/numbers';
+import { parseLocaleNumber as p, readTypedNumber as r } from '../../expo/utils/numbers';
 let fails = 0;
 const eq = (name: string, got: unknown, exp: unknown) => {
   const ok = JSON.stringify(got) === JSON.stringify(exp);
@@ -29,5 +29,35 @@ eq('vacío', p(''), null);
 eq('solo separador', p(','), null);
 eq('entero con punto de miles', p('1.000', true), 1000);
 eq('entero', p('25', true), 25);
+
+// Campos del editor (17/12/2026): lo que no se entiende sin adivinar no vale, en vez de convertirse en otra cifra
+const ok = (v: number | null) => ({ value: v, valid: true });
+const no = { value: null, valid: false };
+eq('cantidad: entero', r('15', true), ok(15));
+eq('cantidad: punto de miles', r('1.500', true), ok(1500));
+eq('cantidad: «1,5» no vale (antes 15)', r('1,5', true), no);
+eq('cantidad: «1.5» no vale (antes 15)', r('1.5', true), no);
+eq('cantidad: «1.50» no vale', r('1.50', true), no);
+eq('cantidad: «-3» no vale (antes 3)', r('-3', true), no);
+eq('cantidad: vacía', r('', true), ok(null));
+eq('importe: «12,3,4» no vale (antes 1234)', r('12,3,4'), no);
+eq('importe: «1.2.3» no vale (antes 123)', r('1.2.3'), no);
+eq('importe: «1,2.3,4» no vale', r('1,2.3,4'), no);
+eq('importe: «--5» no vale', r('--5'), no);
+eq('importe: «1-2» no vale', r('1-2'), no);
+eq('importe: a medias «1.234.» no vale todavía', r('1.234.'), no);
+eq('importe: coma decimal', r('1234,56'), ok(1234.56));
+eq('importe: miles y decimales', r('1.234,56'), ok(1234.56));
+eq('importe: millones', r('1.234.567'), ok(1234567));
+eq('importe: estilo inglés', r('1,234,567'), ok(1234567));
+eq('importe: estilo inglés con decimales', r('1,234.56'), ok(1234.56));
+eq('importe: punto decimal', r('12.5'), ok(12.5));
+eq('importe: un punto con tres cifras es de miles', r('1.234'), ok(1234));
+eq('importe: negativo', r('-12,5'), ok(-12.5));
+eq('importe: a medias «12,»', r('12,'), ok(12));
+eq('importe: espacios y euro', r(' 1 234,50 € '), ok(1234.5));
+eq('importe: solo el signo', r('-'), ok(null));
+eq('importe: solo la coma', r(','), ok(null));
+eq('importe: vacío', r(''), ok(null));
 
 process.exit(fails ? 1 : 0);

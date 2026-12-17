@@ -115,7 +115,12 @@ Pidió (dictado desde el móvil) un apartado de texto libre en la ficha del pedi
 
 Pidió «aprovecha a Codex y haz una auditoría funcional, visual y de bugs, de seguridad y estética».
 - Codex revisó el código (fallos y seguridad) y 75 capturas (15 pantallas en móvil, tablet y ordenador, claro y oscuro); Claude comprobó sus hallazgos en el código, en Supabase y en las capturas, y pasó todas las pruebas (28 de punta a punta, 883 comprobaciones, 0 fallos).
-- Resultado y propuestas en el documento privado de la auditoría, sección «Auditoría del 17/12/2026» (lo de seguridad no se copia aquí). No se ha aplicado nada: espera a que elija por dónde empezar.
+- Resultado y propuestas en el documento privado de la auditoría, sección «Auditoría del 17/12/2026» (lo de seguridad no se copia aquí).
+- Eligió el orden: «Sí, en ese orden» (primero los fallos, luego seguridad, luego lo visual). Arreglados los fallos 1 a 7:
+  - Cantidad y precios: lo que no se entiende sin adivinar ya no se guarda como otra cifra. Por ejemplo, «1,5» en Cantidad se guardaba como 15, «-3» como 3 y «12,3,4» como 1234. Ahora avisa debajo del campo, o de la línea en la tabla ancha, y deja el último número bueno. «1.500» en Cantidad sigue valiendo 1500.
+  - Sin conexión: al guardar ya no dice «se ha eliminado mientras lo editabas» y al entrar ya no dice «cuenta desactivada». Sale el aviso de conexión y no se pierde nada.
+  - Excel: el nombre lleva la fecha de aquí. Antes, entre las 0:00 y la 1:00 (las 2:00 en verano) salía la del día anterior.
+  - Copia a Drive, hecho con Codex y revisado: cada semana comprueba que los archivos copiados siguen en Drive, no están en la papelera y tienen el mismo tamaño; si no, los vuelve a copiar. Las tablas se leen por su clave, para no saltarse filas si alguien borra mientras se copia.
 
 ## Decisiones ya tomadas (no volver a preguntar)
 

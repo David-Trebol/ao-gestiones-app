@@ -144,6 +144,12 @@ function instalarSimulacion(m: Mundo) {
     base64DecodeWebSafe: (s: string) => Array.from(Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64')),
   };
   g.DriveApp = {
+    getFileById: (id: string) => {
+      const buscar = (d: Folder_): File_ | undefined => d.files.find(f => f.id === id) || d.folders.map(buscar).find(Boolean);
+      const archivo = buscar(mundo.raiz);
+      if (!archivo) throw new Error('Archivo borrado');
+      return archivo;
+    },
     getRootFolder: () => mundo.raiz,
     getFolderById: (id: string) => { const f = encontrar(mundo.raiz, id); if (!f) throw new Error('No se encontró la carpeta'); return f; },
   };
@@ -197,7 +203,11 @@ function instalarSimulacion(m: Mundo) {
         const cols = u.searchParams.get('select') || '*';
         const recorte = mundo.recorte[m[1]] || 0;
         const visibles = recorte && limite > 1 ? filas.slice(0, filas.length - recorte) : filas;
-        const pagina = visibles.slice(desde, desde + limite).map(f => (cols === '*' ? f : Object.fromEntries(cols.split(',').map(c => [c, f[c]]))));
+        const clave = m[1] === 'years' ? 'year' : 'id';
+        const filtro = u.searchParams.get(clave);
+        const ultimo = filtro && filtro.slice(3);
+        const siguientes = visibles.filter(f => !ultimo || f[clave] > (typeof f[clave] === 'number' ? Number(ultimo) : ultimo));
+        const pagina = siguientes.slice(desde, desde + limite).map(f => (cols === '*' ? f : Object.fromEntries(cols.split(',').map(c => [c, f[c]]))));
         const cab: Record<string, string> = {};
         if (/count=exact/.test(h.Prefer || '')) cab['content-range'] = (pagina.length ? desde + '-' + (desde + pagina.length - 1) : '*') + '/' + filas.length;
         return resp(pagina.length < filas.length ? 206 : 200, JSON.stringify(pagina), cab);
@@ -278,7 +288,7 @@ const intenta = (fn: () => void): string | null => { try { fn(); return null; } 
   ok('usuarios: sin correos', filas('profiles').every((u: any) => !('email' in u)) && !dentro['profiles.json'].includes('@correo.test'));
   eq('resumen: totales y archivos', [JSON.parse(dentro['resumen.json']).totales.orders, JSON.parse(dentro['resumen.json']).archivos_referenciados, JSON.parse(dentro['resumen.json']).tablas_sin_copiar], [12, 4, ['order_edit_locks']]);
   const pedidos = mundo.llamadas.filter(l => l.startsWith('GET /rest/v1/orders?select=*'));
-  ok('lee por páginas de 1000 con orden fijo', pedidos.some(l => l.includes('order=created_at.asc,id.asc') && l.includes('limit=1000') && l.includes('offset=0')), pedidos.join(' | '));
+  ok('lee por páginas de 1000 con orden fijo', pedidos.some(l => l.includes('order=id.asc') && l.includes('limit=1000') && !l.includes('offset=')), pedidos.join(' | '));
   ok('usuarios: pide solo las columnas sin correo', mundo.llamadas.some(l => l.includes('profiles?select=id,display_name,role,active,created_at')));
   // archivos
   const carpetaDocs = b.hijo('Archivos').hijo('order-documents');
@@ -314,6 +324,38 @@ const intenta = (fn: () => void): string | null => { try { fn(); return null; } 
   const antes3 = mundo.llamadas.filter(l => l.includes('/storage/v1/object/')).length;
   copia.copiaSemanal();
   eq('índice perdido: no descarga ni duplica', [mundo.llamadas.filter(l => l.includes('/storage/v1/object/')).length - antes3, b.hijo('Archivos').hijo('order-documents').hijo('o0001').archivos().length, b.hijo('Archivos').archivos().length], [0, 3, 1]);
+}
+
+{
+  nuevoMundo();
+  copia.copiaSemanal();
+  const carpeta = base().hijo('Archivos').hijo('order-documents').hijo('o0001');
+  const originales = carpeta.archivos().map(f => [f.name, f.getSize()]).sort();
+  carpeta.files.pop();
+  carpeta.files[0].setTrashed(true);
+  carpeta.files[1].setContent('x');
+  const maximo = A.MAX_MS;
+  A.MAX_MS = 0;
+  copia.copiaSemanal();
+  A.MAX_MS = maximo;
+  eq('la revisión del índice respeta el tiempo', mundo.disparadores.map(d => d.fn), ['continuarArchivos']);
+  copia.continuarArchivos();
+  eq('recupera borrado, papelera y tamaño incorrecto', carpeta.archivos().filter(f => f.getSize() > 1).map(f => [f.name, f.getSize()]).sort(), originales);
+  ok('el resumen cuenta los recuperados', base().archivos()[0].getBlob().getDataAsString().includes('3 recuperados'));
+}
+
+{
+  nuevoMundo();
+  mundo.maxFilas = 3;
+  const ids = mundo.tablas.orders.map(f => f.id);
+  let pagina = 0;
+  mundo.falla = (_m, ruta) => {
+    if (ruta.includes('/orders?select=*') && ++pagina === 2) mundo.tablas.orders.shift();
+    return null;
+  };
+  copia.copiaSemanal();
+  eq('borrar una fila ya leída no salta la siguiente', JSON.parse((leerZip(zips()[0]) as any)['orders.json']).map((f: any) => f.id), ids);
+  ok('años avanza por su clave', mundo.llamadas.some(l => l.includes('order=year.asc') && l.includes('&year=gt.2028')));
 }
 
 // ═════════ 3. Muchas filas: páginas y límites del servidor

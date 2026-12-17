@@ -177,7 +177,12 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       if (/email not confirmed/i.test(error.message)) return { success: false, error: 'Confirma tu email antes de entrar' };
       return { success: false, error: describeError(error) };
     }
-    const { data: profile } = await supabase.from('profiles').select('active').eq('id', data.user.id).maybeSingle();
+    const { data: profile, error: profileError } = await supabase.from('profiles').select('active').eq('id', data.user.id).maybeSingle();
+    if (profileError) {
+      // No se pudo comprobar la cuenta (p. ej. sin conexión): no se dice que está desactivada
+      await supabase.auth.signOut();
+      return { success: false, error: describeError(profileError) };
+    }
     if (!profile?.active) {
       setInactiveLoggedOut(true);
       await supabase.auth.signOut();

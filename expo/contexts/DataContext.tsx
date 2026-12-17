@@ -169,8 +169,10 @@ export class OrderConflictError extends Error {
   }
 }
 
-async function describeConflict(orderId: string): Promise<OrderConflictError> {
-  const { data: current } = await supabase.from('orders').select('id').eq('id', orderId).maybeSingle();
+async function describeConflict(orderId: string): Promise<Error> {
+  const { data: current, error } = await supabase.from('orders').select('id').eq('id', orderId).maybeSingle();
+  // Si no se pudo comprobar (p. ej. sin conexión) no se dice que lo han borrado: error normal y los cambios siguen en pantalla
+  if (error) return new Error(describeError(error));
   if (!current) return new OrderConflictError(null, null, true);
   const { data: last } = await supabase
     .from('order_history')

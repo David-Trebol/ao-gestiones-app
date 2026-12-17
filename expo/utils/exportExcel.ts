@@ -136,7 +136,10 @@ export async function exportOrdersToExcel(orders: Order[], manufacturers: Manufa
   add(envios, 'Envíos', ['Coste unit.', 'Sin IVA', 'Con IVA']);
   add(fabricantes, 'Fabricantes', []);
 
-  const stamp = new Date().toISOString().slice(0, 10);
+  // Fecha de aquí, no la UTC (de 0:00 a 1:00, o a 2:00 en verano, salía la del día anterior)
+  const now = new Date();
+  const two = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
   const fileName = `AO-Gestiones-${label}-${stamp}.xlsx`;
   XLSX.writeFile(wb, fileName, { compression: true });
   return fileName;

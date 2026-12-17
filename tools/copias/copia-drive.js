@@ -33,13 +33,13 @@ const AJUSTES = {
 
 // Mismas tablas (y orden) que la «Copia de seguridad» de Ajustes (expo/utils/backup.ts); el test las compara.
 const TABLAS = [
-  { nombre: 'orders', orden: 'created_at.asc,id.asc' },
-  { nombre: 'manufacturers', orden: 'name.asc,id.asc' },
-  { nombre: 'suppliers', orden: 'name.asc,id.asc' },
-  { nombre: 'years', orden: 'year.asc' },
-  { nombre: 'order_history', orden: 'changed_at.asc,id.asc' },
+  { nombre: 'orders', clave: 'id' },
+  { nombre: 'manufacturers', clave: 'id' },
+  { nombre: 'suppliers', clave: 'id' },
+  { nombre: 'years', clave: 'year' },
+  { nombre: 'order_history', clave: 'id' },
   // Usuarios: nombre, rol y si está activo; sin correos ni contraseñas (igual que la copia de Ajustes)
-  { nombre: 'profiles', orden: 'id.asc', columnas: 'id,display_name,role,active,created_at' },
+  { nombre: 'profiles', clave: 'id', columnas: 'id,display_name,role,active,created_at' },
 ];
 const TABLAS_IGNORADAS = ['order_edit_locks']; // quién está editando ahora mismo: no tiene nada que guardar
 
@@ -265,7 +265,8 @@ function leerTabla_(t) {
   const filas = [];
   let vueltas = 0;
   while (filas.length < antes) {
-    const r = pedir_('get', '/rest/v1/' + t.nombre + '?select=' + (t.columnas || '*') + '&order=' + t.orden + '&limit=' + AJUSTES.PAGINA + '&offset=' + filas.length);
+    const filtro = filas.length ? '&' + t.clave + '=gt.' + encodeURIComponent(filas[filas.length - 1][t.clave]) : '';
+    const r = pedir_('get', '/rest/v1/' + t.nombre + '?select=' + (t.columnas || '*') + '&order=' + t.clave + '.asc&limit=' + AJUSTES.PAGINA + filtro);
     const pagina = JSON.parse(r.getContentText());
     if (!Array.isArray(pagina)) throw new Error('«' + t.nombre + '»: Supabase dio una respuesta que no es una lista.');
     if (!pagina.length) break;
@@ -282,8 +283,7 @@ function leerTabla_(t) {
 
 /** Cuántas filas tiene la tabla según Supabase (sin leerla). */
 function contarFilas_(t) {
-  const primera = t.orden.split(',')[0].split('.')[0];
-  const r = pedir_('get', '/rest/v1/' + t.nombre + '?select=' + primera + '&limit=1', { cabeceras: { Prefer: 'count=exact' } });
+  const r = pedir_('get', '/rest/v1/' + t.nombre + '?select=' + t.clave + '&limit=1', { cabeceras: { Prefer: 'count=exact' } });
   const total = totalDe_(r);
   if (total === null) throw new Error('Supabase no dijo cuántas filas tiene «' + t.nombre + '»; así no se puede comprobar que la copia esté entera.');
   return total;
@@ -383,42 +383,72 @@ function rutasDeArchivos_(datos) {
 function copiaArchivos_(raiz, lista, inicio, estado, prev) {
   const carpetaArchivos = carpeta_(raiz, 'Archivos');
   const indice = leerIndice_(carpetaArchivos);
-  if (lista === null) lista = indice.pendientes; // continuación: lo que quedó sin copiar
+  const continuacion = lista === null;
+  if (continuacion) lista = indice.pendientes; // continuación: lo que quedó sin copiar
   const cache = {};
-  const pendientes = [];
+  const referenciados = prev ? prev.referenciados : lista.length;
+  if (!continuacion) {
+    // Revisar también los archivos antiguos que ya no salen en los pedidos.
+    const rutas = new Set(lista.map(function (a) { return a.ruta; }));
+    for (const ruta of Object.keys(indice.copiados).concat(Object.keys(indice.reparar))) {
+      if (!rutas.has(ruta)) lista.push({ ruta: ruta });
+    }
+  }
+  let recuperados = (prev && prev.recuperados) || 0;
   let nuevos = prev ? prev.nuevos : 0;
   let enDrive = prev ? prev.enDrive : 0;
   // El recuento y la cola se guardan juntos para poder retomar el mismo punto.
   function guardarAvance(restantes) {
-    estado.archivos = { referenciados: prev ? prev.referenciados : lista.length, enDrive: enDrive, nuevos: nuevos, pendientes: restantes.length };
+    estado.archivos = { referenciados: referenciados, recuperados: recuperados, enDrive: enDrive, nuevos: nuevos, pendientes: restantes.length };
     guardarIndice_(carpetaArchivos, indice, restantes, resumenEstado_(estado));
   }
   guardarAvance(lista);
   let desdeGuardado = 0;
   for (let i = 0; i < lista.length; i++) {
     const a = lista[i];
-    if (indice.copiados[a.ruta]) {
-      enDrive++;
-      continue;
-    }
     if (Date.now() - inicio >= AJUSTES.MAX_MS) {
-      pendientes.push(a);
-      continue;
+      guardarAvance(lista.slice(i));
+      return estado.archivos;
     }
-    try {
-      const como = copiarArchivo_(carpetaArchivos, a, indice, cache);
-      enDrive++;
-      if (como === 'copiado') nuevos++;
-      if (++desdeGuardado >= 20) {
-        guardarAvance(pendientes.concat(lista.slice(i + 1)));
-        desdeGuardado = 0;
+    const anterior = indice.copiados[a.ruta];
+    if (anterior && !archivoValido_(anterior)) {
+      // Conservar el tamaño incluso si la descarga falla y se reintenta otra semana.
+      indice.reparar[a.ruta] = anterior.tam;
+      delete indice.copiados[a.ruta];
+    }
+    if (!indice.copiados[a.ruta]) {
+      if (Date.now() - inicio >= AJUSTES.MAX_MS) {
+        guardarAvance(lista.slice(i));
+        return estado.archivos;
       }
-    } catch (e) {
-      estado.problemas.push('No se pudo copiar el archivo «' + a.ruta + '»: ' + e.message);
+      try {
+        const como = copiarArchivo_(carpetaArchivos, a, indice, cache);
+        if (indice.reparar[a.ruta] !== undefined) {
+          recuperados++;
+          delete indice.reparar[a.ruta];
+        } else if (como === 'copiado') nuevos++;
+      } catch (e) {
+        estado.problemas.push('No se pudo copiar el archivo «' + a.ruta + '»: ' + e.message);
+      }
+    }
+    if (indice.copiados[a.ruta]) enDrive++;
+    if (++desdeGuardado >= (anterior ? 100 : 20)) {
+      guardarAvance(lista.slice(i + 1));
+      desdeGuardado = 0;
     }
   }
-  guardarAvance(pendientes);
+  guardarAvance([]);
   return estado.archivos;
+}
+
+function archivoValido_(entrada) {
+  try {
+    const archivo = DriveApp.getFileById(entrada.id);
+    return !archivo.isTrashed() && archivo.getSize() === entrada.tam;
+  } catch (e) {
+    // Drive lanza una excepción si el archivo ya no existe.
+    return false;
+  }
 }
 
 function copiarArchivo_(base, a, indice, cache) {
@@ -427,10 +457,11 @@ function copiarArchivo_(base, a, indice, cache) {
   if (!nombre) throw new Error('la ruta no tiene nombre de archivo');
   const dir = carpetaDe_(base, partes, cache);
   // ¿Ya está en Drive (por ejemplo, si se perdió el índice)? Entonces no se vuelve a copiar.
+  const esperado = indice.reparar[a.ruta];
   const it = dir.getFilesByName(nombre);
   while (it.hasNext()) {
     const f = it.next();
-    if (!f.isTrashed() && f.getSize() > 0) {
+    if (!f.isTrashed() && f.getSize() > 0 && (esperado === undefined || f.getSize() === esperado)) {
       indice.copiados[a.ruta] = { id: f.getId(), tam: f.getSize() };
       return 'ya estaba';
     }
@@ -439,6 +470,7 @@ function copiarArchivo_(base, a, indice, cache) {
   const blob = r.getBlob();
   const bytes = blob.getBytes().length;
   if (!(bytes > 0)) throw new Error('el archivo llegó vacío');
+  if (esperado !== undefined && bytes !== esperado) throw new Error('el tamaño descargado no coincide con el índice');
   blob.setName(nombre);
   const f = dir.createFile(blob);
   if (f.getSize() !== bytes) {
@@ -452,12 +484,12 @@ function copiarArchivo_(base, a, indice, cache) {
 function leerIndice_(carpetaArchivos) {
   const f = buscarArchivo_(carpetaArchivos, 'indice-archivos.json');
   const j = f ? leerJson_(f.getBlob().getDataAsString()) : null;
-  return { avance: j && j.avance, copiados: (j && j.copiados) || {}, pendientes: (j && j.pendientes) || [] };
+  return { avance: j && j.avance, reparar: (j && j.reparar) || {}, copiados: (j && j.copiados) || {}, pendientes: (j && j.pendientes) || [] };
 }
 
 function guardarIndice_(carpetaArchivos, indice, pendientes, avance) {
   indice.pendientes = pendientes;
-  guardarTexto_(carpetaArchivos, 'indice-archivos.json', JSON.stringify({ version: 1, avance: avance, actualizado: new Date().toISOString(), copiados: indice.copiados, pendientes: pendientes }), 'application/json');
+  guardarTexto_(carpetaArchivos, 'indice-archivos.json', JSON.stringify({ version: 1, avance: avance, actualizado: new Date().toISOString(), copiados: indice.copiados, reparar: indice.reparar, pendientes: pendientes }), 'application/json');
 }
 
 function programarContinuacion_(problemas) {
@@ -683,7 +715,7 @@ function textoEstado_(estado) {
   }
   if (estado.archivos) {
     const a = estado.archivos;
-    L.push('Archivos adjuntos: ' + a.referenciados + ' en los pedidos · ' + a.enDrive + ' ya en Drive (' + a.nuevos + ' nuevos hoy)' + (a.pendientes ? ' · ' + a.pendientes + ' pendientes (siguen en unos minutos)' : ''));
+    L.push('Archivos adjuntos: ' + a.referenciados + ' en los pedidos · ' + a.enDrive + ' ya en Drive (' + a.nuevos + ' nuevos hoy)' + (a.recuperados ? ' · ' + a.recuperados + ' recuperados (faltaban o estaban dañados en Drive)' : '') + (a.pendientes ? ' · ' + a.pendientes + ' pendientes (siguen en unos minutos)' : ''));
   }
   if (problemas.length) {
     L.push('');
