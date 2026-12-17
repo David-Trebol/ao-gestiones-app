@@ -24,7 +24,7 @@ PORT=8780 node e2e/t22-editor.js             # editor: seguimiento de productos,
 PORT=8780 node e2e/t25-graficos.js           # Gráficos: cifras, filtros, barras, tablas, «Aún sin facturar», resumen económico de la ficha (móvil y ordenador), solo admin; las 6 pestañas: solo iconos en 320 y 360, con nombres desde 375, y barra lateral en 844×390, 812×375, 768, 1024 y 1440
 PORT=8780 node e2e/shots-graficos.js        # capturas de Gráficos y del resumen de la ficha en 7 tamaños (DARK=1 oscuro, ONLY=xs,movil)
 PORT=8780 node e2e/t24-seguridad.js          # bloqueo de edición, aviso si otra persona guardó antes, importe «1.234,56», papelera, copia de seguridad, cierre tras 8 h
-PORT=8780 node e2e/t26-auditoria.js          # arreglos de la auditoría: ficha y editor por enlace, página inexistente, papelera, años, avisos sobre ventanas, sesión sin conexión
+PORT=8780 node e2e/t26-auditoria.js          # arreglos de la auditoría: ficha y editor por enlace, página inexistente, papelera, años, avisos sobre ventanas, sesión sin conexión, guardar un pedido que otro borró y doble clic en «Guardar»
 PORT=8780 node e2e/t27-cuentas.js            # contraseña errónea, recuperar contraseña, cuenta desactivada, alta de usuario con sus avisos, tema guardado, correo de la ficha
 PORT=8780 node e2e/t28-ocr-fotos.js          # lector con OCR en la propia app: foto, foto girada y PDF escaneado (empresa, NIF, CP) sin llamadas externas
 PORT=8780 node e2e/t29-volumen-archivos.js  # tiempo real por partes, ponerse al día (reconexión, carga, vuelta a la pestaña), carpetas de 50 en 50, archivos reducidos y sin caché

@@ -121,6 +121,48 @@ const check = (name, ok, extra = '') => {
     check(`[${tag}] sin errores en la página`, realErrs.length === 0, realErrs.slice(0, 3).join(' | '));
     await ctx.close();
   }
+
+  // 9. Guardar un pedido que otra persona borró mientras se editaba, y doble clic en «Guardar»
+  {
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+    const mock = createMock();
+    seed(mock.db);
+    await ctx.route('https://ixsosbtieclihoizmszq.supabase.co/**', mock.handler);
+    const p = await ctx.newPage();
+    const wt = ms => p.waitForTimeout(ms);
+    const errs = [];
+    p.on('pageerror', e => errs.push(e.message));
+    await p.goto(base + '/', { waitUntil: 'networkidle' });
+    await p.getByTestId('login-username').fill('admin@ao-gestiones.test');
+    await p.getByTestId('login-password').fill(PASSWORD);
+    await p.getByTestId('login-submit').click(); await wt(2200);
+    const id = mock.db.orders[0].id;
+    const before = mock.db.orders.length;
+    await p.goto(base + '/order-form?editOrderId=' + id, { waitUntil: 'networkidle' }); await wt(2000);
+    mock.db.orders = mock.db.orders.filter(o => o.id !== id); // otra persona lo borra
+    await p.getByLabel('Empresa', { exact: true }).first().fill('Escrito Tras El Borrado S.L.');
+    await p.getByTestId('submit-order-btn').first().click(); await wt(800);
+    if (await p.getByTestId('changes-confirm').count()) await p.getByTestId('changes-confirm').first().click();
+    await wt(2500);
+    const t = (await p.locator('body').innerText()).replace(/\s+/g, ' ');
+    check('[guardar] pedido borrado por otra persona mientras se editaba: avisa «No se pudo guardar»', /No se pudo guardar/.test(t), t.slice(0, 200));
+    check('[guardar] … y no crea un pedido nuevo con lo escrito', mock.db.orders.length === before - 1 && !mock.db.orders.some(o => o.customer?.nombre_empresa === 'Escrito Tras El Borrado S.L.'), mock.db.orders.length);
+    await p.keyboard.press('Escape'); await wt(400);
+
+    await p.goto(base + '/order-form', { waitUntil: 'networkidle' }); await wt(1800);
+    const f = (ph, v) => p.getByLabel(ph, { exact: true }).first().fill(v);
+    await f('Empresa', 'Doble Clic S.L.'); await f('NIF / CIF', 'B12345678'); await f('Email', 'cliente@prueba.es');
+    await p.getByTestId('manufacturer-select').click(); await wt(500); await p.getByText('Acme Industries (ACM)').last().click(); await wt(400);
+    const yr = p.getByLabel('Año', { exact: true }).first(); await yr.fill(''); await yr.pressSequentially(String(new Date().getFullYear()));
+    await f('Producto', 'Motor 5HP');
+    await p.getByTestId('submit-order-btn').first().dblclick();
+    await wt(3500);
+    const nuevos = mock.db.orders.filter(o => o.customer?.nombre_empresa === 'Doble Clic S.L.').length;
+    check('[guardar] doble clic en «Guardar» un pedido nuevo: se guarda una sola vez', nuevos === 1, `${nuevos} pedidos`);
+    check('[guardar] sin errores en la página', errs.length === 0, errs.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+
   await b.close();
   console.log(fails ? `${fails} FALLOS` : 'TODO OK');
   process.exit(fails ? 1 : 0);
