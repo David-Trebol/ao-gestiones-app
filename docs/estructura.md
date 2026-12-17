@@ -43,7 +43,7 @@ expo/
     serverErrors.ts        errores del servidor siempre en español (`describeError`, `translateServerMessage`); buildInfo.ts = etiqueta de versión de Ajustes
     search.ts              motor del Buscador: índice de todo, búsqueda sin acentos ni espacios, trozos resaltados y lo más parecido
     analytics.ts           cifras de Gráficos y de coste/beneficio de la ficha (solo entregados; coste y beneficio solo con coste apuntado)
-  public/vendor/           pdf.js y tesseract (núcleo, worker e idioma «spa») servidos por la propia web
+  public/vendor/           pdf.js 6 (módulo, worker y decodificadores wasm) y tesseract (núcleo, worker e idioma «spa») servidos por la propia web
 tools/                     pruebas (ver «Pruebas»)
 tools/copias/              copia-drive.js: copia semanal a Google Drive (Google Apps Script que pega el propietario; ver docs/copias.md)
 docs/PLAN.md               plan por fases, estado y decisiones pendientes

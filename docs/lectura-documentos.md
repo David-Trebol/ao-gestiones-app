@@ -1,5 +1,7 @@
 # Lectura de documentos (utils/docread)
 
+**PDF.js 6.5.438** (desde el 17/12/2026; antes 3.11.174), en `expo/public/vendor/pdfjs/`: `pdf.min.mjs` y `pdf.worker.min.mjs` de `pdfjs-dist/legacy/build` (la versión «legacy» funciona también en navegadores algo antiguos), `cargar.mjs` (desde la 4 PDF.js es un módulo; este archivo lo deja en `window.pdfjsLib`) y `wasm/` (decodificadores de páginas escaneadas en JPEG 2000, JBIG2 y fax CCITT, y de perfiles de color; sin ellos esas páginas salen en blanco). Los PDF se abren con `pdfOpenOptions` (read.web.ts), que pasa `wasmUrl`. No hace falta `quickjs` (scripts de los PDF). Para actualizar: `npm pack pdfjs-dist@<versión>` en una carpeta aparte, copiar esos archivos y pasar `t5-scan` con los documentos de muestra.
+
 `read.web.ts` abre el archivo en el navegador: PDF con texto → PDF.js; imágenes y PDF escaneados → Tesseract con corrección de inclinación (`layout.deskew`) y prueba de giros 90/180/270. `parse.ts` reconoce con reglas emisor/cliente, NIF/CIF/NIE con letra de control, CP→provincia, referencias, líneas (cantidad × precio − dto = importe; separa números que el OCR junta solo si cuadran), totales e IVA. `review.ts` + `components/DocumentReview.tsx` = pantalla de revisión: nada se aplica al formulario sin marcarlo y nunca se sobrescribe un dato existente por defecto. En nativo (`read.ts`) solo informa de que está disponible en la web.
 
 

@@ -29,6 +29,11 @@ export async function renderPreviews(_blob: Blob, _maxPages = 20): Promise<{ pre
   throw new DocReadError('Los documentos guardados se ven en la versión web de la app (ao-gestiones-pedidos.vercel.app).');
 }
 
+/** Opciones para abrir un PDF con PDF.js (solo en la web) */
+export function pdfOpenOptions(data: Uint8Array): { data: Uint8Array } {
+  return { data };
+}
+
 /** PDF.js solo existe en la web */
 export async function getPdfJs(): Promise<any> {
   throw new DocReadError('La lectura de PDF solo está disponible en la web.');

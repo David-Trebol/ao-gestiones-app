@@ -1,5 +1,5 @@
 // Prueba de la lectura local de documentos: node t5-scan.js <archivo> <ancho> <prefijo>
-const { boot } = require('./e2e-lib');
+const { boot, base } = require('./e2e-lib');
 (async () => {
   const [file, width = '1440', prefix = 'scan'] = process.argv.slice(2);
   const w = +width;
@@ -7,7 +7,7 @@ const { boot } = require('./e2e-lib');
   const results = [];
   const ok = (name, cond) => { results.push(`${cond ? 'OK ' : 'FAIL'} ${name}`); };
   try {
-    await p.goto(`http://localhost:${process.env.PORT}/order-form`, { waitUntil: 'networkidle' }); await wait(1500);
+    await p.goto(`${base()}/order-form`, { waitUntil: 'networkidle' }); await wait(1500);
     const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByTestId('scan-document-btn').click()]);
     // Vigila la página desde antes de elegir el archivo: con PDF de texto el aviso dura menos de medio segundo
     await p.evaluate(() => {

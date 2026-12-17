@@ -7,7 +7,6 @@ App de gestión de pedidos por **año → fabricante → pedido**, con clientes,
 | App (web, iOS, Android) | Expo / React Native — carpeta [`expo/`](expo) |
 | Base de datos, login y funciones | Supabase (proyecto `AO Gestiones`, región París) |
 | Web publicada | Vercel (despliega solo con cada `git push` a `main`) |
-| App iOS nativa (prototipo Rork, sin conectar a Supabase) | Swift — carpeta [`ios-floworders/`](ios-floworders) |
 
 ## Arrancar en local
 

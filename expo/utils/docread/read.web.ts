@@ -24,12 +24,13 @@ export type Progress = (p: { step: string; fraction?: number }) => void;
 const VENDOR = '/vendor';
 const scriptCache = new Map<string, Promise<void>>();
 
-function loadScript(src: string): Promise<void> {
+function loadScript(src: string, module = false): Promise<void> {
   if (!scriptCache.has(src)) {
     scriptCache.set(
       src,
       new Promise((resolve, reject) => {
         const s = document.createElement('script');
+        if (module) s.type = 'module';
         s.src = src;
         s.async = true;
         s.onload = () => resolve();
@@ -44,12 +45,24 @@ function loadScript(src: string): Promise<void> {
   return scriptCache.get(src)!;
 }
 
-/** Carga PDF.js (alojado en la propia web, sin servicios externos) */
+/** Carga PDF.js 6 (alojado en la propia web, sin servicios externos). Es un módulo: cargar.mjs lo deja en window.pdfjsLib */
 export async function getPdfJs(): Promise<any> {
-  await loadScript(`${VENDOR}/pdfjs/pdf.min.js`);
+  await loadScript(`${VENDOR}/pdfjs/cargar.mjs`, true);
   const lib = (window as any).pdfjsLib;
-  lib.GlobalWorkerOptions.workerSrc = `${VENDOR}/pdfjs/pdf.worker.min.js`;
+  if (!lib?.getDocument) {
+    throw new DocReadError('No se pudo cargar el lector de documentos. Recarga la página y vuelve a intentarlo; si sigue igual, actualiza el navegador.');
+  }
+  lib.GlobalWorkerOptions.workerSrc = `${VENDOR}/pdfjs/pdf.worker.min.mjs`;
   return lib;
+}
+
+/**
+ * Opciones para abrir un PDF. Las páginas escaneadas en JPEG 2000, JBIG2 o fax (CCITT) y los perfiles de color
+ * se decodifican con las piezas de `vendor/pdfjs/wasm/`; sin `wasmUrl` esas páginas saldrían en blanco.
+ * PDF.js 6 ya no usa `eval` (con la 3 se pasaba isEvalSupported: false).
+ */
+export function pdfOpenOptions(data: Uint8Array) {
+  return { data, wasmUrl: new URL(`${VENDOR}/pdfjs/wasm/`, window.location.href).href };
 }
 
 let workerPromise: Promise<any> | null = null;
@@ -236,7 +249,7 @@ export async function renderPreviews(blob: Blob, maxPages = 20): Promise<{ previ
     const pdfjsLib = await getPdfJs();
     let pdf: any;
     try {
-      pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+      pdf = await pdfjsLib.getDocument(pdfOpenOptions(new Uint8Array(await blob.arrayBuffer()))).promise;
     } catch (e: any) {
       if (e?.name === 'PasswordException') throw new DocReadError('El PDF está protegido con contraseña: descárgalo para abrirlo.');
       throw new DocReadError('El PDF está dañado o no se puede abrir.');
@@ -295,7 +308,7 @@ export async function readDocument(
     const pdfjsLib = await getPdfJs();
     let pdf: any;
     try {
-      pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+      pdf = await pdfjsLib.getDocument(pdfOpenOptions(new Uint8Array(await blob.arrayBuffer()))).promise;
     } catch (e: any) {
       if (e?.name === 'PasswordException') throw new DocReadError('El PDF está protegido con contraseña. Ábrelo, guárdalo sin contraseña y vuelve a intentarlo.');
       throw new DocReadError('El PDF está dañado o no se puede abrir.');

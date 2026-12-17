@@ -1,4 +1,4 @@
-import { getPdfJs } from '@/utils/docread/read';
+import { getPdfJs, pdfOpenOptions } from '@/utils/docread/read';
 import { pdfFromJpegs, type JpegPage } from '@/utils/pdfFromJpegs';
 
 /** PDF con más páginas: se guarda tal cual (reducirlo tardaría demasiado en un móvil) */
@@ -14,10 +14,14 @@ const JPEG_QUALITY = 0.7;
  */
 export async function reducePdf(blob: Blob, onPage?: (page: number, total: number) => void): Promise<Blob | null> {
   const pdfjsLib = await getPdfJs();
+  // En PDF.js 6 el documento ya no tiene destroy(): se cierra con su tarea de carga
+  const task = pdfjsLib.getDocument(pdfOpenOptions(new Uint8Array(await blob.arrayBuffer())));
+  const close = () => { task.destroy().catch(() => {}); };
   let pdf: any;
   try {
-    pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+    pdf = await task.promise;
   } catch {
+    close();
     return null;
   }
   try {
@@ -51,6 +55,6 @@ export async function reducePdf(blob: Blob, onPage?: (page: number, total: numbe
   } catch {
     return null;
   } finally {
-    void pdf.destroy();
+    close();
   }
 }

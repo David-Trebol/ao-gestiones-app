@@ -10,7 +10,7 @@ PORT=8780 node e2e/t1.js                     # entrar / contraseña incorrecta
 PORT=8780 node e2e/t2.js                     # crear, editar, decimales, renumerar, duplicar, borrar
 PORT=8780 node e2e/t4.js                     # duplicar año, búsqueda, fabricantes, ajustes, salir
 PORT=8780 node e2e/t9-home.js                # inicio, filtros, detalle, estado, autocompletar, seguimiento
-PORT=8780 node e2e/t5-scan.js samples/01-factura-proveedor.pdf 390 prueba   # lectura de documentos
+PORT=8780 node e2e/t5-scan.js samples/01-factura-proveedor.pdf 390 prueba   # lectura de documentos (también con BASE=https://…; sirve cualquier archivo de samples/)
 PORT=8780 node e2e/t7-errors.js              # errores de lectura y cancelar
 PORT=8780 node e2e/t10-fase2.js              # selector de fabricante con buscador, menú de fabricantes, copia completa, borrado protegido
 PORT=8780 node e2e/t11-solapes.js            # que al cambiar de pantalla no se vea la anterior por debajo (BASE=https://… para probar la web publicada)
@@ -45,7 +45,7 @@ cd unit && bun run ordersSync.test.ts         # unir lo cambiado con la lista (o
 cd unit && bun run serverErrors.test.ts      # errores del servidor en español (traducciones, lo ya español se deja igual, aviso general) y etiqueta de versión de Ajustes
 cd unit && bun run copiaDrive.test.ts         # copia semanal a Drive (tools/copias/copia-drive.js) con Drive, Supabase y Apps Script simulados: tablas por páginas, copia comprobada, archivos sin duplicar, copias antiguas, fallos y avisos, poco tiempo, programación; el archivo no usa nada que Apps Script no entienda ni lleva claves
 cd unit && bun run pdfFromJpegs.test.ts       # PDF hecho con las fotos de sus páginas (se abre con PDF.js)
-cd docread && bun run check.ts               # lector con los 7 documentos de muestra (necesita pdfjs-dist 3.11 y tesseract con «spa»)
+cd docread && bun run check.ts               # lector con los 7 documentos de muestra (necesita pdfjs-dist 3.11 y tesseract con «spa»; la web usa PDF.js 6.5.438)
 ```
 
 El simulador también hace de Storage (subir y descargar archivos), guarda `order_history` como el disparador real (cambios y borrados), entiende `.range()`/`.limit()` y las funciones del bloqueo de edición (`mock.lockHolder = { name }` simula que otra persona edita; `mock.rpcCalls` apunta las llamadas). Playwright no deja leer el contenido de un archivo subido como Blob: el simulador lo apunta igual y, al descargarlo, sirve el que la prueba ponga en `mock.uploadFallback`.

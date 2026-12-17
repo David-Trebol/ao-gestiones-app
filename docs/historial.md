@@ -121,6 +121,7 @@ Pidió «aprovecha a Codex y haz una auditoría funcional, visual y de bugs, de 
   - Sin conexión: al guardar ya no dice «se ha eliminado mientras lo editabas» y al entrar ya no dice «cuenta desactivada». Sale el aviso de conexión y no se pierde nada.
   - Excel: el nombre lleva la fecha de aquí. Antes, entre las 0:00 y la 1:00 (las 2:00 en verano) salía la del día anterior.
   - Copia a Drive, hecho con Codex y revisado: cada semana comprueba que los archivos copiados siguen en Drive, no están en la papelera y tienen el mismo tamaño; si no, los vuelve a copiar. Las tablas se leen por su clave, para no saltarse filas si alguien borra mientras se copia.
+- Puesta a punto: quitada del repositorio la carpeta `ios-floworders/` (prototipo antiguo de iPhone en Swift, de Rork, que no se usaba). El lector de PDF pasa de PDF.js 3.11.174 a 6.5.438; lee los 7 documentos de muestra igual que antes y también PDF escaneados en JPEG 2000 y fax (CCITT).
 
 ## Decisiones ya tomadas (no volver a preguntar)
 
