@@ -153,9 +153,11 @@ function FileCard({ entry, onKind, onRemove, onView }: { entry: FileEntry; onKin
   const tint = DOC_KIND_TINT[kind];
   const pdf = isPdfDoc({ mime: mimeOfEntry(entry), name: nameOf(entry) });
   const size = entry.saved?.size ?? entry.pending?.size ?? 0;
+  const original = entry.saved?.original_size ?? entry.pending?.original_size;
+  const sizeText = original ? `${formatBytes(size)} (reducido de ${formatBytes(original)})` : formatBytes(size);
   const meta = entry.pending
-    ? ['Nuevo · se guarda al pulsar «Guardar»', formatBytes(size)]
-    : [formatBytes(size), entry.saved?.uploaded_at ? formatDate(entry.saved.uploaded_at) : '', entry.saved?.uploaded_by ?? ''];
+    ? ['Nuevo · se guarda al pulsar «Guardar»', sizeText]
+    : [sizeText, entry.saved?.uploaded_at ? formatDate(entry.saved.uploaded_at) : '', entry.saved?.uploaded_by ?? ''];
   const thumb = r.data?.previews[0];
   return (
     <View style={[s.card, { borderColor: entry.pending ? colors.primary + '66' : colors.border, backgroundColor: colors.surface }]} testID={`file-card-${entry.key}`}>

@@ -147,6 +147,20 @@ Pedido del propietario: revisar cada apartado (funcionamiento, aspecto, textos, 
 - [x] Pruebas nuevas: `t26-auditoria.js` (estos arreglos), `t27-cuentas.js` (entrada, cuenta desactivada, usuarios, tema y correo), `t28-ocr-fotos.js` (foto, foto girada y PDF escaneado leídos en la app), `unit/contact.test.ts` y `shots-auditoria.js` (todas las pantallas en 7 tamaños).
 - [ ] Plan de mejoras (47 propuestas en 9 apartados) y 11 preguntas para el propietario: en el documento de la auditoría. Nada aplicado.
 
+## Volumen, privacidad y archivos (pedido el 17/12/2026)
+
+Pedido del propietario: saber si la app aguanta 500–1.000 pedidos al año con sus PDF y fotos, prepararla si no, que siga fluida y que nada sensible quede guardado en el navegador. Después pidió guardar los archivos en su Supabase aunque sea con menos calidad.
+
+- [x] Medido con 1.000, 5.000 y 10.000 pedidos (`tools/e2e/perf-volumen.js`) en ordenador y en móvil con el procesador 4 veces más lento. Números en el doc de la auditoría.
+- [x] Tiempo real por partes: si otro usuario cambia un pedido, cada dispositivo abierto descarga solo ese pedido (1 KB) y no la lista entera (1,9 MB con 1.000 pedidos y 18,9 MB con 10.000, en cada dispositivo y con cada guardado).
+- [x] Ponerse al día sin descargarlo todo: al reconectar, al volver a la pestaña tras más de 30 s fuera (antes lo descargaba todo cada vez) y cada 2 minutos si el tiempo real no conecta. Pide lo cambiado y cuenta los pedidos; si falta alguno, recarga la lista. Si la lista aún se está descargando, espera a que termine para no perder cambios.
+- [x] La lista se descarga a trozos de 1.000 pedidos a la vez (de 4 en 4), no uno detrás de otro.
+- [x] Carpetas con muchos pedidos: se pintan de 50 en 50 con «Mostrar más (50 de N)». Abrir una carpeta de 1.000 pedidos en el móvil lento: de 6,9 s (4,5 s con la pantalla congelada) a 2,2 s (0,2 s).
+- [x] Nada de Supabase en la caché del navegador: todas las peticiones van con `cache: 'no-store'`. Los archivos abiertos solo se guardan en memoria mientras la pestaña está abierta y se borran al cerrar sesión.
+- [x] Archivos reducidos al subirlos (decisión del propietario, 17/12/2026): fotos de más de 600 KB o 1.800 px y HEIC (si el navegador sabe abrirlas, como Safari; si no, se suben tal cual) → JPEG de 1.800 px como mucho; PDF de más de 600 KB → cada página en JPEG de 1.600 px (hasta 40 páginas), solo si queda en el 60 % o menos. Un PDF digital ligero se guarda tal cual y conserva su texto. La tarjeta del archivo dice «(reducido de …)».
+- [x] Pruebas nuevas: `t29-volumen-archivos.js`, `perf-volumen.js`, `unit/ordersSync.test.ts`, `unit/pdfFromJpegs.test.ts` y el tiempo real simulado (`routeRealtime` en `mock.js`).
+- [ ] Propuesto, sin aplicar: añadir Proveedores al tiempo real de Supabase (hoy sus cambios no llegan en directo) y pasar al plan Pro antes de que los archivos lleguen a 1 GB (ver `docs/riesgos.md`).
+
 ## Fase 4 · Propuestas de negocio (solo con aprobación)
 
 - [ ] Fichas de clientes reutilizables (hoy el cliente se copia en cada pedido).

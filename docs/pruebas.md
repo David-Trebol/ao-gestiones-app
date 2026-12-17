@@ -1,7 +1,7 @@
 # Pruebas (tools/)
 
-Las pruebas e2e usan **Playwright con un Supabase simulado** (`tools/e2e/mock.js`): no tocan la base de datos real.
-Casi todas aceptan `BASE=https://ao-gestiones-pedidos.vercel.app` para probar la web publicada con Supabase igualmente simulado (t1, t2, t4, t7, t10–t28 y las de capturas).
+Las pruebas e2e usan **Playwright con un Supabase simulado** (`tools/e2e/mock.js`): no tocan la base de datos real. El tiempo real también se simula (`routeRealtime(ctx)`: `rt.change(tabla, tipo, fila)` manda un aviso y `rt.closeAll()` corta la conexión).
+Casi todas aceptan `BASE=https://ao-gestiones-pedidos.vercel.app` para probar la web publicada con Supabase igualmente simulado (t1, t2, t4, t7, t10–t29 y las de capturas).
 
 ```bash
 cd tools && npm install && npx playwright install chromium
@@ -27,6 +27,8 @@ PORT=8780 node e2e/t24-seguridad.js          # bloqueo de edición, aviso si otr
 PORT=8780 node e2e/t26-auditoria.js          # arreglos de la auditoría: ficha y editor por enlace, página inexistente, papelera, años, avisos sobre ventanas, sesión sin conexión
 PORT=8780 node e2e/t27-cuentas.js            # contraseña errónea, recuperar contraseña, cuenta desactivada, alta de usuario con sus avisos, tema guardado, correo de la ficha
 PORT=8780 node e2e/t28-ocr-fotos.js          # lector con OCR en la propia app: foto, foto girada y PDF escaneado (empresa, NIF, CP) sin llamadas externas
+PORT=8780 node e2e/t29-volumen-archivos.js  # tiempo real por partes, ponerse al día (reconexión, carga, vuelta a la pestaña), carpetas de 50 en 50, archivos reducidos y sin caché
+N=1000,5000,10000 PERFILES=ordenador,movil FOCO=1 PORT=8780 node e2e/perf-volumen.js   # medición con miles de pedidos (OUT=archivo.json guarda los datos)
 PORT=8780 node e2e/shots-auditoria.js        # capturas de la entrada y 14 pantallas en 7 tamaños + desbordes y errores (DARK=1 oscuro, ONLY=xs,movil)
 node e2e/shots-editor.js                     # capturas del editor en 7 tamaños (DARK=1 oscuro, NOFILE=1 sin archivo → tabla a ≥1680)
 node e2e/shots-dark.js 8780                  # capturas en modo oscuro; también shots-login.js y shots-carpetas.js
@@ -36,6 +38,8 @@ cd unit && bun run search.test.ts            # motor del Buscador (acentos, CP, 
 cd unit && bun run analytics.test.ts         # cifras de Gráficos (entregados, coste solo con coste apuntado, meses y trimestres)
 cd unit && bun run numbers.test.ts           # lectura de importes escritos a mano (coma decimal, punto de miles)
 cd unit && bun run contact.test.ts           # enlaces de teléfono y correo (texto detrás, dos teléfonos, «?cc=» añadido)
+cd unit && bun run ordersSync.test.ts         # unir lo cambiado con la lista (orden, borrados, nada que cambiar)
+cd unit && bun run pdfFromJpegs.test.ts       # PDF hecho con las fotos de sus páginas (se abre con PDF.js)
 cd docread && bun run check.ts               # lector con los 7 documentos de muestra (necesita pdfjs-dist 3.11 y tesseract con «spa»)
 ```
 

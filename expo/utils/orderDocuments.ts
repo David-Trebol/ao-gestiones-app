@@ -5,6 +5,7 @@
  */
 import { Platform } from 'react-native';
 import { supabase, describeError } from '@/lib/supabase';
+import { reducePdf } from '@/utils/reducePdf';
 import type { OrderDocKind, OrderDocument } from '@/types';
 
 export const DOCS_BUCKET = 'order-documents';
@@ -45,6 +46,8 @@ export interface PendingDocument {
   aspects?: number[];
   /** si ya se subió en un intento de guardar que falló después, no se vuelve a subir */
   uploaded?: OrderDocument;
+  /** tamaño del archivo elegido, si se guarda reducido */
+  original_size?: number;
 }
 
 /** Nombre de archivo seguro para la ruta del almacenamiento (sin acentos ni símbolos raros) */
@@ -106,25 +109,49 @@ export function mimeOf(blob: Blob, name: string, given?: string): string {
     : 'image/jpeg';
 }
 
+/** A partir de este tamaño se intenta guardar el archivo reducido */
+export const REDUCE_FROM_BYTES = 600 * 1024;
+/** Fotos: lado largo máximo y calidad JPEG (un A4 fotografiado sigue leyéndose bien) */
+const PHOTO_MAX_SIDE = 1800;
+const PHOTO_QUALITY = 0.72;
+
+export interface PreparedFile {
+  blob: Blob;
+  name: string;
+  mime: string;
+  /** tamaño original, solo si se ha guardado reducido */
+  originalSize?: number;
+}
+
 /**
- * Las fotos del móvil pueden pesar mucho: si una imagen pasa de 1,5 MB o de 2.400 px, se guarda
- * reducida (JPEG de buena calidad). Los PDF se guardan tal cual. Si el navegador no puede abrir
- * la imagen (p. ej. HEIC fuera de Safari), se guarda la original.
+ * Para que quepan miles de archivos, se guardan reducidos (decisión del propietario, 17/12/2026):
+ * - Fotos de más de 600 KB o de más de 1.800 px: JPEG de 1.800 px de lado largo y calidad 0,72.
+ * - PDF de más de 600 KB (escaneados o con fotos): cada página pasa a ser una imagen JPEG de
+ *   1.600 px; solo se usa si ahorra al menos un 40 %. Los PDF ligeros (la mayoría de facturas
+ *   digitales) se guardan tal cual y conservan su texto.
+ * Todo se hace en el navegador. Si algo falla o no ahorra, se guarda el original.
  */
-export async function prepareForUpload(blob: Blob, name: string, mime: string): Promise<{ blob: Blob; name: string; mime: string }> {
-  if (Platform.OS !== 'web' || !mime.startsWith('image/') || mime === 'image/gif') return { blob, name, mime };
+export async function prepareForUpload(blob: Blob, name: string, mime: string): Promise<PreparedFile> {
+  if (Platform.OS !== 'web') return { blob, name, mime };
+  if (mime === 'application/pdf') {
+    if (blob.size <= REDUCE_FROM_BYTES) return { blob, name, mime };
+    const reduced = await reducePdf(blob).catch(() => null);
+    if (reduced && reduced.size <= blob.size * 0.6) return { blob: reduced, name, mime, originalSize: blob.size };
+    return { blob, name, mime };
+  }
+  if (!mime.startsWith('image/') || mime === 'image/gif') return { blob, name, mime };
   try {
     const url = URL.createObjectURL(blob);
+    // Si el navegador no sabe abrirla (p. ej. HEIC en Chrome), se sube tal cual
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
       el.onerror = () => reject(new Error('imagen'));
       el.src = url;
-    });
-    URL.revokeObjectURL(url);
+    }).finally(() => URL.revokeObjectURL(url));
     const long = Math.max(img.naturalWidth, img.naturalHeight);
-    if (blob.size <= 1.5 * 1048576 && long <= 2400 && mime !== 'image/heic' && mime !== 'image/heif') return { blob, name, mime };
-    const scale = Math.min(1, 2400 / long);
+    if (blob.size <= REDUCE_FROM_BYTES && long <= PHOTO_MAX_SIDE && mime !== 'image/heic' && mime !== 'image/heif') return { blob, name, mime };
+    const scale = Math.min(1, PHOTO_MAX_SIDE / long);
     const c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * scale);
     c.height = Math.round(img.naturalHeight * scale);
@@ -133,9 +160,11 @@ export async function prepareForUpload(blob: Blob, name: string, mime: string): 
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    const out = await new Promise<Blob | null>(res => c.toBlob(b => res(b), 'image/jpeg', 0.86));
+    const out = await new Promise<Blob | null>(res => c.toBlob(b => res(b), 'image/jpeg', PHOTO_QUALITY));
+    c.width = 0;
+    c.height = 0;
     if (!out || out.size >= blob.size) return { blob, name, mime };
-    return { blob: out, name: name.replace(/\.[A-Za-z0-9]{1,5}$/, '') + '.jpg', mime: 'image/jpeg' };
+    return { blob: out, name: name.replace(/\.[A-Za-z0-9]{1,5}$/, '') + '.jpg', mime: 'image/jpeg', originalSize: blob.size };
   } catch {
     return { blob, name, mime };
   }
@@ -156,12 +185,18 @@ export async function uploadOrderDocument(orderId: string, doc: PendingDocument,
     kind: doc.kind,
     uploaded_at: new Date().toISOString(),
     ...(uploadedBy ? { uploaded_by: uploadedBy } : {}),
+    ...(doc.original_size ? { original_size: doc.original_size } : {}),
   };
 }
 
 const blobCache = new Map<string, Promise<Blob>>();
 
-/** Descarga un archivo guardado (se recuerda mientras la página esté abierta) */
+/** Olvida los archivos ya abiertos (al cerrar sesión) */
+export function clearDocumentCache(): void {
+  blobCache.clear();
+}
+
+/** Descarga un archivo guardado (se recuerda en memoria mientras la página esté abierta; nunca en el disco) */
 export function downloadOrderDocument(path: string): Promise<Blob> {
   if (!blobCache.has(path)) {
     const p = (async () => {

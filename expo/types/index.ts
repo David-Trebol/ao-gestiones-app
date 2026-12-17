@@ -61,6 +61,8 @@ export interface OrderDocument {
   kind: OrderDocKind;
   uploaded_at: string;
   uploaded_by?: string;
+  /** tamaño del archivo elegido, si se guardó reducido (el guardado es `size`) */
+  original_size?: number;
 }
 
 /** Copia de cómo estaba un pedido antes de un cambio o un borrado (tabla order_history) */

@@ -1,17 +1,21 @@
-import { useCallback, useEffect, useMemo } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import createContextHook from '@nkzw/create-context-hook';
 import { Order, Manufacturer, OrderFormData, Supplier } from '@/types';
 import { calculateItemTotals, calculateShippingTotals, generateReferenceNumber, generateId } from '@/utils/calculations';
 import { supabase, describeError } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { chunk, latestUpdate, mapLimit, mergeOrders } from '@/utils/ordersSync';
+import { clearDocumentCache } from '@/utils/orderDocuments';
 
 /**
  * Capa de datos conectada a Supabase.
  * - Lee pedidos, fabricantes y años de la base de datos (solo con sesión iniciada).
  * - Cada operación escribe en Supabase y, si va bien, actualiza la caché local.
  * - Si falla, lanza un Error con un mensaje en español que la pantalla muestra al usuario.
- * - Escucha cambios en tiempo real para sincronizar varios dispositivos.
+ * - Escucha cambios en tiempo real para sincronizar varios dispositivos: cuando alguien cambia un pedido,
+ *   se trae solo ese pedido (con miles de pedidos, descargar la lista entera en cada cambio sería lento).
+ * - Nada se guarda en el navegador: los datos viven en memoria mientras la página está abierta.
  */
 
 const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
@@ -60,11 +64,97 @@ export async function fetchAllRows<T>(page: (from: number, to: number) => Promis
   return all;
 }
 
-async function fetchOrders(): Promise<Order[]> {
+/** Fecha (del servidor) del cambio más reciente que tiene la app; sirve para pedir solo lo posterior */
+let serverMark: number | null = null;
+const noteServerRows = (rows: Order[]) => {
+  const t = latestUpdate(rows);
+  if (t !== null && (serverMark === null || t > serverMark)) serverMark = t;
+};
+/** Margen al ponerse al día: un guardado que empezó antes puede confirmarse un poco después */
+const CATCH_UP_MARGIN_MS = 5 * 60_000;
+
+/** La descarga de la lista que esté en marcha: ponerse al día espera a que termine */
+let ordersLoading: Promise<Order[]> | null = null;
+
+function fetchOrders(): Promise<Order[]> {
+  const run = downloadOrders();
+  ordersLoading = run;
+  void run
+    .finally(() => {
+      if (ordersLoading === run) ordersLoading = null;
+    })
+    .catch(() => undefined);
+  return run;
+}
+
+/**
+ * Todos los pedidos. El primer trozo de 1.000 dice cuántos hay y el resto se piden a la vez (de 4 en 4),
+ * así con 10.000 pedidos no se esperan 10 viajes seguidos al servidor.
+ */
+async function downloadOrders(): Promise<Order[]> {
+  const page = (from: number, to: number, withCount = false) =>
+    supabase
+      .from('orders')
+      .select('*', withCount ? { count: 'exact' } : undefined)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to);
+  const first = await page(0, PAGE_SIZE - 1, true);
+  if (first.error) fail(first.error);
+  const rows: Record<string, unknown>[] = [...(first.data ?? [])];
+  const total = first.count ?? rows.length;
+  if (rows.length >= PAGE_SIZE) {
+    const starts: number[] = [];
+    // un trozo de más por si entraron pedidos mientras se contaba
+    for (let s = PAGE_SIZE; s < total + PAGE_SIZE; s += PAGE_SIZE) starts.push(s);
+    const pages = await mapLimit(starts, 4, s => page(s, s + PAGE_SIZE - 1));
+    for (const p of pages) {
+      if (p.error) fail(p.error);
+      rows.push(...(p.data ?? []));
+    }
+  }
+  // Sin repetidos: si alguien borra un pedido durante la descarga, los trozos se desplazan
+  const byId = new Map<string, Order>();
+  for (const r of rows) {
+    const o = normalizeOrder(r);
+    byId.set(o.id, o);
+  }
+  let list = [...byId.values()];
+  noteServerRows(list);
+  // Lo que se cambió mientras se descargaba (ya con la lista, sin esperar al tiempo real)
+  if (serverMark !== null && rows.length >= PAGE_SIZE) {
+    const recent = await fetchOrdersChangedSince(new Date(serverMark - CATCH_UP_MARGIN_MS).toISOString());
+    list = mergeOrders(list, recent);
+    noteServerRows(recent);
+  }
+  return list;
+}
+
+/** Solo los pedidos indicados (de 100 en 100) */
+async function fetchOrdersByIds(ids: string[]): Promise<Order[]> {
+  const out: Order[] = [];
+  for (const part of chunk(ids, 100)) {
+    const { data, error } = await supabase.from('orders').select('*').in('id', part);
+    if (error) fail(error);
+    out.push(...(data ?? []).map(normalizeOrder));
+  }
+  noteServerRows(out);
+  return out;
+}
+
+/** Pedidos creados o cambiados después de una fecha */
+async function fetchOrdersChangedSince(sinceIso: string): Promise<Order[]> {
   const rows = await fetchAllRows<Record<string, unknown>>((from, to) =>
-    supabase.from('orders').select('*').order('created_at', { ascending: true }).order('id', { ascending: true }).range(from, to),
+    supabase.from('orders').select('*').gt('updated_at', sinceIso).order('updated_at', { ascending: true }).order('id', { ascending: true }).range(from, to),
   );
   return rows.map(normalizeOrder);
+}
+
+/** Cuántos pedidos hay en el servidor (sin descargarlos) */
+async function countOrders(): Promise<number> {
+  const { count, error } = await supabase.from('orders').select('id', { count: 'exact', head: true });
+  if (error) fail(error);
+  return count ?? 0;
 }
 
 /**
@@ -158,7 +248,8 @@ export const [DataProvider, useData] = createContextHook(() => {
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
 
-  const ordersQuery = useQuery({ queryKey: ['orders'], queryFn: fetchOrders, enabled: isAuthenticated, staleTime: 30_000 });
+  // Los pedidos no se vuelven a descargar enteros solos: los cambios llegan por tiempo real o al ponerse al día
+  const ordersQuery = useQuery({ queryKey: ['orders'], queryFn: fetchOrders, enabled: isAuthenticated, staleTime: Infinity });
   const manufacturersQuery = useQuery({ queryKey: ['manufacturers'], queryFn: fetchManufacturers, enabled: isAuthenticated, staleTime: 30_000 });
   const yearsQuery = useQuery({ queryKey: ['years'], queryFn: fetchYears, enabled: isAuthenticated, staleTime: 30_000 });
   const suppliersQuery = useQuery({ queryKey: ['suppliers'], queryFn: fetchSuppliers, enabled: isAuthenticated, staleTime: 30_000 });
@@ -175,16 +266,79 @@ export const [DataProvider, useData] = createContextHook(() => {
       queryClient.removeQueries({ queryKey: ['manufacturers'] });
       queryClient.removeQueries({ queryKey: ['years'] });
       queryClient.removeQueries({ queryKey: ['suppliers'] });
+      clearDocumentCache();
+      serverMark = null;
     }
   }, [isAuthenticated, queryClient]);
 
-  // Tiempo real: si otro dispositivo cambia algo, se recarga la tabla afectada
+  /**
+   * Ponerse al día sin descargarlo todo: trae los pedidos cambiados en los últimos minutos y cuenta
+   * los que hay en el servidor; si la cuenta no cuadra (se borró alguno sin aviso), recarga la lista.
+   */
+  const catchUp = useCallback(async () => {
+    // Si la lista aún se está descargando, se espera a que termine: lo cambiado mientras tanto no se pierde
+    if (!queryClient.getQueryData<Order[]>(['orders']) && ordersLoading) await ordersLoading.catch(() => undefined);
+    if (!queryClient.getQueryData<Order[]>(['orders'])) return;
+    // sin ningún pedido todavía, «lo cambiado» es todo lo que haya
+    const since = serverMark === null ? 0 : serverMark - CATCH_UP_MARGIN_MS;
+    try {
+      const [recent, total] = await Promise.all([fetchOrdersChangedSince(new Date(since).toISOString()), countOrders()]);
+      noteServerRows(recent);
+      const merged = queryClient.setQueryData<Order[]>(['orders'], prev => (prev ? mergeOrders(prev, recent) : prev));
+      if (merged && merged.length !== total) void queryClient.invalidateQueries({ queryKey: ['orders'] });
+    } catch {
+      // sin conexión: se vuelve a intentar en el siguiente aviso
+    }
+  }, [queryClient]);
+
+  // ¿Llegan los avisos en tiempo real? Si no, la app se pone al día cada 2 minutos
+  const [live, setLive] = useState(false);
+
+  // Tiempo real: si otro dispositivo cambia un pedido, se trae solo ese pedido; el resto de tablas (pequeñas) se recargan
   useEffect(() => {
     if (!isAuthenticated) return;
+    let alive = true;
+    let joinedBefore = false;
+    const asked = new Set<string>();
+    const gone = new Set<string>();
+    let reloadAll = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const flush = async () => {
+      timer = null;
+      const ids = [...asked];
+      const deleted = [...gone];
+      asked.clear();
+      gone.clear();
+      // Muchos cambios a la vez (p. ej. «Duplicar año»): sale más a cuenta recargar la lista
+      if (reloadAll || ids.length > 300) {
+        reloadAll = false;
+        void queryClient.invalidateQueries({ queryKey: ['orders'] });
+        return;
+      }
+      try {
+        const rows = ids.length ? await fetchOrdersByIds(ids) : [];
+        if (!alive) return;
+        const merged = queryClient.setQueryData<Order[]>(['orders'], prev => (prev ? mergeOrders(prev, rows, ids, deleted) : prev));
+        // Aún se estaba descargando la lista: al terminar, se pone al día
+        if (!merged) void catchUp();
+      } catch {
+        if (alive) void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      }
+    };
     const channel = supabase
       .channel('ao-data-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
-        void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, payload => {
+        const row = (payload.eventType === 'DELETE' ? payload.old : payload.new) as { id?: unknown } | null;
+        const id = typeof row?.id === 'string' ? row.id : '';
+        if (!id) reloadAll = true;
+        else if (payload.eventType === 'DELETE') {
+          gone.add(id);
+          asked.delete(id);
+        } else {
+          asked.add(id);
+          gone.delete(id);
+        }
+        if (!timer) timer = setTimeout(() => void flush(), 250);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'manufacturers' }, () => {
         void queryClient.invalidateQueries({ queryKey: ['manufacturers'] });
@@ -195,11 +349,52 @@ export const [DataProvider, useData] = createContextHook(() => {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'years' }, () => {
         void queryClient.invalidateQueries({ queryKey: ['years'] });
       })
-      .subscribe();
+      .subscribe(status => {
+        if (!alive) return;
+        if (status === 'SUBSCRIBED') {
+          // Al conectarse (o reconectarse) se pudo perder algún aviso: se pone al día
+          if (joinedBefore) {
+            void queryClient.invalidateQueries({ queryKey: ['manufacturers'] });
+            void queryClient.invalidateQueries({ queryKey: ['years'] });
+            void queryClient.invalidateQueries({ queryKey: ['suppliers'] });
+          }
+          joinedBefore = true;
+          setLive(true);
+          void catchUp();
+        } else {
+          setLive(false);
+        }
+      });
     return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+      setLive(false);
       void supabase.removeChannel(channel);
     };
-  }, [isAuthenticated, queryClient]);
+  }, [isAuthenticated, queryClient, catchUp]);
+
+  // Al volver a la pestaña tras un rato fuera, se pone al día (solo lo cambiado)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let hiddenAt = 0;
+    return focusManager.subscribe(focused => {
+      if (!focused) {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (hiddenAt && Date.now() - hiddenAt > 30_000) void catchUp();
+      hiddenAt = 0;
+    });
+  }, [isAuthenticated, catchUp]);
+
+  // Sin tiempo real (red que lo bloquea, corte…): ponerse al día cada 2 minutos mientras se usa la app
+  useEffect(() => {
+    if (!isAuthenticated || live) return;
+    const t = setInterval(() => {
+      if (focusManager.isFocused()) void catchUp();
+    }, 120_000);
+    return () => clearInterval(t);
+  }, [isAuthenticated, live, catchUp]);
 
   const setOrders = useCallback((fn: (prev: Order[]) => Order[]) => {
     queryClient.setQueryData<Order[]>(['orders'], prev => fn(prev ?? []));

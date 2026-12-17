@@ -69,6 +69,9 @@ export default function HomeScreen() {
   const [currentView, setCurrentView] = useState<NavigationView>('years');
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [selectedManufacturer, setSelectedManufacturer] = useState<Manufacturer | null>(null);
+  // Una carpeta puede tener cientos de pedidos: se pintan de 50 en 50 para que la pantalla vaya fluida
+  const [folderShown, setFolderShown] = useState(50);
+  useEffect(() => setFolderShown(50), [selectedManufacturer?.id, selectedYear]);
   const [refreshing, setRefreshing] = useState(false);
   const [yearModalOpen, setYearModalOpen] = useState(false);
   const [yearInput, setYearInput] = useState(String(new Date().getFullYear()));
@@ -420,13 +423,20 @@ export default function HomeScreen() {
           onAction={() => router.push(`/order-form?manufacturerId=${encodeURIComponent(selectedManufacturer.id)}&year=${selectedYear}` as any)}
         />
         {useTable ? (
-          <OrderTable orders={filteredOrders} onOpen={navigateToOrder} />
+          <OrderTable orders={filteredOrders.slice(0, folderShown)} onOpen={navigateToOrder} />
         ) : (
           <View style={twoCols ? [styles.grid, { justifyContent: 'space-between' }] : styles.list}>
-            {filteredOrders.map(order => (
+            {filteredOrders.slice(0, folderShown).map(order => (
               <OrderCardItem key={order.id} order={order} onOpen={navigateToOrder} twoCols={twoCols} />
             ))}
           </View>
+        )}
+        {filteredOrders.length > folderShown && (
+          <Pressable onPress={() => setFolderShown(n => n + 50)} style={({ pressed }) => [styles.moreBtn, { opacity: pressed ? 0.7 : 1 }]} accessibilityRole="button" testID="folder-more">
+            <Text style={[styles.moreText, { color: colors.primaryOnTint }]}>
+              Mostrar más ({folderShown} de {filteredOrders.length})
+            </Text>
+          </Pressable>
         )}
       </>
     );
@@ -537,6 +547,8 @@ function AnimatedGridItem({ children, index, width }: { children: React.ReactNod
 }
 
 const styles = StyleSheet.create({
+  moreBtn: { alignSelf: 'center', marginTop: 12, minHeight: 44, paddingHorizontal: 18, justifyContent: 'center' },
+  moreText: { fontSize: 14, fontWeight: '600' },
   container: {
     flex: 1,
   },

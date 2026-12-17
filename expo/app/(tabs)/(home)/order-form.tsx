@@ -441,7 +441,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
     if (!DOC_ACCEPT.includes(mime)) return `«${name}»: formato no admitido. Usa PDF o una foto (JPG, PNG, WEBP).`;
     const prepared = await prepareForUpload(raw, name, mime);
     if (prepared.blob.size > DOC_MAX_BYTES) return `«${name}» pesa ${(prepared.blob.size / 1048576).toFixed(1)} MB. El máximo es 25 MB.`;
-    return { id: generateId(), name: prepared.name, mime: prepared.mime, size: prepared.blob.size, kind: guessDocKind(name), blob: prepared.blob, ...extra };
+    return { id: generateId(), name: prepared.name, mime: prepared.mime, size: prepared.blob.size, kind: guessDocKind(name), blob: prepared.blob, ...(prepared.originalSize ? { original_size: prepared.originalSize } : {}), ...extra };
   }, []);
 
   const handleAttach = useCallback(async () => {

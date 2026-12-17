@@ -17,11 +17,16 @@ exports.createMock = () => {
     for (const [k, v] of params) {
       if (['select', 'order', 'limit', 'offset', 'columns', 'on_conflict'].includes(k)) continue;
       const [op, ...rest] = v.split('.'); const val = rest.join('.');
+      // compara como número si los dos lo son y, si no, como texto (fechas ISO)
+      const cmp = (x, y) => { const a = Number(x), b = Number(y); return !isNaN(a) && !isNaN(b) && x !== '' && y !== '' ? a - b : String(x) < String(y) ? -1 : String(x) > String(y) ? 1 : 0; };
+      const list = op === 'in' ? val.replace(/^\(|\)$/g, '').split(',').map(s => s.replace(/^"|"$/g, '')) : null;
       rows = rows.filter(r => {
         const x = r[k];
         if (op === 'eq') return String(x) === val;
         if (op === 'neq') return String(x) !== val;
-        if (op === 'gte') return Number(x) >= Number(val);
+        if (op === 'gte') return x != null && cmp(x, val) >= 0;
+        if (op === 'gt') return x != null && cmp(x, val) > 0;
+        if (op === 'in') return list.includes(String(x));
         if (op === 'like') {
           const re = new RegExp('^' + val.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/[%*]/g, '.*') + '$');
           return re.test(String(x));
@@ -115,10 +120,12 @@ exports.createMock = () => {
       }
       // .range() y .limit(): offset y limit
       const off = Number(url.searchParams.get('offset') || 0); const lim = url.searchParams.get('limit');
+      const total = out.length;
       if (off || lim) out = out.slice(off, lim ? off + Number(lim) : undefined);
       const sel = url.searchParams.get('select');
       if (sel && sel !== '*') { const cols = sel.split(',').map(c => c.trim()); out = out.map(r => Object.fromEntries(cols.map(c => [c, r[c]]))); }
-      const headers = { 'content-range': `0-${Math.max(out.length - 1, 0)}/${out.length}` };
+      // con «count=exact» (como Supabase) el total es el de todas las filas, no solo las de esta página
+      const headers = { 'content-range': prefer.includes('count=exact') ? `${off}-${Math.max(off + out.length - 1, 0)}/${total}` : `0-${Math.max(out.length - 1, 0)}/${out.length}` };
       if (method === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, ...headers } });
       if (single) return out.length === 1 ? json(200, out[0]) : (out.length === 0 && (h['accept'] || '').includes('nulls=stripped') ? json(200, null) : json(406, { code: 'PGRST116', message: 'no rows' }));
       return json(200, out, headers);
@@ -157,4 +164,41 @@ exports.createMock = () => {
   };
   const api = { db, calls, handler, uploadFallback: null, lockHolder: null, rpcCalls: [] };
   return api;
+};
+
+/**
+ * Tiempo real simulado: responde al protocolo de supabase-js (Phoenix, vsn 2.0.0: [join_ref, ref, tema, evento, datos])
+ * y deja enviar cambios de tablas como haría Supabase. Uso: const rt = await routeRealtime(ctx); rt.change('orders', 'UPDATE', fila)
+ */
+exports.routeRealtime = async ctx => {
+  const rt = { sockets: [], joined: [], received: [] };
+  await ctx.routeWebSocket(/\/realtime\/v1\/websocket/, ws => {
+    rt.sockets.push(ws);
+    ws.onMessage(msg => {
+      let m; try { m = JSON.parse(String(msg)); } catch { return; }
+      const [joinRef, ref, topic, event, payload] = Array.isArray(m) ? m : [m.join_ref, m.ref, m.topic, m.event, m.payload];
+      rt.received.push(event);
+      const reply = (status, response) => ws.send(JSON.stringify([joinRef, ref, topic, 'phx_reply', { status, response }]));
+      if (event === 'phx_join') {
+        const pc = (payload?.config?.postgres_changes || []).map((b, i) => ({ ...b, id: 100 + i }));
+        rt.joined.push({ ws, topic, pc });
+        return reply('ok', { postgres_changes: pc });
+      }
+      if (event === 'access_token') return;
+      return reply('ok', {});
+    });
+  });
+  rt.change = (table, type, record, old) => {
+    let n = 0;
+    for (const j of rt.joined) {
+      const ids = j.pc.filter(b => b.table === table && (b.event === '*' || b.event === type)).map(b => b.id);
+      if (!ids.length) continue;
+      const data = { schema: 'public', table, commit_timestamp: new Date().toISOString(), type, columns: [{ name: 'id', type: 'text' }], record: record || {}, old_record: old || {}, errors: null };
+      j.ws.send(JSON.stringify([null, null, j.topic, 'postgres_changes', { ids, data }]));
+      n++;
+    }
+    return n;
+  };
+  rt.closeAll = () => { for (const ws of rt.sockets) ws.close(); rt.sockets = []; rt.joined = []; };
+  return rt;
 };

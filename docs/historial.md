@@ -87,6 +87,13 @@ Le gustó el Buscador («está súper bien») y pidió una auditoría «ultra me
 - Hecho: ver «Auditoría completa» en `docs/PLAN.md`. El informe (con lo de seguridad que no va en este repositorio público), el plan de 47 mejoras y 11 preguntas están en un documento de Claude que se le pasó por enlace.
 - Lo que cambia datos o la forma de trabajar (fichas de clientes, cambios en lote, Población y Vencimiento, Gráficos por fecha de factura, borrar archivos quitados) queda como pregunta en ese documento, sin aplicar.
 
+## 17/12/2026 · Volumen, privacidad y archivos
+
+Preguntó si la app aguanta 500–1.000 pedidos al año con los PDF de facturas, que siga fluida y quién guarda los datos: no quiere nada en el navegador («si yo tengo 300 PDFs de facturas de clientes, no me interesa que estén en el navegador»). Después pidió que los archivos se guarden en su base de datos aunque sea con menos calidad.
+- Hecho: ver «Volumen, privacidad y archivos» en `docs/PLAN.md`; las mediciones, en el doc de la auditoría.
+- Dónde está todo: pedidos y archivos en su Supabase (París); los archivos, en un almacenamiento privado que solo abren los usuarios activos. El navegador solo guarda la sesión y las preferencias (tema, última actividad).
+- Queda en sus manos: plan Pro de Supabase cuando los archivos se acerquen a 1 GB y añadir Proveedores al tiempo real (propuesto).
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |
@@ -94,6 +101,7 @@ Le gustó el Buscador («está súper bien») y pidió una auditoría «ultra me
 | Lectura de documentos | Sin IA ni APIs externas; PDF.js + Tesseract en el navegador |
 | Publicación | Cada cambio a `main` y comprobado en la URL de Vercel |
 | Pausa de Supabase | Llamada a `keepalive()` cada 3 días con GitHub Actions (no plan Pro) |
+| Archivos adjuntos | Se guardan reducidos en Supabase (fotos y PDF de más de 600 KB); un PDF digital ligero, tal cual. Nunca en el navegador |
 | Facturación total | Sin pedidos cancelados |
 | Gráficos | Solo administradores; facturado = solo entregados; por referencia de pedido y por fabricante |
 | Búsqueda | Una sola pestaña «Buscador» para todo; sin buscadores en cada pantalla |

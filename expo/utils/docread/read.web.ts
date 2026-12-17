@@ -44,7 +44,8 @@ function loadScript(src: string): Promise<void> {
   return scriptCache.get(src)!;
 }
 
-async function getPdfJs(): Promise<any> {
+/** Carga PDF.js (alojado en la propia web, sin servicios externos) */
+export async function getPdfJs(): Promise<any> {
   await loadScript(`${VENDOR}/pdfjs/pdf.min.js`);
   const lib = (window as any).pdfjsLib;
   lib.GlobalWorkerOptions.workerSrc = `${VENDOR}/pdfjs/pdf.worker.min.js`;

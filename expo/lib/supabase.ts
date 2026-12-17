@@ -16,14 +16,21 @@ export const SUPABASE_KEY =
 
 const isServer = Platform.OS === 'web' && typeof window === 'undefined';
 
+/**
+ * En el navegador, nada de lo que llega de Supabase (pedidos, PDF, fotos) se guarda en su caché del disco:
+ * se pide siempre al servidor y solo vive en memoria mientras la página está abierta.
+ */
+const noStoreFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: 'no-store' });
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: {
-    // En web usa localStorage (por defecto); en iOS/Android, AsyncStorage
+    // En web usa localStorage (por defecto; solo guarda la sesión); en iOS/Android, AsyncStorage
     storage: Platform.OS === 'web' ? undefined : AsyncStorage,
     autoRefreshToken: !isServer,
     persistSession: !isServer,
     detectSessionInUrl: Platform.OS === 'web',
   },
+  ...(Platform.OS === 'web' && !isServer ? { global: { fetch: noStoreFetch } } : {}),
 });
 
 /** Convierte un error de Supabase en un mensaje legible en español */
