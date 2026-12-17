@@ -11,6 +11,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import LoginScreen from "@/app/login";
 import ResetPasswordScreen from "@/components/ResetPasswordScreen";
 import WebAlertHost from "@/components/WebAlertHost";
+import ToastHost from "@/components/Toast";
 import Button from "@/components/Button";
 import WebGlobalStyles from "@/components/WebGlobalStyles";
 import { headerOptions } from "@/constants/navigation";
@@ -122,6 +123,7 @@ export default function RootLayout() {
                 <ErrorBoundary fallbackTitle="Error de contenido">
                   <AuthGate />
                 </ErrorBoundary>
+                <ToastHost />
                 <WebAlertHost />
                 <WebGlobalStyles />
               </DataProvider>

@@ -43,6 +43,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { useAuth, AppUser } from '@/contexts/AuthContext';
 import { formatCurrency } from '@/utils/calculations';
+import { versionLabel } from '@/utils/buildInfo';
 import { plural } from '@/utils/text';
 import * as Haptics from 'expo-haptics';
 
@@ -496,6 +497,10 @@ export default function SettingsScreen() {
             {peligro && <View style={styles.dangerZone}>{peligro}</View>}
           </>
         )}
+        {/* qué versión de la app tienes abierta (fecha de la publicación y código del cambio) */}
+        <Text style={[styles.versionText, { color: colors.textSecondary }]} selectable testID="app-version">
+          {versionLabel()}
+        </Text>
       </ScrollView>
 
       <Modal visible={deleteOpen} transparent animationType="fade" onRequestClose={() => setDeleteOpen(false)}>
@@ -680,6 +685,7 @@ const styles = StyleSheet.create({
   rolePillText: { fontSize: 13, fontWeight: '700' as const },
   logoutBrand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, paddingHorizontal: 18, borderRadius: 999 },
   logoutBrandText: { fontSize: 15, fontWeight: '700' as const },
+  versionText: { fontSize: 13, lineHeight: 18, textAlign: 'center' as const, marginTop: 20 },
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   // Pedidos, Fabricantes y Años en una fila de tres; la facturación ocupa la fila entera
   statTile: { flexGrow: 1, flexBasis: '30%' as unknown as number, minWidth: 96, borderRadius: 14, padding: 14, paddingTop: 16, gap: 10, overflow: 'hidden' },

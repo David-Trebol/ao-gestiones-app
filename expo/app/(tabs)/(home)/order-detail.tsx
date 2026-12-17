@@ -12,6 +12,7 @@ import { useData } from '@/contexts/DataContext';
 import { ThemeColors } from '@/constants/colors';
 import { STATUS_ICONS, statusConfig } from '@/components/StatusBadge';
 import SelectSheet from '@/components/SelectSheet';
+import { showToast } from '@/components/Toast';
 import { FileViewerModal, FilesGrid, fileKey, type FileEntry } from '@/components/editor/OrderFiles';
 import HistoryList from '@/components/order/HistoryList';
 import { SUPPLIER_EVENT_ICON, SUPPLIER_EVENT_LABEL, SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_PENDING_TINT, SUPPLIER_STEPS, SUPPLIER_TINT, dmy, isPaymentPending, nextSupplierStep, orderSupplierNames, sortedLog, supplierSteps } from '@/constants/supplierLog';
@@ -59,7 +60,7 @@ function deliveryLines(c: Customer): string[] {
 export default function OrderDetailScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const router = useRouter();
-  const { orders, manufacturers, deleteOrder, duplicateOrder, isLoading, loadError } = useData();
+  const { orders, manufacturers, deleteOrder, restoreDeletedOrder, duplicateOrder, isLoading, loadError } = useData();
   const { colors, isDark } = useTheme();
   const { width, content, bottomSpace } = usePageLayout();
   const { shown: compactShown, scrollProps } = useCollapsingTitle(90);
@@ -124,16 +125,39 @@ export default function OrderDetailScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await deleteOrder(order.id);
+            const deleted = order; // el pedido tal como estaba, para poder deshacerlo
+            await deleteOrder(deleted.id);
             void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
             goBack();
+            // «Deshacer» durante unos segundos: lo vuelve a crear igual (mismo id, archivos e historial), sin ir a la Papelera
+            showToast({
+              message: `${orderRefLabel(deleted)} eliminado`,
+              actionLabel: 'Deshacer',
+              busyLabel: 'Recuperando…',
+              duration: 10000,
+              testID: 'undo-toast',
+              onAction: async () => {
+                try {
+                  const { order: back, newReference } = await restoreDeletedOrder(deleted);
+                  showToast({
+                    message: newReference ? `Recuperado como ${orderRefLabel(back)} (su referencia ya la usaba otro pedido)` : `${orderRefLabel(back)} recuperado`,
+                    actionLabel: 'Abrir',
+                    duration: 6000,
+                    testID: 'undo-done-toast',
+                    onAction: () => router.push(`/order-detail?orderId=${encodeURIComponent(back.id)}` as never),
+                  });
+                } catch (e) {
+                  Alert.alert('No se pudo deshacer', `${(e as Error).message} Puedes recuperarlo desde Ajustes › Papelera de pedidos.`);
+                }
+              },
+            });
           } catch (e) {
             Alert.alert('No se pudo eliminar', (e as Error).message);
           }
         },
       },
     ]);
-  }, [order, deleteOrder, goBack]);
+  }, [order, deleteOrder, restoreDeletedOrder, goBack, router]);
 
   if (!order) {
     // Al abrir la ficha desde un enlace o al recargar, los pedidos tardan un momento en llegar:

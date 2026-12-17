@@ -1,6 +1,6 @@
 # Historial del proyecto (conversación con el propietario)
 
-Resumen de todo lo hablado y decidido con el propietario (David) desde que la app salió de Rork hasta el 24/11/2026. Sirve para que una sesión nueva de Claude Code sepa **por qué** las cosas son como son. El estado técnico al día está en `docs/PLAN.md`; las reglas, en `CLAUDE.md`.
+Resumen de todo lo hablado y decidido con el propietario (David) desde que la app salió de Rork hasta el 17/12/2026. Sirve para que una sesión nueva de Claude Code sepa **por qué** las cosas son como son. El estado técnico al día está en `docs/PLAN.md`; las reglas, en `CLAUDE.md`.
 
 > El repositorio es público: aquí no hay correos, contraseñas ni datos de clientes. No los añadas.
 
@@ -94,6 +94,12 @@ Preguntó si la app aguanta 500–1.000 pedidos al año con los PDF de facturas,
 - Dónde está todo: pedidos y archivos en su Supabase (París); los archivos, en un almacenamiento privado que solo abren los usuarios activos. El navegador solo guarda la sesión y las preferencias (tema, última actividad).
 - Queda en sus manos: plan Pro de Supabase cuando los archivos se acerquen a 1 GB y añadir Proveedores al tiempo real (propuesto).
 
+## 17/12/2026 · Seguir con las mejoras, por pasos
+
+Recibió el resumen del plan de 47 mejoras (8 esperan respuesta suya, 2 no se harán ahora y 37 están listas) y escribió «continúa con las mejoras previstas». Mientras se trabajaba pidió **terminar primero el paso 1** y, si se quería, preparar un plan para ir paso a paso.
+- Hecho: ver «Mejoras paso a paso» en `docs/PLAN.md`. Paso 1: «Deshacer» al eliminar un pedido, Ctrl + K al Buscador, versión en Ajustes y errores del servidor en español; «volver a la lista como estaba» ya funcionaba.
+- Sin respuesta suya todavía: dónde quiere la copia automática (Drive, correo u otro) y las demás preguntas del documento de la auditoría. No insistir: el paso 2 espera y se sigue con el 3.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |
@@ -112,6 +118,7 @@ Preguntó si la app aguanta 500–1.000 pedidos al año con los PDF de facturas,
 | Seguimiento | Fecha prevista, responsable, siguiente acción, aviso de retraso |
 | Palabra «Referencia» | Se deja como está |
 | Proyecto TaskFlow | Pausado para dejar sitio a AO Gestiones (plan gratis: 2 activos) |
+| Mejoras de la auditoría | Por pasos: cada uno se publica y lo ve él antes de empezar el siguiente |
 
 ## Decisiones que siguen abiertas
 

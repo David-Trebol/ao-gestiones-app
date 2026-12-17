@@ -6,6 +6,7 @@ import { PageHeader, usePageLayout } from '@/components/Page';
 import { TintChip } from '@/components/AppNav';
 import StatusBadge from '@/components/StatusBadge';
 import { canvas, heroFill, panel, webInputReset } from '@/constants/theme';
+import { FOCUS_SEARCH_EVENT } from '@/constants/navigation';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { formatCurrency } from '@/utils/calculations';
@@ -28,6 +29,8 @@ const KINDS: { key: Exclude<Kind, 'all'>; label: string }[] = [
 const TINT = { orders: '#FF8718', references: '#3F6E92', suppliers: '#0F8B8D', years: '#5B6B73', clients: '#8A5A9E', products: '#B7791F' } as const;
 
 const web = Platform.OS === 'web';
+/** Nombre del atajo según el equipo: «⌘ K» en Mac, «Ctrl + K» en el resto */
+const SHORTCUT = web && typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || '') ? '⌘ K' : 'Ctrl + K';
 const pointer = web ? ({ cursor: 'pointer' } as ViewStyle) : null;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const ddmmyyyy = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
@@ -88,6 +91,19 @@ export default function SearchScreen() {
       return () => clearTimeout(t);
     }, []),
   );
+
+  // Atajo Ctrl + K / Cmd + K: el cursor va al campo y lo escrito queda seleccionado para escribir encima
+  useEffect(() => {
+    if (!web) return undefined;
+    const focusField = () => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      (el as unknown as { select?: () => void }).select?.();
+    };
+    window.addEventListener(FOCUS_SEARCH_EVENT, focusField);
+    return () => window.removeEventListener(FOCUS_SEARCH_EVENT, focusField);
+  }, []);
 
   const index = useMemo(() => buildSearchIndex(orders, manufacturers, suppliers, years), [orders, manufacturers, suppliers, years]);
   const res = useMemo(() => runSearch(index, deferred), [index, deferred]);
@@ -441,6 +457,11 @@ export default function SearchScreen() {
               <Text style={s.body}>{line}</Text>
             </View>
           ))}
+          {web && width >= 768 && (
+            <Text style={[s.meta, { marginTop: 10 }]} testID="search-shortcut-hint">
+              Atajo: pulsa {SHORTCUT} desde cualquier pantalla para venir aquí.
+            </Text>
+          )}
           {examples.length > 0 && (
             <>
               <Text style={[s.meta, { marginTop: 12 }]}>Prueba con:</Text>

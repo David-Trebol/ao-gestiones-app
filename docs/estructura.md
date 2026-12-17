@@ -19,7 +19,7 @@ expo/
     (tabs)/search/         dirección antigua: redirige a /buscador (conserva ?q=)
     (tabs)/settings/       Ajustes: perfil, tema, resumen, usuarios (admin), cambiar contraseña, Excel, copia de seguridad (admin), borrar todo;
                            papelera.tsx = Papelera de pedidos (recuperar borrados)
-  components/              StatusBadge, SelectSheet, DocumentReview, DateField, WebAlertHost (Alert en web), home/OrdersDashboard…
+  components/              StatusBadge, SelectSheet, DocumentReview, DateField, WebAlertHost (Alert en web), Toast (aviso breve con botón, p. ej. «Deshacer»; `showToast({…})` desde cualquier sitio), home/OrdersDashboard…
     editor/                piezas del editor del pedido: ItemTrackingEditor (estado, fabricante y registro de cada producto),
                            OrderFiles (archivos del pedido, visor a pantalla completa y panel al lado; FilesGrid = solo ver), ChangesReview (resumen antes de guardar),
                            EditLockScreen (pantalla de espera si otra persona está editando el pedido)
@@ -40,6 +40,7 @@ expo/
     numbers.ts             lectura de importes escritos a mano (coma decimal, punto de miles)
     activity.ts            última actividad (renovar el bloqueo de edición; cerrar sesión tras 8 h sin uso)
     backup.ts              copia de seguridad completa en JSON (solo admin)
+    serverErrors.ts        errores del servidor siempre en español (`describeError`, `translateServerMessage`); buildInfo.ts = etiqueta de versión de Ajustes
     search.ts              motor del Buscador: índice de todo, búsqueda sin acentos ni espacios, trozos resaltados y lo más parecido
     analytics.ts           cifras de Gráficos y de coste/beneficio de la ficha (solo entregados; coste y beneficio solo con coste apuntado)
   public/vendor/           pdf.js y tesseract (núcleo, worker e idioma «spa») servidos por la propia web
@@ -49,6 +50,6 @@ docs/PLAN.md               plan por fases, estado y decisiones pendientes
 
 *En `main` el detalle y el formulario siguen en `expo/app/order-detail.tsx` y `expo/app/order-form.tsx`; en la rama `fase-1-estructura` se movieron dentro de `(tabs)/(home)/` para que la barra lateral no desaparezca al abrir un pedido. Las URL no cambian (`/order-detail?orderId=…`, `/order-form?editOrderId=…`).
 
-Vercel: raíz `expo`, `bun install`, `npx expo export --platform web`, salida `dist`, reescrituras SPA en `expo/vercel.json`. Cada push a `main` despliega a producción; comprobar el estado del despliegue y abrir la web.
+Vercel: raíz `expo`, `bun install`, `buildCommand` de `expo/vercel.json` (`npx expo export --platform web` con `EXPO_PUBLIC_BUILD_TIME` y `EXPO_PUBLIC_BUILD_SHA`, que son la versión de Ajustes), salida `dist`, reescrituras SPA en `expo/vercel.json`. Cada push a `main` despliega a producción; comprobar el estado del despliegue y abrir la web.
 
 Desarrollo: `cd expo && bun install && npx expo start --web`.

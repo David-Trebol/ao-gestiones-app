@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import createContextHook from '@nkzw/create-context-hook';
 import { Platform, Alert } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
-import { supabase, describeError } from '@/lib/supabase';
+import { supabase, describeError, translateServerMessage } from '@/lib/supabase';
 import { clearActivity, lastActivityAnywhere, markActivity, trackActivity } from '@/utils/activity';
 
 /** Sin usar la app durante este tiempo, se cierra la sesión (por si se queda abierta en un ordenador compartido) */
@@ -54,14 +54,14 @@ async function callAdminUsers(payload: Record<string, unknown>): Promise<Result>
       const ctx = (error as any).context;
       if (ctx && typeof ctx.json === 'function') {
         const body = await ctx.json();
-        if (body?.error) message = body.error;
+        if (body?.error) message = translateServerMessage(String(body.error));
       }
     } catch {
       // se queda con el mensaje genérico
     }
     return { success: false, error: message };
   }
-  if (data?.error) return { success: false, error: data.error };
+  if (data?.error) return { success: false, error: translateServerMessage(String(data.error)) };
   return { success: true };
 }
 

@@ -29,6 +29,7 @@ PORT=8780 node e2e/t27-cuentas.js            # contraseña errónea, recuperar c
 PORT=8780 node e2e/t28-ocr-fotos.js          # lector con OCR en la propia app: foto, foto girada y PDF escaneado (empresa, NIF, CP) sin llamadas externas
 PORT=8780 node e2e/t29-volumen-archivos.js  # tiempo real por partes, ponerse al día (reconexión, carga, vuelta a la pestaña), carpetas de 50 en 50, archivos reducidos y sin caché
 N=1000,5000,10000 PERFILES=ordenador,movil FOCO=1 PORT=8780 node e2e/perf-volumen.js   # medición con miles de pedidos (OUT=archivo.json guarda los datos)
+PORT=8780 node e2e/t30-tanda1.js            # «Deshacer» al eliminar (aviso, recuperar, abrir, se cierra solo, ratón encima, ya recuperado), Ctrl + K / Cmd + K, versión en Ajustes, errores del servidor en español al crear un usuario y «volver» a la lista como estaba (EXPECT_SHA=<código> para exigir la versión publicada; tarda ~1 min por tamaño)
 PORT=8780 node e2e/shots-auditoria.js        # capturas de la entrada y 14 pantallas en 7 tamaños + desbordes y errores (DARK=1 oscuro, ONLY=xs,movil)
 node e2e/shots-editor.js                     # capturas del editor en 7 tamaños (DARK=1 oscuro, NOFILE=1 sin archivo → tabla a ≥1680)
 node e2e/shots-dark.js 8780                  # capturas en modo oscuro; también shots-login.js y shots-carpetas.js
@@ -39,6 +40,7 @@ cd unit && bun run analytics.test.ts         # cifras de Gráficos (entregados, 
 cd unit && bun run numbers.test.ts           # lectura de importes escritos a mano (coma decimal, punto de miles)
 cd unit && bun run contact.test.ts           # enlaces de teléfono y correo (texto detrás, dos teléfonos, «?cc=» añadido)
 cd unit && bun run ordersSync.test.ts         # unir lo cambiado con la lista (orden, borrados, nada que cambiar)
+cd unit && bun run serverErrors.test.ts      # errores del servidor en español (traducciones, lo ya español se deja igual, aviso general) y etiqueta de versión de Ajustes
 cd unit && bun run pdfFromJpegs.test.ts       # PDF hecho con las fotos de sus páginas (se abre con PDF.js)
 cd docread && bun run check.ts               # lector con los 7 documentos de muestra (necesita pdfjs-dist 3.11 y tesseract con «spa»)
 ```

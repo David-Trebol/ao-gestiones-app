@@ -33,17 +33,5 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   ...(Platform.OS === 'web' && !isServer ? { global: { fetch: noStoreFetch } } : {}),
 });
 
-/** Convierte un error de Supabase en un mensaje legible en español */
-export function describeError(error: unknown): string {
-  const e = error as { message?: string; code?: string } | null;
-  const msg = e?.message ?? String(error ?? 'Error desconocido');
-  if (e?.code === '23505') return 'Ya existe un registro con esos datos (duplicado).';
-  if (e?.code === '23503') return 'No se puede completar: hay datos relacionados que lo impiden.';
-  if (/Failed to fetch|Network request failed|NetworkError/i.test(msg)) {
-    return 'Sin conexión con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.';
-  }
-  if (/JWT|session|not authenticated|permission denied|row-level security/i.test(msg)) {
-    return 'Tu sesión ha caducado o no tienes permiso. Vuelve a iniciar sesión.';
-  }
-  return msg;
-}
+/** Convierte un error de Supabase en un mensaje legible en español (ver `utils/serverErrors.ts`) */
+export { describeError, translateServerMessage } from '@/utils/serverErrors';

@@ -1,4 +1,4 @@
-# Plan de mejoras · estado al 16/12/2026
+# Plan de mejoras · estado al 17/12/2026
 
 Auditoría completa con capturas: https://claude.ai/artifact/MmmE6qeFAjeX4QpSss1KRu
 
@@ -145,7 +145,7 @@ Pedido del propietario: revisar cada apartado (funcionamiento, aspecto, textos, 
 - [x] Código: quitadas 3 funciones sin uso que guardaban sin la protección contra sobrescrituras.
 - [x] Buscadores: la web pide no aparecer en Google y similares (`robots.txt`, cabecera `X-Robots-Tag` y etiqueta en la página). Antes no había nada y la pantalla de entrada se podía indexar.
 - [x] Pruebas nuevas: `t26-auditoria.js` (estos arreglos), `t27-cuentas.js` (entrada, cuenta desactivada, usuarios, tema y correo), `t28-ocr-fotos.js` (foto, foto girada y PDF escaneado leídos en la app), `unit/contact.test.ts` y `shots-auditoria.js` (todas las pantallas en 7 tamaños).
-- [ ] Plan de mejoras (47 propuestas en 9 apartados) y 11 preguntas para el propietario: en el documento de la auditoría. Nada aplicado.
+- [ ] Plan de mejoras (47 propuestas en 9 apartados) y 11 preguntas para el propietario: en el documento de la auditoría. El 17/12/2026 aprobó seguir con ellas; se hacen por pasos (ver «Mejoras paso a paso»).
 
 ## Volumen, privacidad y archivos (pedido el 17/12/2026)
 
@@ -160,6 +160,27 @@ Pedido del propietario: saber si la app aguanta 500–1.000 pedidos al año con 
 - [x] Archivos reducidos al subirlos (decisión del propietario, 17/12/2026): fotos de más de 600 KB o 1.800 px y HEIC (si el navegador sabe abrirlas, como Safari; si no, se suben tal cual) → JPEG de 1.800 px como mucho; PDF de más de 600 KB → cada página en JPEG de 1.600 px (hasta 40 páginas), solo si queda en el 60 % o menos. Un PDF digital ligero se guarda tal cual y conserva su texto. La tarjeta del archivo dice «(reducido de …)».
 - [x] Pruebas nuevas: `t29-volumen-archivos.js`, `perf-volumen.js`, `unit/ordersSync.test.ts`, `unit/pdfFromJpegs.test.ts` y el tiempo real simulado (`routeRealtime` en `mock.js`).
 - [ ] Propuesto, sin aplicar: añadir Proveedores al tiempo real de Supabase (hoy sus cambios no llegan en directo) y pasar al plan Pro antes de que los archivos lleguen a 1 GB (ver `docs/riesgos.md`).
+
+## Mejoras paso a paso (aprobado el 17/12/2026: «continúa con las mejoras previstas»)
+
+Del plan de 47 mejoras de la auditoría (documento privado; los números 1.1, 2.3… son los suyos). Se hacen **de un paso en un paso**: cada uno se publica en Vercel, se comprueba en los 7 tamaños y el siguiente no empieza hasta que el propietario lo ha visto. Lo que cambia datos o la forma de trabajar espera su respuesta.
+
+- [x] **Paso 1 · Día a día** (17/12/2026).
+  - 1.1 «Deshacer» durante 10 s al eliminar un pedido (`components/Toast.tsx`, aviso que sigue al cambiar de pantalla y no se cierra con el ratón encima): vuelve igual, con su referencia, archivos e historial; si otra persona ya lo recuperó, avisa y manda a la Papelera. Eliminar sigue pidiendo confirmación.
+  - 3.1 Ctrl + K (Cmd + K en Mac) desde cualquier pantalla abre el Buscador con el cursor en el campo (y selecciona lo escrito); con un aviso abierto no hace nada. El Buscador lo explica en ordenador y tablet.
+  - 7.4 Errores del servidor siempre en español (`utils/serverErrors.ts`, que usan `describeError` y la gestión de usuarios): lo que llega en inglés se traduce y lo desconocido sale como aviso general, sin texto técnico.
+  - 8.3 Versión al final de Ajustes: fecha y código del cambio, que pone la compilación (`buildCommand` de `expo/vercel.json` y `tools/hostinger/preparar.sh`); en local sale «Versión de desarrollo».
+  - 1.2 «Volver a la lista como estaba» **ya funcionaba** (filtros, carpeta, «Mostrar más» y posición, con el botón, el «atrás» del navegador y «Pedidos»): solo se añadió la prueba.
+  - Pruebas: `t30-tanda1.js` y `unit/serverErrors.test.ts`.
+- [ ] **Paso 2 · Copia automática** (5.1 y los archivos adjuntos, que hoy no tienen ninguna copia). Espera su respuesta: dónde la quiere (Drive, correo u otro) y que él pegue una clave en GitHub. Si no responde, se sigue con el paso 3.
+- [ ] **Paso 3 · Accesibilidad y textos**: 7.1 letra mínima de 12 px, 7.2 zonas táctiles de 44 px, 7.3 colores legibles en los trámites del fabricante, 7.5 pantalla de error con el tema, 7.6 Enter para guardar en Referencias y Fabricantes.
+- [ ] **Paso 4 · Aspecto y colocación**: 9.1 a 9.7 (rejilla a todo el ancho y ancho común, dos tipos de cabecera, mismo verbo para crear, un solo «Leer documento», resumen compacto en horizontal, fecha y referencia en la cabecera de la ficha, Papelera vacía).
+- [ ] **Paso 5 · Seguridad y puesta a punto**: 5.2, 5.3, 5.4, 5.6, 5.7 y 5.8 del documento privado de la auditoría.
+- [ ] **Paso 6 · Control del negocio**: 1.5 vista «Hoy», 4.1 «Pendiente con fabricantes», 4.2 hoja de pedido en PDF, 3.3 filtros del Buscador, 1.4 «Nuevo pedido para este cliente», 2.1 y 2.2 avisos de NIF y email.
+- [ ] **Paso 7 · Rendimiento y mantenimiento**: 6.1 cargar cada pantalla al abrirla, 8.1 pruebas en cada subida, 8.2 dividir el editor, 8.5 probar en iPhone y Android reales (con su móvil).
+- Esperan su respuesta (no se empiezan): 1.6 cambios en lote, 2.3 fichas de clientes, 2.4 Población y Vencimiento, 4.3 Gráficos por fecha de factura, 4.4 Excel con sus columnas (falta la hoja de ejemplo), 5.5 archivos quitados de un pedido, 8.4 dominio propio.
+- Con matiz: 1.3 borrador automático y 3.2 búsquedas recientes guardarían datos en el navegador (irían a Supabase o se descartan); 7.7 un solo formato de importes depende de la pregunta del punto de miles.
+- No se harán ahora: 6.2 (solo con más de 10.000 pedidos) y 6.3 (consultar sin conexión: obliga a guardar pedidos en el navegador, lo contrario de lo pedido el 17/12).
 
 ## Fase 4 · Propuestas de negocio (solo con aprobación)
 
