@@ -98,7 +98,9 @@ Preguntó si la app aguanta 500–1.000 pedidos al año con los PDF de facturas,
 
 Recibió el resumen del plan de 47 mejoras (8 esperan respuesta suya, 2 no se harán ahora y 37 están listas) y escribió «continúa con las mejoras previstas». Mientras se trabajaba pidió **terminar primero el paso 1** y, si se quería, preparar un plan para ir paso a paso.
 - Hecho: ver «Mejoras paso a paso» en `docs/PLAN.md`. Paso 1: «Deshacer» al eliminar un pedido, Ctrl + K al Buscador, versión en Ajustes y errores del servidor en español; «volver a la lista como estaba» ya funcionaba.
-- Sin respuesta suya todavía: dónde quiere la copia automática (Drive, correo u otro) y las demás preguntas del documento de la auditoría. No insistir: el paso 2 espera y se sigue con el 3.
+- Preguntado dónde quería la copia automática semanal, contestó «Google Drive». Preguntó cuánto pesaría: hoy casi nada (12 pedidos, 0 archivos); con 1.000 pedidos al año, 1–2 MB por copia y 0,5–1 GB al año de archivos (ver `docs/copias.md`).
+- Paso 2 hecho en el código: programa de Google Apps Script en su cuenta (sin GitHub Actions: repo público y los datos pasarían por GitHub; un robot de Google no puede guardar en un Drive personal). Falta que lo instale él (necesita una clave secreta de Supabase, que pega él, y aceptar permisos de Google).
+- Sin respuesta suya todavía a las demás preguntas del documento de la auditoría. No insistir.
 
 ## Decisiones ya tomadas (no volver a preguntar)
 

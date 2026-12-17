@@ -41,6 +41,7 @@ cd unit && bun run numbers.test.ts           # lectura de importes escritos a ma
 cd unit && bun run contact.test.ts           # enlaces de teléfono y correo (texto detrás, dos teléfonos, «?cc=» añadido)
 cd unit && bun run ordersSync.test.ts         # unir lo cambiado con la lista (orden, borrados, nada que cambiar)
 cd unit && bun run serverErrors.test.ts      # errores del servidor en español (traducciones, lo ya español se deja igual, aviso general) y etiqueta de versión de Ajustes
+cd unit && bun run copiaDrive.test.ts         # copia semanal a Drive (tools/copias/copia-drive.js) con Drive, Supabase y Apps Script simulados: tablas por páginas, copia comprobada, archivos sin duplicar, copias antiguas, fallos y avisos, poco tiempo, programación; el archivo no usa nada que Apps Script no entienda ni lleva claves
 cd unit && bun run pdfFromJpegs.test.ts       # PDF hecho con las fotos de sus páginas (se abre con PDF.js)
 cd docread && bun run check.ts               # lector con los 7 documentos de muestra (necesita pdfjs-dist 3.11 y tesseract con «spa»)
 ```

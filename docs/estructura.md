@@ -45,6 +45,7 @@ expo/
     analytics.ts           cifras de Gráficos y de coste/beneficio de la ficha (solo entregados; coste y beneficio solo con coste apuntado)
   public/vendor/           pdf.js y tesseract (núcleo, worker e idioma «spa») servidos por la propia web
 tools/                     pruebas (ver «Pruebas»)
+tools/copias/              copia-drive.js: copia semanal a Google Drive (Google Apps Script que pega el propietario; ver docs/copias.md)
 docs/PLAN.md               plan por fases, estado y decisiones pendientes
 ```
 
