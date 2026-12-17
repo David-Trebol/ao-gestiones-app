@@ -612,8 +612,8 @@ export const [DataProvider, useData] = createContextHook(() => {
       // Se mantiene el responsable; la fecha prevista y la siguiente acción son del pedido original
       expected_date: null,
       next_action: '',
-      // las notas también son del pedido original (p. ej. «va junto con el pedido X»)
-      notes: '',
+      // las notas sí se copian (decisión del propietario, 17/12/2026)
+      notes: original.notes ?? '',
       // los archivos (proforma, factura…) son del pedido original
       documents: [],
       created_at: now,

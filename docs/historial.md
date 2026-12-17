@@ -106,7 +106,7 @@ Recibió el resumen del plan de 47 mejoras (8 esperan respuesta suya, 2 no se ha
 
 Pidió (dictado desde el móvil) un apartado de texto libre en la ficha del pedido que el Buscador encuentre siempre («si apunto que un pedido va con otro, al buscar la referencia del otro tienen que salir los dos»), debajo de «Cliente» y «Pedido y documentos», con «Archivos del pedido» e «Historial de cambios» debajo y el historial como desplegable «para que no ocupe tanto». Además: «Productos está roto: con el coste y más datos, la zona de la derecha no se ve».
 - Hecho: bloque **«Notas»** (él propuso «Notas» o «Anotaciones»; se eligió «Notas») con su «Editar» como los demás. Lo encuentran el Buscador y el filtro de la lista, y entra en el historial, en el resumen de cambios y en el Excel.
-- «Duplicar» no copia las notas: son del pedido original, como la siguiente acción. Si las quiere en la copia, se cambia.
+- «Duplicar» copia también las notas: preguntado, contestó «Que se copien».
 - El historial de cambios empieza plegado; la cabecera dice cuántos cambios hay y quién hizo el último y cuándo.
 - Productos en ordenador: las columnas se eligen según el ancho real. De 1024 a 1440 px, «Beneficio» y «Con IVA» se salían por la derecha. Descuento e IVA, con coma decimal («7,5 %»).
 - Pidió aprovechar Codex para ahorrar uso de Claude («sin venirse arriba»): Codex hizo las pruebas del Buscador con notas y Claude las revisó.

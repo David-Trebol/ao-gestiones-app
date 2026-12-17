@@ -1,6 +1,6 @@
 // «Notas» del pedido (17/12/2026): se escriben en el editor, se ven en la ficha (debajo de «Pedido y documentos»)
 // y en el historial (que empieza plegado), el Buscador las encuentra (la referencia de otro pedido saca los dos)
-// y una copia del pedido empieza sin ellas. En ordenador (1440) y móvil (390).
+// y una copia del pedido las lleva también. En ordenador (1440) y móvil (390).
 // PORT=8780 node e2e/t31-notas.js   (BASE=https://… para la web publicada; Supabase sigue simulado)
 const { boot, base } = require('./e2e-lib');
 const { seed } = require('./seed');
@@ -59,14 +59,14 @@ const one = s => String(s).replace(/\s+/g, ' ').trim();
     const byWords = await found();
     check(`[${tag}] y por palabras de las notas`, byWords.length === 1 && byWords[0] === 'search-order-o1', byWords.join(', '));
 
-    // 5. Una copia del pedido empieza sin notas (son del pedido original, como la siguiente acción)
+    // 5. Una copia del pedido lleva las mismas notas (decisión del propietario, 17/12/2026)
     await p.goto(base() + '/order-detail?orderId=o1', { waitUntil: 'networkidle' }); await wait(2400);
     const before = mock.db.orders.length;
     await p.getByTestId('more-actions-btn').click(); await wait(600);
     await p.getByText('Duplicar pedido…', { exact: true }).last().click(); await wait(900);
     await p.getByText('Duplicar', { exact: true }).last().click(); await wait(2200);
     const copy = mock.db.orders.length === before + 1 ? mock.db.orders[mock.db.orders.length - 1] : null;
-    check(`[${tag}] la copia del pedido empieza sin notas`, !!copy && copy.id !== 'o1' && copy.notes === '' && o1().notes === NOTA, copy ? JSON.stringify(copy.notes) : 'sin copia');
+    check(`[${tag}] la copia del pedido lleva las mismas notas`, !!copy && copy.id !== 'o1' && copy.notes === NOTA && o1().notes === NOTA, copy ? JSON.stringify(copy.notes) : 'sin copia');
 
     check(`[${tag}] sin errores de la página`, log.length === 0, log.join(' / '));
     await b.close();
