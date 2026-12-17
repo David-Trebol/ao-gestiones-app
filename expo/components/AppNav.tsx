@@ -139,8 +139,11 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
   const PAD = dense ? 4 : 6;
   const GAP = dense ? 2 : 4;
   const tabW = barW > 0 ? (barW - PAD * 2 - GAP * (n - 1)) / n : 0;
-  const iconsOnly = barW > 0 && tabW < 52;
+  // Por debajo de 55 px por pestaña (móviles de 360 o menos), solo iconos, como se decidió para los móviles estrechos
+  const iconsOnly = barW > 0 && tabW < 55;
   const crowded = barW > 0 && !iconsOnly && tabW < 64;
+  // Con poco sitio, la letra más grande que deja entero «Referencias» (11 px a partir de 58 px por pestaña, como en un móvil de 390)
+  const crowdedFont = tabW >= 58 ? 11 : tabW >= 55.5 ? 10.5 : 10;
 
   if (!side) {
     if (pathname.startsWith('/order-form')) return null;
@@ -173,7 +176,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
                   <Icon size={iconsOnly ? 24 : 22} color={active ? colors.primary : colors.text} strokeWidth={active ? 2.3 : 1.8} />
                 </View>
                 {!iconsOnly && (
-                  <Text numberOfLines={1} style={[styles.bottomLabel, crowded && styles.bottomLabelCrowded, { color: active ? colors.primary : colors.text }, active && { fontWeight: '600' }]}>{label}</Text>
+                  <Text numberOfLines={1} style={[styles.bottomLabel, crowded && [styles.bottomLabelCrowded, { fontSize: crowdedFont }], { color: active ? colors.primary : colors.text }, active && { fontWeight: '600' }]}>{label}</Text>
                 )}
               </Pressable>
             );
@@ -304,13 +307,14 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
 
 const styles = StyleSheet.create({
   chip: { alignItems: 'center', justifyContent: 'center' },
-  bottomWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', paddingHorizontal: 16 },
+  // 10 px a los lados (antes 16): más ancho para las pestañas, que así llevan la letra un punto mayor
+  bottomWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', paddingHorizontal: 10 },
   bottom: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6, borderRadius: 32, width: '100%', maxWidth: 420 },
   bottomPill: { position: 'absolute', left: 6, top: 6, bottom: 6, borderRadius: 26 },
   sidePill: { position: 'absolute', left: 0, right: 0, top: 0, borderRadius: 12, overflow: 'hidden' },
   bottomItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 52, borderRadius: 26 },
-  bottomLabel: { fontSize: 11, fontWeight: '500', letterSpacing: 0.1 },
-  bottomLabelCrowded: { fontSize: 10, letterSpacing: -0.2 },
+  bottomLabel: { fontSize: 12, fontWeight: '500', letterSpacing: -0.1 },
+  bottomLabelCrowded: { fontSize: 10, letterSpacing: -0.3 },
   sideWrap: { height: '100%', paddingLeft: 10, paddingVertical: 10 },
   side: { flex: 1, borderRadius: 22, overflow: 'hidden', paddingTop: 18, paddingBottom: 14, paddingHorizontal: 10, gap: 8 },
   sideLow: { paddingTop: 10, paddingBottom: 10, gap: 6 },

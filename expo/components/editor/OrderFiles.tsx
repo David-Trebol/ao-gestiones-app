@@ -169,6 +169,11 @@ function FileCard({ entry, onKind, onRemove, onView }: { entry: FileEntry; onKin
         ) : (
           <ActivityIndicator size="small" color={colors.textSecondary} />
         )}
+        {pdf && (
+          <View style={s.pdfBadge} pointerEvents="none" testID={`file-pdf-badge-${entry.key}`}>
+            <Text style={s.pdfBadgeText}>PDF</Text>
+          </View>
+        )}
       </Pressable>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         {onKind ? (
@@ -343,7 +348,11 @@ function makeStyles(c: ThemeColors) {
     name: { fontSize: 14.5, fontWeight: '600', color: c.text },
     meta: { fontSize: 12.5, color: c.textSecondary },
     cardBtns: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, marginLeft: -8 },
-    cardBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 36, paddingHorizontal: 8, borderRadius: 8 },
+    // 44 px de alto: fáciles de pulsar con el dedo
+    cardBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44, paddingHorizontal: 10, borderRadius: 10 },
+    // Sello «PDF» sobre la miniatura: una primera página casi en blanco también se reconoce como PDF
+    pdfBadge: { position: 'absolute', left: 4, bottom: 4, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 5, backgroundColor: '#C42B1C' },
+    pdfBadgeText: { fontSize: 10, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.4 },
     cardBtnText: { fontSize: 13.5, fontWeight: '700' },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     actionBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 12 },

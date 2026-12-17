@@ -37,6 +37,7 @@ import DocumentReview from '@/components/DocumentReview';
 import DateField from '@/components/DateField';
 import ManualRefField from '@/components/ManualRefField';
 import ItemTrackingEditor, { type TrackingPatch } from '@/components/editor/ItemTrackingEditor';
+import StatusSelector from '@/components/editor/StatusSelector';
 import { FilesList, FilesPanel, FileViewerModal, type FileEntry } from '@/components/editor/OrderFiles';
 import ChangesReview from '@/components/editor/ChangesReview';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
@@ -1100,19 +1101,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
                   Estado <Text style={{ color: colors.error }}>*</Text>
                 </Text>
-                <View style={styles.chipWrap} accessibilityRole="radiogroup" accessibilityLabel="Estado">
-                  {STATUS_OPTIONS.map((st, i) => (
-                    <Pressable
-                      key={st.value}
-                      style={[styles.chip, { backgroundColor: colors.fill, borderColor: 'transparent' }, selectedStatusIndex === i && { backgroundColor: colors.primary, borderColor: colors.primary }]}
-                      onPress={() => selectStatus(i)}
-                      accessibilityRole="radio"
-                      aria-selected={selectedStatusIndex === i}
-                    >
-                      <Text style={[styles.chipText, { color: colors.text }, selectedStatusIndex === i && { color: isDark ? colors.onPrimary : '#FFFFFF' }]}>{st.label}</Text>
-                    </Pressable>
-                  ))}
-                </View>
+                <StatusSelector options={STATUS_OPTIONS} selected={selectedStatusIndex} onSelect={selectStatus} />
                 {statusSuggest && (
                   <Pressable
                     onPress={() => selectStatus(STATUS_OPTIONS.findIndex(o => o.value === statusSuggest))}

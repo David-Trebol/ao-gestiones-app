@@ -63,6 +63,8 @@ const TOP_PAD = 22;
 const X_BAND = 26;
 // Ancho mínimo por barra: si no caben, el gráfico se desplaza de lado (así ninguna etiqueta se salta)
 const MIN_SLOT = 44;
+// Ancho máximo por barra: con pocos periodos el gráfico ocupa solo lo que necesita (antes, una barra suelta en un gráfico enorme)
+const MAX_SLOT = 120;
 // Ancho de hueco a partir del cual cabe la cifra encima de la barra («12.345,67 €»)
 const CAP_MIN_SLOT = 84;
 
@@ -96,8 +98,8 @@ export function ColumnChart({
   const plotW = Math.max(0, w - AXIS_W);
   const n = data.length;
   const scroll = n * MIN_SLOT > plotW;
-  const slot = n ? (scroll ? MIN_SLOT : plotW / n) : 0;
-  const innerW = scroll ? n * slot : plotW;
+  const slot = n ? (scroll ? MIN_SLOT : Math.min(MAX_SLOT, plotW / n)) : 0;
+  const innerW = n * slot;
   const barW = Math.min(24, Math.max(10, slot * 0.56));
   const sel = data.find(d => d.key === selected) ? selected : null;
   const fullH = TOP_PAD + height + X_BAND;

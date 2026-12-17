@@ -122,6 +122,17 @@ Pidió «aprovecha a Codex y haz una auditoría funcional, visual y de bugs, de 
   - Excel: el nombre lleva la fecha de aquí. Antes, entre las 0:00 y la 1:00 (las 2:00 en verano) salía la del día anterior.
   - Copia a Drive, hecho con Codex y revisado: cada semana comprueba que los archivos copiados siguen en Drive, no están en la papelera y tienen el mismo tamaño; si no, los vuelve a copiar. Las tablas se leen por su clave, para no saltarse filas si alguien borra mientras se copia.
 - Puesta a punto: quitada del repositorio la carpeta `ios-floworders/` (prototipo antiguo de iPhone en Swift, de Rork, que no se usaba). El lector de PDF pasa de PDF.js 3.11.174 a 6.5.438; lee los 7 documentos de muestra igual que antes y también PDF escaneados en JPEG 2000 y fax (CCITT).
+- Mejoras visuales de la auditoría (todas menos la 2, que espera su decisión sobre «Entregado» con productos sin enviar):
+  - Pedidos en el móvil: desde 360 px, los 5 estados van en una sola fila dentro de un panel, y los filtros en dos filas (sin el icono del principio). En 390 × 844 el primer pedido se ve entero sin bajar; antes quedaba debajo de la barra. En 320 px, los estados siguen en 3 + 2, más compactos.
+  - Decidido por defecto (se le cuenta al publicar): en esa fila del móvil los importes salen exactos hasta 99.999,99 €; por encima, sin céntimos, y desde un millón, en millones («1,23 M€»), para que no se corten. El importe exacto lo lee el lector de pantalla, y en ordenador y tablet no cambia.
+  - Tarjetas de pedido (lista, carpeta) y filas del Buscador: el cliente arriba y más grande, y la referencia debajo, en naranja y más pequeña.
+  - Ya no se cortan con «…» el producto pendiente de pago, el resumen de productos de la tarjeta, una referencia manual larga ni los datos del cliente en el Buscador: van en dos líneas.
+  - Modo oscuro: los grises secundarios, un tono más claros.
+  - Botones «Ver», «Descargar» y «Quitar» de los archivos con 44 px de alto. La barra de abajo, 6 px más ancha a cada lado, con letra de 11 px en un móvil de 390 (antes 10); en 360 o menos, solo iconos, como antes.
+  - La miniatura de un PDF lleva el sello «PDF» (una primera página casi en blanco parecía un recuadro vacío).
+  - Ficha en tablet: las 4 cifras en 2 × 2 cuando no caben en una fila (antes, 3 y la cuarta sola).
+  - Editor: el estado se elige en un selector agrupado, con las 5 opciones del mismo ancho y el color de cada estado (en 320 px, 3 + 2).
+  - Gráficos: cada periodo ocupa como mucho 120 px; con uno o dos meses el gráfico ya no es una barra suelta en un recuadro enorme.
 
 ## Decisiones ya tomadas (no volver a preguntar)
 

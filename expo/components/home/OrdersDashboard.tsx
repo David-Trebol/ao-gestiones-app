@@ -192,13 +192,56 @@ export default function OrdersDashboard() {
     <View style={{ gap: 16 }}>
       {/* Contadores por estado (como las listas de Recordatorios): abren la lista filtrada */}
       {(() => {
+        // Estado elegido: texto azul oscuro sobre su color (de 5,4:1 a 10:1); el rojo de «Cancelado» se oscurece y lleva texto blanco (5,4:1)
+        const selColors = (st: OrderStatus) => ({ bg: st === 'cancelled' ? '#D70015' : STATUS_TINT[st], fg: st === 'cancelled' ? '#FFFFFF' : colors.onPrimary });
+        const phone = width < 700;
+        // Móvil desde 360 px: los 5 estados en una sola fila dentro de un panel, para que el primer pedido se vea sin bajar
+        if (phone && width >= 360) {
+          return (
+            <View style={[s.strip, panel(colors, isDark), enter(0, 'pop')]} testID="status-strip">
+              {STATUS_ORDER.map(st => {
+                const sel = filters.status === st;
+                const tint = STATUS_TINT[st];
+                const { bg: selBg, fg: selFg } = selColors(st);
+                const Icon = STATUS_ICONS[st];
+                const label = statusConfig[st].label;
+                return (
+                  <Pressable
+                    key={st}
+                    onPress={() => setFilters({ status: sel ? 'all' : st })}
+                    style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [
+                      s.stripItem,
+                      sel ? { backgroundColor: selBg } : (hovered || pressed) ? { backgroundColor: colors.glassStrong } : null,
+                      Platform.OS === 'web' && ({ cursor: 'pointer', transitionProperty: 'background-color', transitionDuration: '160ms' } as object),
+                    ]}
+                    accessibilityRole="button"
+                    aria-selected={sel}
+                    accessibilityLabel={`${label}: ${counts[st].n} pedidos, ${formatCurrency(counts[st].total)}. ${sel ? 'Quitar filtro' : 'Ver estos pedidos'}`}
+                    testID={`counter-${st}`}
+                  >
+                    <View style={s.stripTop}>
+                      <View style={[s.stripIcon, { backgroundColor: sel ? '#FFFFFF' : tint }]}>
+                        <Icon size={11} color={sel ? tint : '#FFFFFF'} strokeWidth={2.6} />
+                      </View>
+                      <CountText style={[s.stripValue, sel && { color: selFg }]} value={counts[st].n} />
+                    </View>
+                    <Text style={[s.stripLabel, width < 375 && { fontSize: 11 }, sel && { color: selFg }]} numberOfLines={1}>
+                      {label}
+                    </Text>
+                    <Text style={[s.stripSub, sel && { color: selFg }]} numberOfLines={1}>
+                      {phoneAmount(counts[st].total)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          );
+        }
         const tiles = STATUS_ORDER.map(st => {
           const sel = filters.status === st;
           const cfg = statusConfig[st];
           const tint = STATUS_TINT[st];
-          // Estado elegido: texto azul oscuro sobre su color (de 5,4:1 a 10:1); el rojo de «Cancelado» se oscurece y lleva texto blanco (5,4:1)
-          const selBg = st === 'cancelled' ? '#D70015' : tint;
-          const selFg = st === 'cancelled' ? '#FFFFFF' : colors.onPrimary;
+          const { bg: selBg, fg: selFg } = selColors(st);
           const Icon = STATUS_ICONS[st];
           return (
             <Pressable
@@ -208,7 +251,7 @@ export default function OrdersDashboard() {
                 s.counter,
                 panel(colors, isDark),
                 enter(STATUS_ORDER.indexOf(st), 'pop', { step: 55 }),
-                width < 700 ? s.counterScroll : s.counterGrid,
+                phone ? s.counterScroll : s.counterGrid,
                 sel ? { backgroundColor: selBg } : (hovered || pressed) ? { backgroundColor: colors.glassStrong } : null,
                 Platform.OS === 'web' && ({ cursor: 'pointer', transitionProperty: 'background-color', transitionDuration: '160ms' } as object),
               ]}
@@ -218,22 +261,22 @@ export default function OrdersDashboard() {
               testID={`counter-${st}`}
             >
               <View style={s.counterTop}>
-                <View style={[s.counterIcon, { backgroundColor: sel ? '#FFFFFF' : tint }]}>
-                  <Icon size={17} color={sel ? tint : '#FFFFFF'} strokeWidth={2.4} />
+                <View style={[s.counterIcon, phone && s.counterIconSm, { backgroundColor: sel ? '#FFFFFF' : tint }]}>
+                  <Icon size={phone ? 14 : 17} color={sel ? tint : '#FFFFFF'} strokeWidth={2.4} />
                 </View>
-                <CountText style={[s.counterValue, width < 700 && { fontSize: 22 }, sel && { color: selFg }]} value={counts[st].n} />
+                <CountText style={[s.counterValue, phone && { fontSize: 20 }, sel && { color: selFg }]} value={counts[st].n} />
               </View>
-              <Text style={[s.counterLabel, width < 700 && { fontSize: 13 }, sel && { color: selFg }]} numberOfLines={1}>
+              <Text style={[s.counterLabel, phone && { fontSize: 12.5 }, sel && { color: selFg }]} numberOfLines={1}>
                 {cfg.label}
               </Text>
-              <Text style={[s.counterSub, sel && { color: selFg }]} numberOfLines={1}>
-                {formatCurrency(counts[st].total)}
+              <Text style={[s.counterSub, phone && { fontSize: 11.5, marginTop: -2 }, sel && { color: selFg }]} numberOfLines={1}>
+                {phone ? phoneAmount(counts[st].total) : formatCurrency(counts[st].total)}
               </Text>
             </Pressable>
           );
         });
-        // En móvil, cuadrícula (3 + 2) en vez de una fila que se corta por la derecha
-        return <View style={[s.counters, width < 700 && { gap: 8 }]}>{tiles}</View>;
+        // Móvil estrecho (menos de 360 px): cuadrícula (3 + 2) compacta en vez de una fila que se corta por la derecha
+        return <View style={[s.counters, phone && { gap: 8 }]}>{tiles}</View>;
       })()}
 
       {/* Incidencias por resolver: resumen y filtro */}
@@ -275,7 +318,7 @@ export default function OrdersDashboard() {
                   >
                     <View style={[s.incDot, { backgroundColor: INC }]} />
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={s.incItemTitle} numberOfLines={1}>{x.product}</Text>
+                      <Text style={s.incItemTitle} numberOfLines={2}>{x.product}</Text>
                       <Text style={s.tdSub} numberOfLines={2}>{`${orderRefLabel(x.order)} · ${x.text}`}</Text>
                     </View>
                     <ChevronRight size={16} color={colors.textTertiary} />
@@ -343,9 +386,12 @@ export default function OrdersDashboard() {
         {(() => {
           const chipList = (
             <>
-              <View style={s.filterIcon}>
-                <SlidersHorizontal size={16} color={colors.textSecondary} />
-              </View>
+              {/* En móvil sin el icono: así los 5 filtros caben en dos filas desde 360 px */}
+              {width >= 700 && (
+                <View style={s.filterIcon}>
+                  <SlidersHorizontal size={16} color={colors.textSecondary} />
+                </View>
+              )}
               {chip('year', filters.year || 'Año', !!filters.year)}
               {chip('manufacturer', mfName ?? 'Referencia', !!filters.manufacturerId)}
               {(owners.length > 0 || !!filters.owner) && chip('owner', filters.owner === '__none' ? 'Sin responsable' : filters.owner || 'Responsable', !!filters.owner)}
@@ -396,6 +442,16 @@ export default function OrdersDashboard() {
 // ------------------------------------------------------------------ piezas reutilizables
 
 /** Número que cuenta hasta su valor (contadores de estado) */
+const eurosSinCentimos = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+/** Importe del resumen en el móvil: exacto hasta 99.999,99 €; por encima, sin céntimos o en millones, para que quepa sin cortarse (el exacto lo lee el lector de pantalla) */
+function phoneAmount(v: number): string {
+  const a = Math.abs(v);
+  if (a < 100000) return formatCurrency(v);
+  if (a < 1e6) return eurosSinCentimos.format(v);
+  return `${(v / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 2 })} M€`;
+}
+
 function CountText({ value, style }: { value: number; style: React.ComponentProps<typeof Text>['style'] }) {
   const v = useCountUp(value, 700, 200);
   return <Text style={style}>{Math.round(v)}</Text>;
@@ -419,10 +475,10 @@ export function ExpectedText({ o, prefix = '' }: { o: Order; prefix?: string }) 
 /** Una sola línea corta bajo el estado: «47 d de retraso», «Previsto hoy» o «Previsto 15/01» (la fila no crece) */
 /** Referencia interna, nº de factura y nº de proforma, juntos en una línea (solo los que tenga el pedido) */
 /** Referencia propia (ESP-620) con el año aparte, más pequeño; si no hay, la automática. */
-function RefText({ o, style, yearStyle }: { o: Order; style: TextStyle; yearStyle: TextStyle }) {
+function RefText({ o, style, yearStyle, lines = 1 }: { o: Order; style: TextStyle; yearStyle: TextStyle; lines?: number }) {
   const r = orderRef(o);
   return (
-    <Text style={style} numberOfLines={1} testID={`order-ref-${o.id}`}>
+    <Text style={style} numberOfLines={lines} testID={`order-ref-${o.id}`}>
       {r.ref}
       {r.manual && !!o.year && <Text style={yearStyle}>{` (${o.year})`}</Text>}
     </Text>
@@ -459,8 +515,8 @@ function IncidentLine({ o }: { o: Order }) {
   const tc = isDark ? '#FF8E9C' : '#C2283E';
   return (
     <View style={[s.incLine, { backgroundColor: INC + (isDark ? '26' : '17'), borderColor: INC + '59' }]} testID={`order-incidents-${o.id}`}>
-      <Hourglass size={12} color={tc} strokeWidth={2.5} />
-      <Text style={[s.tdSub, { color: tc, fontWeight: '700', flexShrink: 1, marginTop: 0 }]} numberOfLines={1}>
+      <Hourglass size={12} color={tc} strokeWidth={2.5} style={{ marginTop: 3 }} />
+      <Text style={[s.tdSub, { color: tc, fontWeight: '700', flexShrink: 1, marginTop: 0 }]} numberOfLines={2}>
         {inc.length === 1 ? `Pendiente de pago: ${inc[0]!.product}` : `${inc.length} productos pendientes de pago`}
       </Text>
     </View>
@@ -607,11 +663,13 @@ export function OrderCardItem({ order: o, onOpen, twoCols, showReasons, grouped,
       {...(grouped ? {} : fx('lift'))}
     >
       {grouped && !first && <View style={s.oSep} />}
+      {/* El cliente primero y más grande (es lo que se busca); la referencia, debajo */}
       <View style={s.oTop}>
-        <RefText o={o} style={s.oRef} yearStyle={s.refYear} />
+        <Text style={s.oClient} numberOfLines={2}>{c?.nombre_empresa || 'Sin cliente'}</Text>
         <StatusBadge status={o.status} size="sm" />
       </View>
-      <Text style={s.oClient} numberOfLines={2}>{c?.nombre_empresa || 'Sin cliente'}</Text>
+      {/* En dos líneas: una referencia manual larga no se corta con «…» */}
+      <RefText o={o} style={s.oRef} yearStyle={s.refYear} lines={2} />
       <View style={s.oInfo}>
         {!!person && <Text style={s.tdSub} numberOfLines={1}>{person}</Text>}
         <DocRefs o={o} />
@@ -636,7 +694,7 @@ export function OrderCardItem({ order: o, onOpen, twoCols, showReasons, grouped,
         </View>
         <ItemDots o={o} />
         {it.names.length > 0 && (
-          <Text style={s.td} numberOfLines={1}>
+          <Text style={s.td} numberOfLines={2}>
             {it.names[0]}
             {it.names.length > 1 ? ` y ${it.names.length - 1} más` : ''}
           </Text>
@@ -671,7 +729,16 @@ function makeStyles(c: ThemeColors) {
     counters: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     counter: { borderRadius: 18, padding: 12, backgroundColor: c.surface, gap: 6 },
     counterGrid: { flexGrow: 1, flexBasis: '17%' as unknown as number },
-    counterScroll: { flexGrow: 1, flexBasis: '30%' as unknown as number, minWidth: 88, padding: 10, gap: 4 },
+    counterScroll: { flexGrow: 1, flexBasis: '30%' as unknown as number, minWidth: 88, padding: 8, gap: 2 },
+    counterIconSm: { width: 26, height: 26, borderRadius: 13 },
+    // Fila de estados del móvil: un solo panel con 5 columnas
+    strip: { flexDirection: 'row', borderRadius: 18, padding: 3 },
+    stripItem: { flex: 1, minWidth: 0, alignItems: 'center', borderRadius: 15, paddingVertical: 7, paddingHorizontal: 2, gap: 1 },
+    stripTop: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    stripIcon: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+    stripValue: { fontSize: 19, fontWeight: '700', color: c.text, letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+    stripLabel: { fontSize: 11.5, color: c.textSecondary, fontWeight: '600', letterSpacing: -0.1 },
+    stripSub: { fontSize: 11, color: c.textSecondary, fontVariant: ['tabular-nums'] },
     counterTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     counterIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
     counterLabel: { fontSize: 15, color: c.textSecondary, fontWeight: '600', letterSpacing: -0.2, marginTop: 2 },
@@ -689,7 +756,8 @@ function makeStyles(c: ThemeColors) {
     incItemWide: { width: 'auto', flexBasis: 280, flexGrow: 1, maxWidth: '50%' } as object,
     incDot: { width: 8, height: 8, borderRadius: 4 },
     incItemTitle: { fontSize: 14.5, fontWeight: '700', color: c.text },
-    incLine: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', maxWidth: '100%', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
+    // En dos líneas si hace falta (el producto no se corta), por eso no es una píldora
+    incLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 5, alignSelf: 'flex-start', maxWidth: '100%', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, borderWidth: 1 },
     attention: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, paddingLeft: 14, paddingRight: 6, paddingVertical: 4, borderRadius: 14, borderWidth: 0, minHeight: 52 },
     attentionText: { flex: 1, minWidth: 180, fontSize: 15 },
     attentionActions: { flexDirection: 'row', alignItems: 'center' },
@@ -744,8 +812,8 @@ function makeStyles(c: ThemeColors) {
     oRow: { borderRadius: 0, backgroundColor: 'transparent', paddingTop: 14, paddingBottom: 14 },
     oSep: { position: 'absolute', top: 0, left: 16, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: c.divider },
     oTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
-    oRef: { flex: 1, fontSize: 16, fontWeight: '800', color: c.reference, fontVariant: ['tabular-nums'] },
-    oClient: { fontSize: 17, fontWeight: '700', color: c.text, letterSpacing: -0.2 },
+    oRef: { fontSize: 14.5, fontWeight: '800', color: c.reference, fontVariant: ['tabular-nums'] },
+    oClient: { flex: 1, minWidth: 0, fontSize: 19, lineHeight: 24, fontWeight: '800', color: c.text, letterSpacing: -0.3 },
     follow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2, marginTop: 4 },
     oBottom: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 6 },
     oMetaWrap: { flex: 1, minWidth: 0 },

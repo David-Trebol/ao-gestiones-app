@@ -75,6 +75,7 @@ export default function OrderDetailScreen() {
   const history = useMemo(() => (order && historyQuery.data ? buildHistory(historyQuery.data, order, manufacturers) : []), [order, historyQuery.data, manufacturers]);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [tilesW, setTilesW] = useState(0);
   const [viewKey, setViewKey] = useState<string | null>(null);
   // Historial de cambios: plegado al abrir la ficha, para que no ocupe tanto (pedido por el propietario el 17/12/2026)
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -206,7 +207,8 @@ export default function OrderDetailScreen() {
 
   const lateTone = late !== null && late > 0;
   const hasFollowUp = !!(order.expected_date || order.owner || order.next_action);
-  const mobileTiles = width < 760;
+  // Cifras clave: las 4 en una fila si caben (180 px cada una); si no, 2 × 2 (en tablet salían 3 y la cuarta sola debajo)
+  const mobileTiles = width < 760 || (tilesW > 0 && tilesW < 4 * 180 + 3 * 12);
   const narrow = width < 420;
   const tiny = width < 360; // móviles de 320 px: textos un punto más pequeños para que no se corten
   const phones = [c.telefono_1, c.telefono_2].filter(v => !!v?.trim());
@@ -274,7 +276,7 @@ export default function OrderDetailScreen() {
 
   let tileN = 0;
   const tile = (Icon: typeof Euro, tint: string, label: string, value: string, sub: string, valueColor?: string) => (
-    <View style={[s.tile, panel(colors, isDark), mobileTiles && s.tileHalf, enter(++tileN, 'pop', { base: 120, step: 70 })]} {...fx('lift')}>
+    <View style={[s.tile, panel(colors, isDark), mobileTiles && s.tileHalf, enter(++tileN, 'pop', { base: 120, step: 70 })]} testID={`kpi-${label}`} {...fx('lift')}>
       <View style={s.tileHead}>
         <View style={[s.tileIcon, { backgroundColor: tint }]}><Icon size={15} color="#FFFFFF" strokeWidth={2.4} /></View>
         <Text style={[s.tileLabel, tiny && { fontSize: 12 }]} numberOfLines={mobileTiles ? 2 : 1}>{label}</Text>
@@ -464,7 +466,7 @@ export default function OrderDetailScreen() {
       </View>
 
       {/* Cifras clave: cada una con su color para distinguirlas de un vistazo */}
-      <View style={s.tiles}>
+      <View style={s.tiles} onLayout={e => setTilesW(Math.round(e.nativeEvent.layout.width))}>
         {tile(Euro, '#FF8718', tiny ? 'Base' : 'Base sin IVA', formatCurrency(order.total_ex_vat), `+ IVA ${formatCurrency(order.total_vat)}`)}
         {hasCost
           ? tile(Receipt, '#22A447', 'Beneficio', formatCurrency(profit), profitMargin !== null ? `Margen ${pctFmt.format(profitMargin)}` : 'Venta − coste', profit >= 0 ? colors.success : colors.error)

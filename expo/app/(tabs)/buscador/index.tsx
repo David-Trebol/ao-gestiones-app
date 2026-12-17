@@ -166,6 +166,25 @@ export default function SearchScreen() {
         testID={`search-order-${o.id}`}
       >
         <View style={s.rowBody}>
+          {/* El cliente primero y más grande (es lo que se busca); la referencia, debajo */}
+          <View style={[s.rowTop, { alignItems: 'flex-start' }]}>
+            <Text style={[s.title, s.titleMain]} numberOfLines={2}>
+              <Marked value={client} ranges={markRanges(client, q)} mark={mark} />
+              {!narrow && !!contact && (
+                <Text style={s.titleSoft}>
+                  {' · '}
+                  <Marked value={contact} ranges={markRanges(contact, q)} mark={mark} />
+                </Text>
+              )}
+            </Text>
+            <StatusBadge status={o.status} size="sm" />
+          </View>
+          {narrow && !!contact && (
+            // móvil: el contacto en su línea, para que no se corte al final de la del cliente
+            <Text style={s.contact} numberOfLines={2}>
+              <Marked value={contact} ranges={markRanges(contact, q)} mark={mark} />
+            </Text>
+          )}
           <View style={s.rowTop}>
             <Text style={[s.ref, { color: colors.reference }]} numberOfLines={1}>
               <Marked value={o.reference_number} ranges={markRanges(o.reference_number, q)} mark={mark} />
@@ -175,32 +194,7 @@ export default function SearchScreen() {
                 Ref. <Marked value={own} ranges={ownRanges} mark={mark} />
               </Text>
             )}
-            <View style={{ flex: 1 }} />
-            <StatusBadge status={o.status} size="sm" />
           </View>
-          {narrow ? (
-            // móvil: el contacto en su línea, para que no se corte al final de la del cliente
-            <>
-              <Text style={s.title} numberOfLines={1}>
-                <Marked value={client} ranges={markRanges(client, q)} mark={mark} />
-              </Text>
-              {!!contact && (
-                <Text style={s.contact} numberOfLines={1}>
-                  <Marked value={contact} ranges={markRanges(contact, q)} mark={mark} />
-                </Text>
-              )}
-            </>
-          ) : (
-            <Text style={s.title} numberOfLines={1}>
-              <Marked value={client} ranges={markRanges(client, q)} mark={mark} />
-              {!!contact && (
-                <Text style={s.titleSoft}>
-                  {' · '}
-                  <Marked value={contact} ranges={markRanges(contact, q)} mark={mark} />
-                </Text>
-              )}
-            </Text>
-          )}
           <View style={s.rowTop}>
             <Text style={[s.meta, { flex: 1 }]} numberOfLines={1}>
               {o.year} › {refLabel(o)}
@@ -319,7 +313,8 @@ export default function SearchScreen() {
       title: <Marked value={h.name} ranges={markRanges(h.name, q)} mark={mark} />,
       lines: [
         <Text key="n" style={s.meta} numberOfLines={1}>{`${plural(h.orders, 'pedido', 'pedidos')} · último ${ddmmyyyy(h.last)}`}</Text>,
-        ...(details ? [<Text key="d" style={s.meta} numberOfLines={1}><Marked value={details} ranges={markRanges(details, q)} mark={mark} /></Text>] : []),
+        // Datos del cliente en dos líneas: con una sola se cortaban el email o el teléfono
+        ...(details ? [<Text key="d" style={s.meta} numberOfLines={2}><Marked value={details} ranges={markRanges(details, q)} mark={mark} /></Text>] : []),
       ],
       onPress: () => refine(h.name),
       label: `Cliente ${h.name}. Ver sus pedidos`,
@@ -613,8 +608,9 @@ function makeStyles(c: ThemeColors) {
     rowSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider, borderRadius: 0 },
     rowBody: { flex: 1, minWidth: 0, gap: 3 },
     rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    ref: { fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'], flexShrink: 0 },
+    ref: { fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'], flexShrink: 0 },
     title: { fontSize: 15, fontWeight: '700', color: c.text },
+    titleMain: { flex: 1, minWidth: 0, fontSize: 16.5, lineHeight: 21, fontWeight: '800', letterSpacing: -0.2 },
     titleSoft: { fontWeight: '500', color: c.textSecondary },
     contact: { fontSize: 14, fontWeight: '500', color: c.textSecondary },
     meta: { fontSize: 13, color: c.textSecondary },

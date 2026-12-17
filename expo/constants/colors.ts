@@ -190,8 +190,9 @@ export const DarkColors: ThemeColors = {
   surfaceAlt: '#113646',
   surfaceElevated: '#113646',
   text: '#EEF3F5',
-  textSecondary: '#9FB3BD',
-  textTertiary: '#8FA3AD',
+  // Un tono más claros que antes (#9FB3BD y #8FA3AD): sobre el vidrio con el reflejo naranja se leían mal
+  textSecondary: '#B3C5CE',
+  textTertiary: '#A2B5BF',
   border: 'rgba(158, 193, 211, 0.30)',
   borderLight: 'rgba(158, 193, 211, 0.14)',
   divider: 'rgba(158, 193, 211, 0.18)',
