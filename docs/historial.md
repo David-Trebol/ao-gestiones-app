@@ -111,6 +111,12 @@ Pidió (dictado desde el móvil) un apartado de texto libre en la ficha del pedi
 - Productos en ordenador: las columnas se eligen según el ancho real. De 1024 a 1440 px, «Beneficio» y «Con IVA» se salían por la derecha. Descuento e IVA, con coma decimal («7,5 %»).
 - Pidió aprovechar Codex para ahorrar uso de Claude («sin venirse arriba»): Codex hizo las pruebas del Buscador con notas y Claude las revisó.
 
+## 17/12/2026 · Auditoría con Codex
+
+Pidió «aprovecha a Codex y haz una auditoría funcional, visual y de bugs, de seguridad y estética».
+- Codex revisó el código (fallos y seguridad) y 75 capturas (15 pantallas en móvil, tablet y ordenador, claro y oscuro); Claude comprobó sus hallazgos en el código, en Supabase y en las capturas, y pasó todas las pruebas (28 de punta a punta, 883 comprobaciones, 0 fallos).
+- Resultado y propuestas en el documento privado de la auditoría, sección «Auditoría del 17/12/2026» (lo de seguridad no se copia aquí). No se ha aplicado nada: espera a que elija por dónde empezar.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |
