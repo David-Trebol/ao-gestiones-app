@@ -161,6 +161,14 @@ Pedido del propietario: saber si la app aguanta 500–1.000 pedidos al año con 
 - [x] Pruebas nuevas: `t29-volumen-archivos.js`, `perf-volumen.js`, `unit/ordersSync.test.ts`, `unit/pdfFromJpegs.test.ts` y el tiempo real simulado (`routeRealtime` en `mock.js`).
 - [ ] Propuesto, sin aplicar: añadir Proveedores al tiempo real de Supabase (hoy sus cambios no llegan en directo) y pasar al plan Pro antes de que los archivos lleguen a 1 GB (ver `docs/riesgos.md`).
 
+## Notas del pedido y ficha (pedido el 17/12/2026)
+
+- [x] Bloque «Notas» en la ficha, debajo de «Cliente» y «Pedido y documentos», que se edita con «Editar» (columna `orders.notes`, migración `notas_pedido`).
+- [x] El Buscador encuentra las notas: si apuntas la referencia de otro pedido, al buscarla salen los dos. El filtro de la lista, el historial y el Excel también las incluyen.
+- [x] «Archivos del pedido» e «Historial de cambios» van debajo de las notas; el historial, plegado.
+- [x] Productos en ordenador ya no se corta por la derecha: las columnas se adaptan al ancho real.
+- [x] Pruebas: `tools/e2e/t31-notas.js`, y comprobaciones nuevas en `tools/unit/search.test.ts`, `t14-ficha.js` y `t23-historial.js`.
+
 ## Mejoras paso a paso (aprobado el 17/12/2026: «continúa con las mejoras previstas»)
 
 Del plan de 47 mejoras de la auditoría (documento privado; los números 1.1, 2.3… son los suyos). Se hacen **de un paso en un paso**: cada uno se publica en Vercel, se comprueba en los 7 tamaños y el siguiente no empieza hasta que el propietario lo ha visto. Lo que cambia datos o la forma de trabajar espera su respuesta.

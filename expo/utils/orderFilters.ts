@@ -57,6 +57,7 @@ function haystack(o: Order): string {
       c.numero_recibo,
       o.owner,
       o.next_action,
+      o.notes,
       ...(o.items ?? []).map(i => i.product_name),
     ]
       .filter(Boolean)

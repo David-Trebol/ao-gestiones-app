@@ -1,6 +1,7 @@
 // Buscador único: todos los campos del pedido, sin acentos, referencias con o sin ceros, teléfonos sin espacios,
 // clientes, productos, referencias de pedido, fabricantes, años y carpetas, y qué se abre directamente
 import { buildSearchIndex, parseQuery, runSearch, searchExamples } from '../../expo/utils/search';
+import { mock } from 'bun:test';
 let fails = 0;
 const eq = (name: string, got: unknown, exp: unknown) => {
   const ok = JSON.stringify(got) === JSON.stringify(exp);
@@ -87,5 +88,20 @@ eq('año + nombre de referencia: carpeta', runSearch(idx, '2026 espuna').folders
 eq('referencia asignada a un año sin pedidos: carpeta vacía', runSearch(idx, 'ons 2026').folders.map(v => [v.manufacturer.code, v.orders]), [['ONS', 0]]);
 eq('ejemplos reales para empezar', searchExamples(orders as never, suppliers as never), ['ESP-2026-002', 'Industrias Peniscola SL', '28001', 'motor eléctrico 5hp', 'Siemens Distribución', '2026']);
 eq('sin pedidos: sin ejemplos', searchExamples([], []), []);
+
+// El filtro de texto no usa las incidencias, cuyo módulo carga iconos de React Native incompatibles con Bun.
+mock.module('../../expo/constants/supplierLog', () => ({ orderIncidents: () => [] }));
+const { DEFAULT_FILTERS, filterOrders } = await import('../../expo/utils/orderFilters');
+const pedidos = [
+  order('A', 'ONS-2026-003', 'm2', 2026, '2026-03-01T10:00:00Z', {}, [], { notes: 'Se sirve junto con el pedido ESP-2026-0012' }),
+  order('B', 'ESP-2026-0012', 'm1', 2026, '2026-02-10T10:00:00Z', { nombre_empresa: 'Talleres Norte' }, []),
+];
+const idxNotas = buildSearchIndex(pedidos as never, manufacturers as never, [], [2026]);
+const resultados = runSearch(idxNotas, 'ESP-2026-0012').orders;
+eq('la referencia exacta va antes que la mención en notas', resultados.map(h => h.order.id), ['B', 'A']);
+eq('referencia sin ceros en notas', runSearch(idxNotas, 'ESP-2026-12').orders.some(h => h.order.id === 'A'), true);
+eq('explica la coincidencia en notas', resultados.find(h => h.order.id === 'A')?.snippets.map(s => s.label), ['Notas']);
+eq('pedido antiguo sin campo notes', runSearch(idxNotas, 'norte').orders.map(h => h.order.id), ['B']);
+eq('inicio: filtra por una palabra de las notas', filterOrders(pedidos as never, { ...DEFAULT_FILTERS, query: 'sirve' }).map(o => o.id), ['A']);
 
 process.exit(fails ? 1 : 0);

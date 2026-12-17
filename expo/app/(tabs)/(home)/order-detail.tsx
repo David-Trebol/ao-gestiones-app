@@ -1,9 +1,10 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Briefcase, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Euro, Factory, FileText, History, IdCard, Mail, MapPin, MoreHorizontal, Package, Paperclip, Pencil, Phone, Receipt, Route, Tags, Truck, User, UserRound, XCircle } from 'lucide-react-native';
+import { Briefcase, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Euro, Factory, FileText, History, IdCard, Mail, MapPin, MoreHorizontal, Package, Paperclip, Pencil, Phone, Receipt, Route, StickyNote, Tags, Truck, User, UserRound, XCircle } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { CompactTitleBar, useCollapsingTitle, usePageLayout } from '@/components/Page';
+import { CompactTitleBar, PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
+import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
 import { canvas, heroFill, panel } from '@/constants/theme';
 import { enter, fx, pulse, sheen, useCountUp } from '@/constants/motion';
 import { ITEM_STATUS_LABEL, itemProgress, itemStatusOf, itemTone } from '@/constants/itemStatus';
@@ -23,7 +24,7 @@ import { orderRef, orderRefLabel } from '@/utils/references';
 import { mailtoUrl, telUrl } from '@/utils/contact';
 import { addressLine, formatISODate, itemsSummary, overdueDays } from '@/utils/orderFilters';
 import type { EditSection } from '@/utils/orderForm';
-import { buildHistory, useOrderHistory, type HistoryItem } from '@/hooks/useOrderHistory';
+import { buildHistory, historyDate, useOrderHistory, type HistoryItem } from '@/hooks/useOrderHistory';
 
 const pctFmt = new Intl.NumberFormat('es-ES', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -62,7 +63,7 @@ export default function OrderDetailScreen() {
   const router = useRouter();
   const { orders, manufacturers, deleteOrder, restoreDeletedOrder, duplicateOrder, isLoading, loadError } = useData();
   const { colors, isDark } = useTheme();
-  const { width, content, bottomSpace } = usePageLayout();
+  const { width, pad, content, bottomSpace } = usePageLayout();
   const { shown: compactShown, scrollProps } = useCollapsingTitle(90);
   const desktop = width >= 1024;
   const s = useMemo(() => makeStyles(colors), [colors]);
@@ -75,6 +76,10 @@ export default function OrderDetailScreen() {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [viewKey, setViewKey] = useState<string | null>(null);
+  // Historial de cambios: plegado al abrir la ficha, para que no ocupe tanto (pedido por el propietario el 17/12/2026)
+  const [historyOpen, setHistoryOpen] = useState(false);
+  // Ancho real de la tabla de productos en ordenador: con él se eligen sus columnas
+  const [invW, setInvW] = useState(0);
 
   const goBack = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/')), [router]);
 
@@ -472,17 +477,49 @@ export default function OrderDetailScreen() {
 
   // ---------------------------------------------------------------- bloques
   let cardN = 0;
-  const card = (title: string, icon: React.ReactNode, body: React.ReactNode, opts: { trailing?: React.ReactNode; footer?: string; flush?: boolean; grow?: boolean; tint?: string; testID?: string } = {}) => (
-    <View style={[s.card, panel(colors, isDark), opts.grow && { flexGrow: 1 }, enter(cardN++, 'rise', { base: 360, step: 90 })]} testID={opts.testID}>
-      <View style={s.cardHead}>
+  /** `sub`: línea pequeña bajo el título. `toggle`: toda la cabecera pliega y despliega el bloque (el historial) */
+  const card = (
+    title: string,
+    icon: React.ReactNode,
+    body: React.ReactNode,
+    opts: { trailing?: React.ReactNode; footer?: string; flush?: boolean; grow?: boolean; tint?: string; testID?: string; sub?: string; toggle?: { open: boolean; onPress: () => void } } = {},
+  ) => {
+    const tg = opts.toggle;
+    const shown = !tg || tg.open;
+    const head = (
+      <>
         <View style={[s.cardIcon, opts.tint ? { backgroundColor: opts.tint } : null]}>{icon}</View>
-        <Text style={s.cardTitle} accessibilityRole="header">{title}</Text>
+        <View style={s.cardTitleBox}>
+          <Text style={s.cardTitle} accessibilityRole={tg ? undefined : 'header'}>{title}</Text>
+          {!!opts.sub && <Text style={s.cardSub} numberOfLines={1}>{opts.sub}</Text>}
+        </View>
         {opts.trailing}
+        {tg && (tg.open ? <ChevronUp size={20} color={colors.textSecondary} /> : <ChevronDown size={20} color={colors.textSecondary} />)}
+      </>
+    );
+    return (
+      <View style={[s.card, panel(colors, isDark), opts.grow && { flexGrow: 1 }, enter(cardN++, 'rise', { base: 360, step: 90 })]} testID={opts.testID}>
+        {tg ? (
+          <View accessibilityRole="header">
+            <Pressable
+              onPress={tg.onPress}
+              style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [s.cardHead, !tg.open && s.cardHeadClosed, (hovered || pressed) && { backgroundColor: colors.fill }]}
+              accessibilityRole="button"
+              aria-expanded={tg.open}
+              accessibilityLabel={`${tg.open ? 'Plegar' : 'Desplegar'} ${title.toLowerCase()}`}
+              testID={opts.testID ? `${opts.testID}-toggle` : undefined}
+            >
+              {head}
+            </Pressable>
+          </View>
+        ) : (
+          <View style={s.cardHead}>{head}</View>
+        )}
+        {shown && <View style={opts.flush ? undefined : s.cardBody}>{body}</View>}
+        {shown && !!opts.footer && <Text style={s.footer}>{opts.footer}</Text>}
       </View>
-      <View style={opts.flush ? undefined : s.cardBody}>{body}</View>
-      {!!opts.footer && <Text style={s.footer}>{opts.footer}</Text>}
-    </View>
-  );
+    );
+  };
 
   // ---- Progreso: pasos del pedido + productos enviados
   const stepIdx = STEPS.indexOf(order.status);
@@ -741,8 +778,8 @@ export default function OrderDetailScreen() {
           )}
           <View style={s.metrics}>
             {metric('Neto ud.', formatCurrency(x.pvp_neto_sin_iva))}
-            {!!x.descuento_porcentaje && metric('Dto.', `${x.descuento_porcentaje} %`)}
-            {metric('IVA', `${x.vat_percentage} %`)}
+            {!!x.descuento_porcentaje && metric('Dto.', pctLabel(x.descuento_porcentaje))}
+            {metric('IVA', pctLabel(x.vat_percentage))}
             {metric('Con IVA', formatCurrency(x.valor_con_iva))}
             {x.costo_unitario > 0 && metric('Coste', formatCurrency(x.costo_unitario * x.quantity))}
             {x.costo_unitario > 0 && x.quantity !== 1 && metric('Coste ud.', formatCurrency(x.costo_unitario))}
@@ -768,7 +805,7 @@ export default function OrderDetailScreen() {
             {metric('Cantidad', String(x.quantity))}
             {metric('Coste ud.', formatCurrency(x.costo_unitario))}
             {metric('Sin IVA', formatCurrency(x.valor_sin_iva))}
-            {metric('IVA', `${x.vat_percentage} %`)}
+            {metric('IVA', pctLabel(x.vat_percentage))}
           </View>
         </View>
       ))}
@@ -778,24 +815,59 @@ export default function OrderDetailScreen() {
 
   const hasUnitPrice = order.items.some(i => i.tpv_unitario > 0);
   const hasDiscount = order.items.some(i => !!i.descuento_porcentaje);
-  /** Ordenador: productos a todo el ancho, como una factura (líneas con su estado y su registro, gastos de envío y totales a la derecha) */
-  // columna propia de «Fabricante» solo si hay sitio; si no, va debajo del estado
-  const supCol = width >= 1240;
+  /**
+   * Ordenador: productos a todo el ancho, como una factura (líneas con su estado y su registro, gastos de envío y totales a la derecha).
+   * Las columnas se eligen según el ancho que de verdad tiene la tarjeta, para que nunca se corte nada por la derecha
+   * (17/12/2026: con precio por unidad, descuento y coste, «Beneficio» y «Con IVA» se salían de 1024 a 1440 px):
+   * «full» fabricante y estado en columnas propias · «stack» estado y fabricante en una columna ·
+   * «merge» además el descuento va bajo el precio y el IVA bajo el neto · «under» además estado y fabricante van bajo la línea.
+   */
+  // Importes: 100 px, o más si hay cifras muy largas («1.234.567,89 €»)
+  const longest = Math.max(0, ...order.items.flatMap(x => [x.tpv_unitario > 0 ? formatCurrency(x.tpv_unitario) : '', formatCurrency(x.valor_sin_iva), x.costo_unitario > 0 ? formatCurrency(x.beneficio_bruto) : '', formatCurrency(x.valor_con_iva)]).map(t => t.length));
+  const moneyW = Math.max(100, Math.ceil(longest * 8.6) + 6);
+  const invNeed = (mode: 'full' | 'stack' | 'merge'): number => {
+    const cols = [44, 200]; // cantidad y nombre (con sitio para leerlo)
+    if (mode === 'full') cols.push(262, 140);
+    else cols.push(206);
+    if (mode === 'merge') cols.push(...(hasUnitPrice ? [moneyW] : hasDiscount ? [56] : []), moneyW);
+    else cols.push(...(hasUnitPrice ? [moneyW] : []), ...(hasDiscount ? [56] : []), moneyW, 56);
+    if (hasCost) cols.push(moneyW);
+    cols.push(moneyW);
+    return 32 + cols.reduce((a, b) => a + b, 0) + 12 * (cols.length - 1);
+  };
+  // Hasta medirla, el ancho que tendrá: el de la página menos el menú lateral y los márgenes
+  const invAvail = invW || Math.min(PAGE_MAX, width - (width >= NAV_FULL_MIN ? NAV_WIDTH_FULL : width >= NAV_SIDE_MIN ? NAV_WIDTH_COMPACT : 0)) - pad * 2;
+  const invMode = (['full', 'stack', 'merge'] as const).find(m => invNeed(m) <= invAvail) ?? 'under';
+  const split = invMode === 'full' || invMode === 'stack';
+  // Último recurso (cifras de cientos de millones en 1024 px): los importes se estrechan hasta caber y pueden partirse en dos líneas
+  const nMoney = (hasUnitPrice ? 1 : 0) + (hasCost ? 1 : 0) + 2;
+  const dtoOnly = hasDiscount && !hasUnitPrice ? 56 : 0;
+  const underRoom = Math.floor((invAvail - 32 - 44 - 170 - dtoOnly - 12 * (nMoney + (dtoOnly ? 2 : 1))) / nMoney);
+  const tight = invMode === 'under' && underRoom < moneyW;
+  const mw = { width: tight ? Math.max(80, underRoom) : moneyW };
+  const amountWrap = tight ? null : s.noWrap;
   const invoice = card(
     'Productos',
     <Package size={16} color="#FFFFFF" />,
-    <View>
+    <View
+      onLayout={e => {
+        const w = Math.round(e.nativeEvent.layout.width);
+        if (Math.abs(w - invW) > 1) setInvW(w);
+      }}
+      testID={`invoice-${invMode}`}
+    >
       <View style={[s.tr, s.th]}>
         <Text style={[s.thText, s.cQty]}>Cant.</Text>
         <Text style={[s.thText, s.cName]}>Equipo y referencia</Text>
-        {supCol && <Text style={[s.thText, s.cSup]}>Fabricante</Text>}
-        <Text style={[s.thText, s.cState, !supCol && s.cStack]}>{supCol ? 'Estado' : 'Estado y fabricante'}</Text>
-        {hasUnitPrice && <Text style={[s.thText, s.cNum]}>Precio ud.</Text>}
-        {hasDiscount && <Text style={[s.thText, s.cDto]}>Dto.</Text>}
-        <Text style={[s.thText, s.cNum]}>Neto sin IVA</Text>
-        <Text style={[s.thText, s.cDto]}>IVA</Text>
-        {hasCost && <Text style={[s.thText, s.cNum]}>Beneficio</Text>}
-        <Text style={[s.thText, s.cNum]}>Con IVA</Text>
+        {invMode === 'full' && <Text style={[s.thText, s.cSup]}>Fabricante</Text>}
+        {invMode === 'full' && <Text style={[s.thText, s.cState]}>Estado</Text>}
+        {(invMode === 'stack' || invMode === 'merge') && <Text style={[s.thText, s.cState, s.cStack]}>Estado y fabricante</Text>}
+        {hasUnitPrice && <Text style={[s.thText, s.cNum, mw]}>Precio ud.</Text>}
+        {hasDiscount && (split || !hasUnitPrice) && <Text style={[s.thText, s.cDto]}>Dto.</Text>}
+        <Text style={[s.thText, s.cNum, mw]}>Neto sin IVA</Text>
+        {split && <Text style={[s.thText, s.cDto]}>IVA</Text>}
+        {hasCost && <Text style={[s.thText, s.cNum, mw]}>Beneficio</Text>}
+        <Text style={[s.thText, s.cNum, mw]}>Con IVA</Text>
       </View>
       {order.items.map((x, i) => (
         <View key={i} style={[s.rowSep, rowTone(x), enter(i, 'slide', { base: 520, step: 80 })]} {...fx('tint', 'hl')} testID={`item-row-${i}`}>
@@ -809,25 +881,39 @@ export default function OrderDetailScreen() {
                 </Text>
               )}
             </View>
-            {supCol ? (
+            {invMode === 'full' ? (
               <>
                 <View style={s.cSup}>{supplierBlock(i, x)}</View>
                 <View style={s.cState}>{itemChip(i, x)}</View>
               </>
-            ) : (
+            ) : invMode !== 'under' ? (
               <View style={[s.cState, s.cStack, { gap: 6 }]}>{itemChip(i, x)}{supplierBlock(i, x)}</View>
+            ) : null}
+            {hasUnitPrice && (
+              <View style={[s.cNumBox, mw]}>
+                <Text style={[s.td, amountWrap, !(x.tpv_unitario > 0) && s.dim]}>{x.tpv_unitario > 0 ? formatCurrency(x.tpv_unitario) : '—'}</Text>
+                {!split && !!x.descuento_porcentaje && <Text style={[s.tdSub, s.noWrap]}>dto. {pctLabel(x.descuento_porcentaje)}</Text>}
+              </View>
             )}
-            {hasUnitPrice && <Text style={[s.td, s.cNum, s.noWrap, !(x.tpv_unitario > 0) && s.dim]}>{x.tpv_unitario > 0 ? formatCurrency(x.tpv_unitario) : '—'}</Text>}
-            {hasDiscount && <Text style={[s.td, s.cDto, s.noWrap, !x.descuento_porcentaje && s.dim]}>{x.descuento_porcentaje ? `${x.descuento_porcentaje} %` : '—'}</Text>}
-            <Text style={[s.td, s.cNum, s.noWrap, s.tdStrong]}>{formatCurrency(x.valor_sin_iva)}</Text>
-            <Text style={[s.td, s.cDto, s.noWrap]}>{x.vat_percentage} %</Text>
+            {hasDiscount && (split || !hasUnitPrice) && <Text style={[s.td, s.cDto, s.noWrap, !x.descuento_porcentaje && s.dim]}>{x.descuento_porcentaje ? pctLabel(x.descuento_porcentaje) : '—'}</Text>}
+            <View style={[s.cNumBox, mw]}>
+              <Text style={[s.td, amountWrap, s.tdStrong]}>{formatCurrency(x.valor_sin_iva)}</Text>
+              {!split && <Text style={[s.tdSub, s.noWrap]}>IVA {pctLabel(x.vat_percentage)}</Text>}
+            </View>
+            {split && <Text style={[s.td, s.cDto, s.noWrap]}>{pctLabel(x.vat_percentage)}</Text>}
             {hasCost && (
-              <Text style={[s.td, s.cNum, s.noWrap, x.costo_unitario > 0 ? { color: x.beneficio_bruto >= 0 ? colors.success : colors.error, fontWeight: '600' } : s.dim]}>
+              <Text style={[s.td, s.cNum, mw, amountWrap, x.costo_unitario > 0 ? { color: x.beneficio_bruto >= 0 ? colors.success : colors.error, fontWeight: '600' } : s.dim]}>
                 {x.costo_unitario > 0 ? formatCurrency(x.beneficio_bruto) : '—'}
               </Text>
             )}
-            <Text style={[s.td, s.cNum, s.noWrap]}>{formatCurrency(x.valor_con_iva)}</Text>
+            <Text style={[s.td, s.cNum, mw, amountWrap]}>{formatCurrency(x.valor_con_iva)}</Text>
           </View>
+          {invMode === 'under' && (
+            <View style={s.underRow} testID={`item-state-${i}`}>
+              {itemChip(i, x)}
+              <View style={s.underSup}>{supplierBlock(i, x)}</View>
+            </View>
+          )}
           {(x.supplier_log?.length ?? 0) > 0 && (
             <View style={s.logSub} testID={`item-loglist-${i}`}>
               <Text style={s.logSubTitle}>Registro con el fabricante</Text>
@@ -853,7 +939,7 @@ export default function OrderDetailScreen() {
                   <Text style={[s.td, { flex: 1, minWidth: 0 }]}>
                     {x.quantity > 1 ? `${x.quantity} × ` : ''}{x.description || 'Envío'}
                   </Text>
-                  <Text style={[s.tdSub, s.noWrap]}>{formatCurrency(x.valor_sin_iva)} + IVA {x.vat_percentage} %</Text>
+                  <Text style={[s.tdSub, s.noWrap]}>{formatCurrency(x.valor_sin_iva)} + IVA {pctLabel(x.vat_percentage)}</Text>
                   <Text style={[s.td, s.tdStrong, s.noWrap, { width: 100, textAlign: 'right' }]}>{formatCurrency(x.valor_con_iva)}</Text>
                 </View>
               ))}
@@ -916,12 +1002,32 @@ export default function OrderDetailScreen() {
     { tint: '#D97706', testID: 'files-card', trailing: <View style={s.trailRow}>{files.length > 0 && <Text style={s.cardCount}>{files.length}</Text>}{editBtn('archivos', 'Editar archivos del pedido')}</View> },
   );
 
-  // ---- Historial: quién cambió qué y cuándo, con «Restaurar»
+  // ---- Notas: texto libre del pedido (pedido por el propietario el 17/12/2026); el Buscador también busca aquí
+  const notesText = (order.notes ?? '').trim();
+  const notesCard = card(
+    'Notas',
+    <StickyNote size={16} color="#FFFFFF" />,
+    notesText ? (
+      <Text style={s.notesText} selectable testID="notes-text">{notesText}</Text>
+    ) : (
+      <Text style={s.muted} testID="notes-empty">Sin notas. Con «Editar» puedes apuntar lo que haga falta saber del pedido; por ejemplo, que va junto con otro pedido. El Buscador también busca aquí.</Text>
+    ),
+    { tint: '#0F7B6C', testID: 'notes-card', trailing: editBtn('notas', 'Editar notas') },
+  );
+
+  // ---- Historial: quién cambió qué y cuándo, con «Restaurar». Plegado al abrir: la cabecera dice cuál fue el último cambio
+  const lastChange = history[0]?.entry;
   const historyCard = card(
     'Historial de cambios',
     <History size={16} color="#FFFFFF" />,
     <HistoryList items={history} createdAt={order.created_at} loading={historyQuery.isLoading} error={historyQuery.error ? (historyQuery.error as Error).message : null} onRestore={restoreVersion} />,
-    { tint: '#5B6B73', testID: 'history-card', trailing: history.length > 0 ? <Text style={s.cardCount}>{history.length}</Text> : undefined },
+    {
+      tint: '#5B6B73',
+      testID: 'history-card',
+      sub: historyOpen || historyQuery.isLoading ? undefined : historyQuery.error ? 'No se pudo cargar: despliégalo para ver por qué' : lastChange ? `Último: ${lastChange.changed_by_name || 'sin nombre'} · ${historyDate(lastChange.changed_at)}` : 'Sin cambios desde que se creó',
+      trailing: history.length > 0 ? <Text style={s.cardCount}>{history.length}</Text> : undefined,
+      toggle: { open: historyOpen, onPress: () => setHistoryOpen(v => !v) },
+    },
   );
 
   const sideBySide = width >= 1280;
@@ -934,7 +1040,7 @@ export default function OrderDetailScreen() {
         {header}
         {desktop ? (
           sideBySide ? (
-            // Ordenador ancho: progreso | seguimiento, productos como una factura, cliente | pedido y documentos, archivos | historial
+            // Ordenador ancho: progreso | seguimiento, productos como una factura, cliente | pedido y documentos, notas, archivos e historial
             <>
               <View style={[s.cols, { alignItems: 'stretch' }]}>
                 <View style={s.colMain}>{progress}</View>
@@ -945,10 +1051,9 @@ export default function OrderDetailScreen() {
                 <View style={s.colMain}>{client}</View>
                 <View style={s.colSide}>{orderInfo}</View>
               </View>
-              <View style={s.cols}>
-                <View style={s.colMain}>{filesCard}</View>
-                <View style={s.colSide}>{historyCard}</View>
-              </View>
+              {notesCard}
+              {filesCard}
+              {historyCard}
             </>
           ) : (
             <>
@@ -959,6 +1064,7 @@ export default function OrderDetailScreen() {
                 <View style={s.colHalf}>{orderInfo}</View>
                 <View style={s.colHalf}>{followUp}</View>
               </View>
+              {notesCard}
               {filesCard}
               {historyCard}
             </>
@@ -972,6 +1078,7 @@ export default function OrderDetailScreen() {
             {client}
             {followUp}
             {orderInfo}
+            {notesCard}
             {filesCard}
             {historyCard}
           </>
@@ -1137,7 +1244,11 @@ function makeStyles(c: ThemeColors) {
     card: { backgroundColor: c.surface, borderRadius: 22, overflow: 'hidden' },
     cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 },
     cardIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.brand },
-    cardTitle: { flex: 1, fontSize: 18, fontWeight: '800', color: c.text, letterSpacing: -0.3 },
+    cardTitleBox: { flex: 1, minWidth: 0 },
+    cardTitle: { fontSize: 18, fontWeight: '800', color: c.text, letterSpacing: -0.3 },
+    cardSub: { fontSize: 13, color: c.textSecondary, marginTop: 1 },
+    cardHeadClosed: { paddingBottom: 14 },
+    notesText: { fontSize: 15.5, lineHeight: 23, color: c.text, maxWidth: 920 },
     cardCount: { fontSize: 15, fontWeight: '700', color: c.textSecondary },
     trailRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 },
     cardBody: { paddingHorizontal: 16, paddingBottom: 16 },
@@ -1202,6 +1313,11 @@ function makeStyles(c: ThemeColors) {
     cNum: { width: 100, flexShrink: 0, textAlign: 'right', paddingLeft: 6 },
     noWrap: (Platform.OS === 'web' ? { whiteSpace: 'nowrap' } : {}) as object,
     cDto: { width: 56, textAlign: 'right' },
+    // importe con una línea pequeña debajo («dto. 7,5 %», «IVA 21 %») cuando no caben en columnas propias
+    cNumBox: { width: 100, flexShrink: 0, paddingLeft: 6, alignItems: 'flex-end' },
+    // pantallas justas: estado y fabricante debajo de la línea, alineados con «Equipo y referencia»
+    underRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 10, paddingLeft: 72, paddingRight: 16, paddingBottom: 12, marginTop: -4 },
+    underSup: { width: 252, maxWidth: '100%' },
     dim: { color: c.textTertiary },
     invoiceFoot: { flexDirection: 'row', gap: 32, padding: 16, paddingTop: 18, alignItems: 'flex-start' },
     invoiceShip: { flex: 1, minWidth: 0, gap: 6 },

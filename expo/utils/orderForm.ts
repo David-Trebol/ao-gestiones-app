@@ -15,6 +15,7 @@ export function orderToFormData(order: Order): OrderFormData {
     expected_date: order.expected_date ?? null,
     owner: order.owner ?? '',
     next_action: order.next_action ?? '',
+    notes: order.notes ?? '',
     items: (order.items ?? []).map(item => ({
       item_status: item.item_status,
       supplier_id: item.supplier_id,
@@ -40,5 +41,5 @@ export function orderToFormData(order: Order): OrderFormData {
 }
 
 /** Partes del editor a las que lleva cada «Editar» de la ficha (`/order-form?editOrderId=…&section=…`) */
-export const EDIT_SECTIONS = ['pedido', 'archivos', 'cliente', 'documentos', 'productos', 'envio', 'seguimiento'] as const;
+export const EDIT_SECTIONS = ['pedido', 'archivos', 'cliente', 'documentos', 'notas', 'productos', 'envio', 'seguimiento'] as const;
 export type EditSection = (typeof EDIT_SECTIONS)[number];

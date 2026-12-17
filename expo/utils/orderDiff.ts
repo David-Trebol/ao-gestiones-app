@@ -132,6 +132,9 @@ export function diffOrder(
   push('Seguimiento', 'Responsable', txt(before.owner), txt(after.owner));
   push('Seguimiento', 'Siguiente acción', txt(before.next_action), txt(after.next_action));
 
+  // Notas (si el formulario no las trae, no han cambiado)
+  push('Notas', 'Notas', txt(before.notes), txt(after.notes ?? before.notes));
+
   // Archivos
   const keep = new Set((after.documents ?? []).map(d => d.id));
   for (const d of before.documents ?? []) {

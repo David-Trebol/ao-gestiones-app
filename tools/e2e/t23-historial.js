@@ -19,6 +19,8 @@ const one = s => s.replace(/\s*\n\s*/g, ' | ');
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
     const wt = ms => p.waitForTimeout(ms);
     const o1 = () => mock.db.orders.find(o => o.id === 'o1');
+    // el historial de la ficha empieza plegado (17/12/2026): se despliega pulsando su cabecera
+    const openHistory = async () => { const t = p.getByTestId('history-card-toggle'); await t.scrollIntoViewIfNeeded(); if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click(); await wt(1200); };
     await p.goto(base + '/', { waitUntil: 'networkidle' }); await wt(1000);
     await p.getByTestId('login-username').fill('admin@ao-gestiones.test');
     await p.getByTestId('login-password').fill(PASSWORD);
@@ -36,7 +38,7 @@ const one = s => s.replace(/\s*\n\s*/g, ' | ');
 
     // 2. La ficha enseña quién, cuándo y qué cambió
     check(`[${tag}] al guardar vuelve a la ficha`, p.url().includes('/order-detail'), p.url());
-    await p.getByTestId('history-card').scrollIntoViewIfNeeded(); await wt(1500);
+    await openHistory();
     const e0 = await p.getByTestId('history-entry-0').innerText().catch(() => '');
     check(`[${tag}] historial: quién y cuándo`, /David/.test(e0) && /\d{2}\/\d{2}\/\d{4} · \d{2}:\d{2}/.test(e0), one(e0));
     check(`[${tag}] historial: qué cambió (antes → ahora)`, /Estado \| Entregado\s+→\s+Procesando/.test(one(e0)) && /Contacto \| María García\s+→\s+Pedro Ruiz/.test(one(e0)), one(e0));
@@ -54,7 +56,7 @@ const one = s => s.replace(/\s*\n\s*/g, ' | ');
     check(`[${tag}] … y el pedido se queda como está`, o1().status === 'processing' && o1().customer.contacto === 'Pedro Ruiz' && mock.db.order_history.length === 1 && p.url().includes('/order-detail'), p.url());
 
     // 4. Restaurar y guardar: resumen antes → ahora y vuelve a como estaba
-    await p.getByTestId('history-card').scrollIntoViewIfNeeded(); await wt(800);
+    await openHistory();
     await p.getByTestId('history-restore-0').click(); await wt(3000);
     await p.getByTestId('submit-order-btn').click(); await wt(1200);
     const rv = one(await p.getByTestId('changes-review').innerText());
@@ -62,7 +64,7 @@ const one = s => s.replace(/\s*\n\s*/g, ' | ');
     await p.getByTestId('changes-confirm').click(); await wt(3000);
     check(`[${tag}] el pedido vuelve a como estaba`, o1().status === 'delivered' && o1().customer.contacto === 'María García');
     check(`[${tag}] la restauración también queda en el historial (se puede deshacer)`, mock.db.order_history.length === 2);
-    await p.getByTestId('history-card').scrollIntoViewIfNeeded(); await wt(1500);
+    await openHistory();
     check(`[${tag}] la ficha enseña los dos cambios`, (await p.getByTestId('history-entry-1').count()) === 1 && /Procesando\s+→\s+Entregado/.test(one(await p.getByTestId('history-entry-0').innerText())));
     check(`[${tag}] sin errores de la página`, errs.length === 0, errs.join(' / '));
     await ctx.close();

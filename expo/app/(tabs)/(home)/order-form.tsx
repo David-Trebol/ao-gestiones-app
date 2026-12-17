@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter, Stack } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Building2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Euro, Eye, FileText, History, Lock, Package, Paperclip, Plus, Trash2, ScanLine, Truck, X } from 'lucide-react-native';
+import { Building2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Euro, Eye, FileText, History, Lock, Package, Paperclip, Plus, StickyNote, Trash2, ScanLine, Truck, X } from 'lucide-react-native';
 import SelectSheet from '@/components/SelectSheet';
 import { LightColors as StaticColors } from '@/constants/colors';
 import { PAGE_MAX, usePageLayout } from '@/components/Page';
@@ -218,6 +218,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
     expected_date: null,
     owner: '',
     next_action: '',
+    notes: '',
   });
   const refCode = useMemo(() => manufacturers.find(m => m.id === formData.manufacturer_id)?.code ?? '', [manufacturers, formData.manufacturer_id]);
   const refSuggestion = useMemo(() => nextManualRef(orders, refCode, editingOrder?.id), [orders, refCode, editingOrder?.id]);
@@ -814,6 +815,13 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
     </FormSection>
   );
 
+  // Notas: texto libre del pedido; el Buscador también busca aquí (p. ej. la referencia de otro pedido relacionado)
+  const notesSection = (
+    <FormSection anchor="notas" title="Notas" subtitle="Opcional · lo que haga falta saber del pedido. El Buscador también busca aquí: si apuntas la referencia de otro pedido, al buscarla salen los dos." icon={StickyNote}>
+      <FormField label="Notas del pedido" value={formData.notes ?? ''} onChangeText={v => setFormData(prev => ({ ...prev, notes: v }))} placeholder="Ej.: se sirve junto con el pedido ESP-2026-0012" multiline lines={5} testID="notes-input" />
+    </FormSection>
+  );
+
   // Ordenador ancho con archivos: el documento a la izquierda y el formulario a la derecha (como en el lector)
   const navWidth = width >= NAV_FULL_MIN ? NAV_WIDTH_FULL : width >= NAV_SIDE_MIN ? NAV_WIDTH_COMPACT : 0;
   const canSplit = Platform.OS === 'web' && width >= 1440 && !compact;
@@ -1369,6 +1377,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                   {filesSection}
                   {clienteSection}
                   {documentsSection}
+                  {notesSection}
                   {productosSection}
                   <FormSection
                     anchor="envio"
@@ -1543,6 +1552,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                   <FormField label="Siguiente acción" value={formData.next_action} onChangeText={v => setFormData(prev => ({ ...prev, next_action: v }))} placeholder="Ej.: confirmar fecha de envío con el fabricante" multiline={formData.next_action.length > 50} />
                 </FormSection>
                 {documentsSection}
+                {notesSection}
                 {resumenCard}
               </>
             );
@@ -1635,9 +1645,11 @@ interface FormFieldProps {
   bare?: boolean;
   /** Alineación del texto (los importes en tabla van a la derecha) */
   align?: 'left' | 'right' | 'center';
+  /** Líneas a la vista en un campo de varias líneas (3 si no se dice) */
+  lines?: number;
 }
 
-function FormField({ label, value, onChangeText, placeholder, keyboardType, multiline, testID, half, third, grid, required, error, hint, onFocus, onBlur, autoCapitalize, autoComplete, bare, align }: FormFieldProps) {
+function FormField({ label, value, onChangeText, placeholder, keyboardType, multiline, testID, half, third, grid, required, error, hint, onFocus, onBlur, autoCapitalize, autoComplete, bare, align, lines }: FormFieldProps) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   const borderColor = error ? colors.error : focused ? colors.primary : 'transparent';
@@ -1650,7 +1662,7 @@ function FormField({ label, value, onChangeText, placeholder, keyboardType, mult
         </Text>
       )}
       <TextInput
-        style={[formFieldStyles.input, { backgroundColor: colors.fill, borderColor, color: colors.text }, multiline && formFieldStyles.multiline, bare && formFieldStyles.bareInput, align && { textAlign: align }]}
+        style={[formFieldStyles.input, { backgroundColor: colors.fill, borderColor, color: colors.text }, multiline && formFieldStyles.multiline, multiline && !!lines && { minHeight: lines * 22 + 22 }, bare && formFieldStyles.bareInput, align && { textAlign: align }]}
         onFocus={() => {
           setFocused(true);
           onFocus?.();
@@ -1668,7 +1680,7 @@ function FormField({ label, value, onChangeText, placeholder, keyboardType, mult
         autoCapitalize={autoCapitalize}
         autoComplete={autoComplete}
         multiline={multiline}
-        numberOfLines={multiline ? 3 : 1}
+        numberOfLines={multiline ? lines ?? 3 : 1}
         testID={testID}
         accessibilityLabel={label}
         accessibilityHint={error || hint}

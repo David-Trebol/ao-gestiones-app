@@ -154,6 +154,8 @@ export interface Order {
   expected_date: string | null;
   owner: string;
   next_action: string;
+  /** Notas del pedido: texto libre informativo; el Buscador también busca aquí (los pedidos antiguos no tienen) */
+  notes?: string;
   /** Documentos guardados (proforma, factura, albarán…); lista vacía si no hay */
   /** Archivos guardados con el pedido (los pedidos antiguos no tienen) */
   documents?: OrderDocument[];
@@ -196,6 +198,8 @@ export interface OrderFormData {
   expected_date: string | null;
   owner: string;
   next_action: string;
+  /** Notas del pedido (si el formulario no las trae, al guardar no se tocan) */
+  notes?: string;
   /** Documentos ya guardados del pedido (los nuevos se suben al pulsar «Guardar») */
   documents?: OrderDocument[];
 }

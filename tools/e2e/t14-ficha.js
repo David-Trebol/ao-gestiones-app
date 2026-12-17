@@ -71,6 +71,10 @@ const inView = loc => loc.evaluate(e => { const r = e.getBoundingClientRect(); r
     await p.getByTestId('file-view-s:d1').click(); await wt(3000);
     check(`[${tag}] «Ver» abre el documento`, await p.getByTestId('doc-page-0').isVisible().catch(() => false));
     await p.getByTestId('file-viewer-close').click(); await wt(600);
+    // el historial empieza plegado (17/12/2026): la cabecera dice que no hay cambios y al pulsarla se despliega
+    const histHead = await p.getByTestId('history-card').innerText();
+    check(`[${tag}] historial plegado al abrir la ficha («Sin cambios desde que se creó»)`, (await p.getByTestId('history-card-toggle').getAttribute('aria-expanded')) === 'false' && /Sin cambios desde que se creó/.test(histHead) && !/Pedido creado el/.test(histHead), histHead.replace(/\s+/g, ' '));
+    await p.getByTestId('history-card-toggle').click(); await wt(700);
     const hist = await p.getByTestId('history-card').innerText();
     check(`[${tag}] historial: aún sin cambios y con la fecha de creación`, /Aún no hay cambios guardados/.test(hist) && /Pedido creado el/.test(hist));
 

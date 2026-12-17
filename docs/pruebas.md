@@ -30,6 +30,7 @@ PORT=8780 node e2e/t28-ocr-fotos.js          # lector con OCR en la propia app: 
 PORT=8780 node e2e/t29-volumen-archivos.js  # tiempo real por partes, ponerse al día (reconexión, carga, vuelta a la pestaña), carpetas de 50 en 50, archivos reducidos y sin caché
 N=1000,5000,10000 PERFILES=ordenador,movil FOCO=1 PORT=8780 node e2e/perf-volumen.js   # medición con miles de pedidos (OUT=archivo.json guarda los datos)
 PORT=8780 node e2e/t30-tanda1.js            # «Deshacer» al eliminar (aviso, recuperar, abrir, se cierra solo, ratón encima, ya recuperado), Ctrl + K / Cmd + K, versión en Ajustes, errores del servidor en español al crear un usuario y «volver» a la lista como estaba (EXPECT_SHA=<código> para exigir la versión publicada; tarda ~1 min por tamaño)
+PORT=8780 node e2e/t31-notas.js             # «Notas» del pedido: ficha (orden y bloque vacío), «Editar» → apartado del editor, resumen de cambios, historial plegado y desplegado, Buscador (la referencia de otro pedido saca los dos, también sin ceros) y «Duplicar» sin notas
 PORT=8780 node e2e/shots-auditoria.js        # capturas de la entrada y 14 pantallas en 7 tamaños + desbordes y errores (DARK=1 oscuro, ONLY=xs,movil)
 node e2e/shots-editor.js                     # capturas del editor en 7 tamaños (DARK=1 oscuro, NOFILE=1 sin archivo → tabla a ≥1680)
 node e2e/shots-dark.js 8780                  # capturas en modo oscuro; también shots-login.js y shots-carpetas.js

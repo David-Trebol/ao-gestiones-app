@@ -42,6 +42,7 @@ export async function exportOrdersToExcel(orders: Order[], manufacturers: Manufa
       'Fecha prevista': day(o.expected_date),
       Responsable: o.owner || '',
       'Siguiente acción': o.next_action || '',
+      Notas: o.notes || '',
       Empresa: c.nombre_empresa || '',
       Contacto: c.contacto || '',
       'Dpto.': c.departamento || '',

@@ -2,7 +2,7 @@
  * Buscador único (pedido por el propietario el 16/12/2026): una sola búsqueda que mira a la vez en
  * - pedidos, con todos sus campos: referencias, cliente, contacto, dpto., direcciones, CP y población, provincia, país,
  *   teléfonos, email, NIF, su nº de pedido, oferta/proforma, factura, recibo, condiciones, dirección de entrega,
- *   productos, fabricantes, envíos, responsable, siguiente acción, archivos, importe y fechas;
+ *   productos, fabricantes, envíos, responsable, siguiente acción, notas, archivos, importe y fechas;
  * - clientes (agrupados por empresa), productos, referencias de pedido (ESP, ONS…), fabricantes y años.
  *
  * Reglas: sin acentos ni mayúsculas; cada palabra tiene que salir en algún campo (da igual el orden);
@@ -230,6 +230,8 @@ function orderFields(o: Order, refs: Map<string, Manufacturer>, supNames: Map<st
     mk('País de entrega', c.entrega_pais, 2),
     mk('Responsable', o.owner, 3),
     mk('Siguiente acción', o.next_action, 2),
+    // Notas: texto libre; se busca también como referencia («va con el ESP-2026-12» sale al buscar «ESP-2026-0012»)
+    mk('Notas', o.notes, 4, { ref: true }),
     mk('Total', amount(o.total_with_vat), 1),
     mk('Fecha', ddmmyyyy(o.created_at), 1),
     mk('Fecha prevista', ddmmyyyy(o.expected_date), 1),

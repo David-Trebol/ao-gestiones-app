@@ -35,6 +35,7 @@ export function normalizeOrder(row: any): Order {
     expected_date: row.expected_date ?? null,
     owner: row.owner ?? '',
     next_action: row.next_action ?? '',
+    notes: row.notes ?? '',
     documents: Array.isArray(row.documents) ? row.documents : [],
   } as Order;
 }
@@ -433,6 +434,7 @@ export const [DataProvider, useData] = createContextHook(() => {
       expected_date: formData.expected_date || null,
       owner: (formData.owner ?? '').trim(),
       next_action: (formData.next_action ?? '').trim(),
+      notes: (formData.notes ?? '').trim(),
       documents: formData.documents ?? [],
       ...computeTotals(formData),
       created_at: now,
@@ -473,8 +475,9 @@ export const [DataProvider, useData] = createContextHook(() => {
       next_action: (formData.next_action ?? '').trim(),
       ...computeTotals(formData),
     };
-    // Los archivos solo se tocan si el formulario los trae (así nada antiguo los vacía por error)
+    // Los archivos y las notas solo se tocan si el formulario los trae (así nada antiguo los vacía por error)
     if (formData.documents) changes.documents = formData.documents;
+    if (formData.notes !== undefined) changes.notes = formData.notes.trim();
 
     // Si cambia el fabricante o el año, la referencia pasa a la serie correcta
     const seriesChanged = !existing || existing.manufacturer_id !== manufacturer.id || existing.year !== formData.year;
@@ -609,6 +612,8 @@ export const [DataProvider, useData] = createContextHook(() => {
       // Se mantiene el responsable; la fecha prevista y la siguiente acción son del pedido original
       expected_date: null,
       next_action: '',
+      // las notas también son del pedido original (p. ej. «va junto con el pedido X»)
+      notes: '',
       // los archivos (proforma, factura…) son del pedido original
       documents: [],
       created_at: now,
