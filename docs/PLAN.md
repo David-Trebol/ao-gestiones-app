@@ -203,6 +203,13 @@ Del plan de 47 mejoras de la auditoría (documento privado; los números 1.1, 2.
 - [ ] 5. Ordenador: envío, beneficio y lo que paga el cliente en dos columnas alineadas bajo los productos. Espera su decisión.
 - [ ] 6. Punto de miles en los importes (pregunta 3 de abajo).
 
+## Rediseño visual (pedido el 18/12/2026)
+
+Cambia la colocación, los tamaños, la letra y los colores; los textos, los datos y las funciones se quedan como están. Dirección elegida: grises neutros con azul solo en botones y enlaces (la marca solo en el logo), letra del sistema de Apple o Inter, fondo liso con tarjetas limpias y vidrio solo en barras flotantes, animaciones vistosas que respetan «reducir movimiento».
+- [x] 1. Maqueta navegable de la lista y la ficha con datos de ejemplo (página privada «Maqueta del rediseño» en Claude). Revisada con Codex y con el revisor de UX; probada en los 7 tamaños, claro, oscuro y con movimiento reducido. La app no se ha tocado.
+- [ ] 2. Visto bueno de la maqueta (o cambios que pida).
+- [ ] 3. Llevarlo a la app pantalla a pantalla (lista, ficha, formulario, resto), cada una publicada y comprobada en Vercel, y actualizar la skill `estilo-vidrio-ao`.
+
 ## Fase 4 · Propuestas de negocio (solo con aprobación)
 
 - [ ] Fichas de clientes reutilizables (hoy el cliente se copia en cada pedido).

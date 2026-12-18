@@ -158,6 +158,17 @@ Pidió una recomendación para la ficha. Se le propusieron seis mejoras, con cap
   - Codex revisó el cambio: 4 avisos ciertos, arreglados (una cifra que podía desbordar, el total que podía recortarse, el contraste de la fecha y los «·» que podían quedar sueltos).
 - Propuestas que esperan su decisión: menos botones «Editar», bloques vacíos más pequeños, totales cuadrados en el ordenador y punto de miles.
 
+## 18/12/2026 · Rediseño visual: dirección elegida
+
+Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin cambiar los textos ni las funciones, con un estilo moderno, funcional y profesional y animaciones «estilo Apple», usando skills, agentes y Codex. A cinco preguntas contestó «1-b 2-a 3-a 4-b 5-no tengo preferencia, segun esas indicaciones prueba»:
+- Color: grises neutros y azul solo en botones y enlaces; la marca, solo en el logo.
+- Letra: la del sistema de Apple en iPhone y Mac, e Inter en lo demás.
+- Fondo liso y tarjetas limpias; el vidrio, solo en las barras flotantes.
+- Animaciones vistosas, como las páginas de producto de Apple, respetando «reducir movimiento».
+- Sin web de referencia. Se mantienen el modo claro y el oscuro, y toda la información a la vista sin pulsar.
+- Hecho: maqueta navegable de la lista (las dos vistas) y de la ficha, con datos de ejemplo, en una página privada de Claude («Maqueta del rediseño»). Codex y el revisor de UX la revisaron; se corrigió lo cierto (por ejemplo, datos de las filas que faltaban y la tabla de ordenador desalineada). Probada a 320, 390, 844×390, 768, 1024, 1440 y 1920 px, en claro, en oscuro y con movimiento reducido. La app no se ha tocado.
+- Espera su visto bueno de la maqueta antes de pasarlo a la app, pantalla a pantalla.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |
@@ -180,6 +191,7 @@ Pidió una recomendación para la ficha. Se le propusieron seis mejoras, con cap
 | Mejoras de la auditoría | Por pasos: cada uno se publica y lo ve él antes de empezar el siguiente |
 | Estado del pedido | Lo dicen sus productos (Pendiente → Procesando → Enviado → Entregado, con «… parcialmente»); solo Cancelado se pone a mano. Decidido el 17/12/2026 |
 | Ficha en el móvil | Cabecera corta y productos a la vista al abrir; cada producto con «sin IVA» y sus cifras en dos líneas. Decidido el 18/12/2026 |
+| Rediseño visual | Grises neutros, azul en botones y enlaces, marca solo en el logo; letra del sistema de Apple o Inter; fondo liso y vidrio solo en barras flotantes; animaciones vistosas con «reducir movimiento». Sustituirá a Figtree y al «vidrio cálido» cuando apruebe la maqueta. Decidido el 18/12/2026 |
 
 ## Decisiones que siguen abiertas
 
