@@ -147,6 +147,17 @@ Explicó que un pedido no cabe en un solo estado: «cada producto es de su padre
   - Fuera los avisos «Todos los productos han salido, cambia el estado…», que ya no hacen falta.
 - No hecho (se propone si hace falta): cancelar un producto suelto (cambiaría importes) y que apuntar «Pedido» en el registro del fabricante pase el producto a Procesando solo.
 
+## 18/12/2026 · Aspecto de la ficha del pedido
+
+Pidió una recomendación para la ficha. Se le propusieron seis mejoras, con capturas: ver los productos al abrir en el móvil, productos más limpios, menos botones «Editar», bloques vacíos más pequeños, totales cuadrados en el ordenador y punto de miles. Eligió las dos primeras («Sí, la 1 y la 2»).
+- Hecho:
+  - Móvil y tablet (menos de 1024 px): la cabecera naranja deja la referencia, la fecha del pedido, el estado, el cliente con contacto, teléfono y email, y el total con su IVA al lado. La dirección, los nombres de los productos y «N productos · M uds» siguen en «Cliente», en «Productos» y en la cifra «Productos». En el móvil, las 4 cifras van más bajas.
+  - Móvil y tablet: «Productos» va justo debajo de las cifras y «Progreso del pedido» después. En un móvil de 390 × 844, al abrir se ve el primer producto con su estado y su importe; si el pedido está «… parcialmente», su nombre.
+  - La fecha del pedido (la misma que en la lista) sale debajo de la referencia en todos los tamaños.
+  - Cada producto: su importe dice «sin IVA», con el importe con IVA debajo. Las siete cifras sueltas pasan a dos líneas («2 × 456,00 € neto · dto. 5 % · IVA 21 %» y «Coste … · Beneficio …»). Sin fabricante y sin nada apuntado, una sola línea «Sin fabricante», también en la tabla de ordenador.
+  - Codex revisó el cambio: 4 avisos ciertos, arreglados (una cifra que podía desbordar, el total que podía recortarse, el contraste de la fecha y los «·» que podían quedar sueltos).
+- Propuestas que esperan su decisión: menos botones «Editar», bloques vacíos más pequeños, totales cuadrados en el ordenador y punto de miles.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |
@@ -168,6 +179,7 @@ Explicó que un pedido no cabe en un solo estado: «cada producto es de su padre
 | Proyecto TaskFlow | Pausado para dejar sitio a AO Gestiones (plan gratis: 2 activos) |
 | Mejoras de la auditoría | Por pasos: cada uno se publica y lo ve él antes de empezar el siguiente |
 | Estado del pedido | Lo dicen sus productos (Pendiente → Procesando → Enviado → Entregado, con «… parcialmente»); solo Cancelado se pone a mano. Decidido el 17/12/2026 |
+| Ficha en el móvil | Cabecera corta y productos a la vista al abrir; cada producto con «sin IVA» y sus cifras en dos líneas. Decidido el 18/12/2026 |
 
 ## Decisiones que siguen abiertas
 

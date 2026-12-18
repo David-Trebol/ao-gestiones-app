@@ -35,6 +35,13 @@ const STEPS: OrderStatus[] = ['pending', 'processing', 'shipped', 'delivered'];
 /** Porcentaje escrito como «21 %» o «10,5 %» */
 const pctLabel = (r: number) => `${String(r).replace('.', ',')} %`;
 
+/** Espacios que no parten la línea: así una cifra («456,00 €», «IVA 21 %») nunca queda partida en dos */
+const nb = (t: string) => t.replace(/ /g, ' ');
+/** Separador «·» pegado a lo de antes: si la línea se parte, el punto queda al final y nunca suelto al principio */
+const SEP = ' · ';
+/** Texto suave sobre el naranja de la cabecera con contraste suficiente (≥ 4,5:1) */
+const HERO_SOFT_TEXT = 'rgba(0, 42, 57, 0.86)';
+
 /** Tipos de IVA distintos de unas líneas, de mayor a menor */
 function vatRates(lines: { vat_percentage: number }[]): number[] {
   return [...new Set(lines.map(l => Number(l.vat_percentage) || 0))].sort((a, b) => b - a);
@@ -212,6 +219,10 @@ export default function OrderDetailScreen() {
   const mobileTiles = width < 760 || (tilesW > 0 && tilesW < 4 * 180 + 3 * 12);
   const narrow = width < 420;
   const tiny = width < 360; // móviles de 320 px: textos un punto más pequeños para que no se corten
+  // Móvil y tablet: cabecera corta (sin dirección, sin productos y sin «N productos · M uds», que salen justo debajo)
+  // para que los productos se vean al abrir la ficha (pedido por el propietario el 18/12/2026)
+  const compactHero = !desktop;
+  const phone = width < 600; // móvil en vertical: cifras clave más bajas
   const phones = [c.telefono_1, c.telefono_2].filter(v => !!v?.trim());
   const cityLine = [c.codigo_postal, c.provincia].filter(Boolean).join(' ');
   const addressLines = [c.direccion_1, c.direccion_2, cityLine, c.pais].filter(v => !!v?.trim());
@@ -284,12 +295,25 @@ export default function OrderDetailScreen() {
     </View>
   );
 
+  /** «Editar pedido» de la cabecera (en móvil, a la derecha del total; baja a su línea si no cabe) */
+  const editOrderBtn = (
+    <Pressable
+      onPress={() => goEdit()}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.btn, !desktop && { marginLeft: 'auto' }, { backgroundColor: hovered ? '#013A4F' : colors.onPrimary, opacity: pressed ? 0.85 : 1 }]}
+      accessibilityRole="button"
+      testID="edit-order-btn"
+    >
+      <Pencil size={16} color="#FFFFFF" />
+      <Text style={[s.btnText, { color: '#FFFFFF' }]}>{narrow ? 'Editar' : 'Editar pedido'}</Text>
+    </Pressable>
+  );
+
   let tileN = 0;
-  const tile = (Icon: typeof Euro, tint: string, label: string, value: string, sub: string, valueColor?: string) => (
-    <View style={[s.tile, panel(colors, isDark), mobileTiles && s.tileHalf, enter(++tileN, 'pop', { base: 120, step: 70 })]} testID={`kpi-${label}`} {...fx('lift')}>
-      <View style={s.tileHead}>
-        <View style={[s.tileIcon, { backgroundColor: tint }]}><Icon size={15} color="#FFFFFF" strokeWidth={2.4} /></View>
-        <Text style={[s.tileLabel, tiny && { fontSize: 12 }]} numberOfLines={mobileTiles ? 2 : 1}>{label}</Text>
+  const tile =(Icon: typeof Euro, tint: string, label: string, value: string, sub: string, valueColor?: string) => (
+    <View style={[s.tile, panel(colors, isDark), mobileTiles && s.tileHalf, phone && s.tilePhone, enter(++tileN, 'pop', { base: 120, step: 70 })]} testID={`kpi-${label}`} {...fx('lift')}>
+      <View style={[s.tileHead, phone && { marginBottom: 2 }]}>
+        <View style={[s.tileIcon, phone && s.tileIconPhone, { backgroundColor: tint }]}><Icon size={phone ? 13 : 15} color="#FFFFFF" strokeWidth={2.4} /></View>
+        <Text style={[s.tileLabel, (tiny || phone) && { fontSize: 12 }]} numberOfLines={mobileTiles ? 2 : 1}>{label}</Text>
       </View>
       <Text style={[s.tileValue, mobileTiles && { fontSize: value.length > 12 ? 16 : 19, letterSpacing: -0.3 }, valueColor ? { color: valueColor } : null]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
       <Text style={[s.tileSub, tiny && { fontSize: 11 }]} numberOfLines={1}>{sub}</Text>
@@ -322,7 +346,20 @@ export default function OrderDetailScreen() {
     const payPend = isPaymentPending(item);
     const has = !!item.supplier_name;
     const lastDone = [...SUPPLIER_STEPS].reverse().find(t => st[t]);
-    const tone = payPend ? SUPPLIER_EVENT_TINT.payment_pending : lastDone ? SUPPLIER_EVENT_TINT[lastDone] : has ? SUPPLIER_PENDING_TINT : null;
+    // Sin fabricante y sin nada apuntado: una sola línea (antes, un recuadro con tres casillas vacías «—»)
+    if (!has && !lastDone && !payPend) {
+      return (
+        <View style={s.supNone} testID={`item-supbox-${i}`}>
+          <View style={s.supNoneHead} accessibilityLabel="Sin fabricante" testID={`item-supplier-${i}`}>
+            <View style={[s.supIcon, s.supIconSm, { backgroundColor: colors.border }]}>
+              <Factory size={12} color="#FFFFFF" strokeWidth={2.4} />
+            </View>
+            <Text style={s.supNoneText} numberOfLines={1}>Sin fabricante</Text>
+          </View>
+        </View>
+      );
+    }
+    const tone =payPend ? SUPPLIER_EVENT_TINT.payment_pending : lastDone ? SUPPLIER_EVENT_TINT[lastDone] : has ? SUPPLIER_PENDING_TINT : null;
     return (
       <View
         style={[s.supBox, tone ? { borderColor: tone + '59', backgroundColor: tone + (isDark ? '1F' : '12') } : { borderColor: colors.border, backgroundColor: colors.fill }]}
@@ -392,7 +429,7 @@ export default function OrderDetailScreen() {
       </View>
 
       {/* Cabecera protagonista (la única tarjeta naranja): lo primero que se busca de un pedido, como en el Excel */}
-      <View style={[s.heroCard, heroFill(colors), enter(0, 'pop')]}>
+      <View style={[s.heroCard, heroFill(colors), phone && { padding: 18, gap: 12 }, enter(0, 'pop')]} testID="hero-card">
         <View style={sheen(500)} pointerEvents="none" />
         <View style={s.heroMain}>
           <View style={s.heroTopRow}>
@@ -404,6 +441,13 @@ export default function OrderDetailScreen() {
                 </Text>
                 {orderRef(order).manual && <Text style={s.refYear} testID="hero-ref-year">({order.year})</Text>}
               </View>
+              {/* fecha del pedido (la misma que en la lista), debajo de la referencia: así el estado cabe al lado en el móvil */}
+              {!!order.created_at && (
+                <View style={s.refDate} accessibilityLabel={`Fecha del pedido: ${formatDate(order.created_at)}`} testID="hero-date">
+                  <CalendarDays size={13} color={HERO_SOFT_TEXT} strokeWidth={2.4} />
+                  <Text style={s.refDateText}>{formatDate(order.created_at)}</Text>
+                </View>
+              )}
             </View>
             {!desktop && statusBadge}
           </View>
@@ -411,8 +455,8 @@ export default function OrderDetailScreen() {
             {c.nombre_empresa || 'Sin nombre de empresa'}
           </Text>
           {!!person && <Text style={s.heroLine} numberOfLines={1}>{person}</Text>}
-          <View style={s.heroFacts}>
-            {!!addr && (
+          <View style={[s.heroFacts, phone && { marginTop: 6, rowGap: 4 }]}>
+            {!!addr && !compactHero && (
               <View style={s.heroFact}>
                 <MapPin size={15} color={colors.onPrimary} />
                 <Text style={s.heroFactText} numberOfLines={2}>{addr}</Text>
@@ -431,7 +475,7 @@ export default function OrderDetailScreen() {
               </Pressable>
             )}
           </View>
-          {it.names.length > 0 && (
+          {it.names.length > 0 && !compactHero && (
             <View style={s.heroItems}>
               {order.items.filter(x => !!x.product_name?.trim() || Number(x.quantity) > 0).slice(0, 3).map((x, k) => (
                 <View key={k} style={[s.heroItem, enter(k, 'pop', { base: 260, step: 70 })]}>
@@ -447,32 +491,44 @@ export default function OrderDetailScreen() {
             </View>
           )}
         </View>
-        {/* En móvil el total va solo en su línea (a todo el ancho, para que no se corte) y debajo IVA, productos y «Editar» */}
-        <View style={[s.heroSide, desktop ? { alignItems: 'flex-end' } : { width: '100%' }]}>
-          {desktop && <View style={{ marginBottom: 6 }}>{statusBadge}</View>}
-          <View style={desktop ? undefined : { width: '100%' }}>
-            <Text style={[s.heroCaption, desktop && { textAlign: 'right' }]}>{noVat ? 'Total' : 'Total con IVA'}</Text>
-            <Text style={[s.total, desktop && { textAlign: 'right' }, narrow && { fontSize: 30 }]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Total ${formatCurrency(order.total_with_vat)}`}>
-              {formatCurrency(totalShown)}
-            </Text>
-          </View>
-          <View style={desktop ? s.heroSideEnd : s.heroSideRow}>
-            <View style={[{ flexShrink: 1, minWidth: 0 }, desktop && { alignItems: 'flex-end' }]}>
-              <View style={[s.vatPill, desktop && { alignSelf: 'flex-end' }]} testID="vat-badge">
-                <Text style={s.vatPillText} numberOfLines={2}>{vat}</Text>
+        {/* Ordenador: estado, total, IVA, productos y «Editar» a la derecha.
+            Móvil y tablet: «Total» con su IVA al lado y debajo el importe con «Editar» (si no caben juntos, «Editar» baja a su línea y el total nunca se corta) */}
+        <View style={[s.heroSide, desktop ? { alignItems: 'flex-end' } : { width: '100%', gap: 4 }]}>
+          {desktop ? (
+            <>
+              <View style={{ marginBottom: 6 }}>{statusBadge}</View>
+              <View>
+                <Text style={[s.heroCaption, { textAlign: 'right' }]}>{noVat ? 'Total' : 'Total con IVA'}</Text>
+                <Text style={[s.total, { textAlign: 'right' }]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Total ${formatCurrency(order.total_with_vat)}`}>
+                  {formatCurrency(totalShown)}
+                </Text>
               </View>
-              <Text style={[s.heroLine, { marginTop: 4 }, desktop && { textAlign: 'right' }]}>{it.label}</Text>
-            </View>
-            <Pressable
-              onPress={() => goEdit()}
-              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.btn, { backgroundColor: hovered ? '#013A4F' : colors.onPrimary, opacity: pressed ? 0.85 : 1 }]}
-              accessibilityRole="button"
-              testID="edit-order-btn"
-            >
-              <Pencil size={16} color="#FFFFFF" />
-              <Text style={[s.btnText, { color: '#FFFFFF' }]}>{narrow ? 'Editar' : 'Editar pedido'}</Text>
-            </Pressable>
-          </View>
+              <View style={s.heroSideEnd}>
+                <View style={{ flexShrink: 1, minWidth: 0, alignItems: 'flex-end' }}>
+                  <View style={[s.vatPill, { alignSelf: 'flex-end' }]} testID="vat-badge">
+                    <Text style={s.vatPillText} numberOfLines={2}>{vat}</Text>
+                  </View>
+                  <Text style={[s.heroLine, { marginTop: 4, textAlign: 'right' }]}>{it.label}</Text>
+                </View>
+                {editOrderBtn}
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={s.totalHead}>
+                <Text style={s.heroCaption}>Total</Text>
+                <View style={[s.vatPill, { marginTop: 0 }]} testID="vat-badge">
+                  <Text style={s.vatPillText} numberOfLines={2}>{vat}</Text>
+                </View>
+              </View>
+              <View style={s.totalLine}>
+                <Text style={[s.total, narrow && { fontSize: 30 }, { flexShrink: 1, maxWidth: '100%' }]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Total ${formatCurrency(order.total_with_vat)}`}>
+                  {formatCurrency(totalShown)}
+                </Text>
+                {editOrderBtn}
+              </View>
+            </>
+          )}
         </View>
       </View>
 
@@ -775,9 +831,40 @@ export default function OrderDetailScreen() {
             <View style={s.qtyPill}><Text style={s.qtyPillText}>{x.quantity}×</Text></View>
             <Text style={s.itemName} selectable>{x.product_name || 'Sin nombre'}</Text>
           </View>
-          <View style={s.itemMid}>
+          <View style={[s.itemMid, { flexWrap: 'wrap' }]}>
             {itemChip(i, x)}
-            <Text style={s.itemTotal}>{formatCurrency(x.valor_sin_iva)}</Text>
+            {/* el importe de la línea es sin IVA (el total de arriba es con IVA): se dice al lado, y debajo va con IVA */}
+            <View style={s.itemAmounts}>
+              <Text style={s.itemTotal} testID={`item-total-${i}`}>
+                {formatCurrency(x.valor_sin_iva)}
+                <Text style={s.itemTotalTag}> sin IVA</Text>
+              </Text>
+              <Text style={s.itemWithVat}>{`${formatCurrency(x.valor_con_iva)} con IVA`}</Text>
+            </View>
+          </View>
+          {/* Cifras en dos líneas (antes, siete sueltas): precio neto, descuento e IVA; coste y beneficio. Solo se parten entre «·». */}
+          <View style={s.figs} testID={`item-figs-${i}`}>
+            <Text style={s.figLine}>
+              <Text style={s.figNum}>{nb(`${x.quantity} × ${formatCurrency(x.pvp_neto_sin_iva)}`)}</Text>
+              {' neto'}
+              {!!x.descuento_porcentaje && (
+                <>
+                  {`${SEP}dto. `}
+                  <Text style={s.figNum}>{nb(pctLabel(x.descuento_porcentaje))}</Text>
+                </>
+              )}
+              {`${SEP}IVA `}
+              <Text style={s.figNum}>{nb(pctLabel(x.vat_percentage))}</Text>
+            </Text>
+            {x.costo_unitario > 0 && (
+              <Text style={s.figLine}>
+                {'Coste '}
+                <Text style={s.figNum}>{nb(formatCurrency(x.costo_unitario * x.quantity))}</Text>
+                {x.quantity !== 1 ? ` ${nb(`(${formatCurrency(x.costo_unitario)} ud.)`)}` : ''}
+                {`${SEP}Beneficio `}
+                <Text style={[s.figNum, { color: x.beneficio_bruto >= 0 ? colors.success : colors.error }]}>{nb(formatCurrency(x.beneficio_bruto))}</Text>
+              </Text>
+            )}
           </View>
           <View style={s.supRow}>{supplierBlock(i, x)}</View>
           {(x.supplier_log?.length ?? 0) > 0 && (
@@ -786,15 +873,6 @@ export default function OrderDetailScreen() {
               {logEntries(i, x)}
             </View>
           )}
-          <View style={s.metrics}>
-            {metric('Neto ud.', formatCurrency(x.pvp_neto_sin_iva))}
-            {!!x.descuento_porcentaje && metric('Dto.', pctLabel(x.descuento_porcentaje))}
-            {metric('IVA', pctLabel(x.vat_percentage))}
-            {metric('Con IVA', formatCurrency(x.valor_con_iva))}
-            {x.costo_unitario > 0 && metric('Coste', formatCurrency(x.costo_unitario * x.quantity))}
-            {x.costo_unitario > 0 && x.quantity !== 1 && metric('Coste ud.', formatCurrency(x.costo_unitario))}
-            {x.costo_unitario > 0 && metric('Beneficio', formatCurrency(x.beneficio_bruto), x.beneficio_bruto >= 0 ? colors.success : colors.error)}
-          </View>
         </View>
       ))}
     </View>,
@@ -1081,8 +1159,9 @@ export default function OrderDetailScreen() {
           )
         ) : (
           <>
-            {progress}
+            {/* Móvil y tablet: los productos justo debajo de la cabecera, para verlos al abrir la ficha; el progreso, después */}
             {products}
+            {progress}
             {shipping}
             {finance}
             {client}
@@ -1183,6 +1262,8 @@ function makeStyles(c: ThemeColors) {
     heroCaption: { fontSize: 13, fontWeight: '700', color: 'rgba(0, 42, 57, 0.72)' },
     ref: { fontSize: 20, lineHeight: 25, fontWeight: '800', color: c.onPrimary, letterSpacing: 0.2, fontVariant: ['tabular-nums'] },
     refLine: { flexDirection: 'row', alignItems: 'baseline', gap: 6, minWidth: 0 },
+    refDate: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+    refDateText: { fontSize: 13.5, fontWeight: '600', color: HERO_SOFT_TEXT, fontVariant: ['tabular-nums'] },
     refYear: { fontSize: 15, fontWeight: '600', color: c.onPrimary, opacity: 0.82, fontVariant: ['tabular-nums'] },
     // la flecha va dentro de la misma píldora que el estado, sobre un vidrio claro para que se lea encima del naranja
     // estado del pedido (solo se ve): píldora clara que se lee bien encima del naranja
@@ -1234,13 +1315,16 @@ function makeStyles(c: ThemeColors) {
     heroItems: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
     heroItem: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(255,255,255,0.42)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '100%' },
     heroItemText: { fontSize: 13.5, fontWeight: '600', color: c.onPrimary, flexShrink: 1 },
-    heroSideRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', width: '100%', gap: 12 },
+    totalHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
+    totalLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, width: '100%' },
     heroSideEnd: { alignItems: 'flex-end', gap: 10 },
     total: { fontSize: 40, fontWeight: '800', color: c.onPrimary, letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
     // cifras clave
     tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     tile: { flexGrow: 1, flexBasis: 0, minWidth: 180, borderRadius: 20, padding: 16, gap: 4 },
     tileHalf: { flexBasis: '45%' as unknown as number, minWidth: 0 },
+    tilePhone: { padding: 10, paddingHorizontal: 12, gap: 2, borderRadius: 18 },
+    tileIconPhone: { width: 22, height: 22, borderRadius: 7 },
     tileHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
     tileIcon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
     tileLabel: { fontSize: 13.5, fontWeight: '700', color: c.textSecondary, flexShrink: 1 },
@@ -1295,7 +1379,7 @@ function makeStyles(c: ThemeColors) {
     cName: { flex: 1, minWidth: 170 },
     cSup: { width: 262, flexShrink: 0, paddingRight: 10 },
     cStack: { width: 206, paddingRight: 8 },
-    supRow: { marginTop: 10 },
+    supRow: { marginTop: 2 },
     // registro con el fabricante, a la vista
     logList: { gap: 6 },
     logTitle: { fontSize: 12.5, fontWeight: '700', color: c.textSecondary },
@@ -1313,6 +1397,10 @@ function makeStyles(c: ThemeColors) {
     supBox: { borderWidth: 1, borderRadius: 14, padding: 6, gap: 6, alignSelf: 'stretch' },
     supHead: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 30, paddingHorizontal: 2, borderRadius: 9 },
     supIcon: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+    supIconSm: { width: 20, height: 20, borderRadius: 6 },
+    supNone: { alignSelf: 'flex-start', maxWidth: '100%' },
+    supNoneHead: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 24 },
+    supNoneText: { fontSize: 13.5, fontWeight: '600', color: c.textSecondary, flexShrink: 1 },
     supName: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '800', letterSpacing: -0.2, color: c.text },
     supSteps: { flexDirection: 'row', gap: 4, borderRadius: 9 },
     supStep: { flex: 1, minWidth: 0, minHeight: 36, paddingHorizontal: 4, paddingVertical: 3, borderRadius: 8, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
@@ -1351,6 +1439,12 @@ function makeStyles(c: ThemeColors) {
     cState: { width: 140, flexShrink: 0 },
     itemName: { flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: '600', color: c.text, lineHeight: 21 },
     itemTotal: { fontSize: 17, fontWeight: '800', color: c.text, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
+    itemAmounts: { alignItems: 'flex-end', marginLeft: 'auto' },
+    itemTotalTag: { fontSize: 12.5, fontWeight: '600', color: c.textSecondary, letterSpacing: 0 },
+    itemWithVat: { fontSize: 12.5, fontWeight: '600', color: c.textSecondary, fontVariant: ['tabular-nums'] },
+    figs: { gap: 3 },
+    figLine: { fontSize: 13, lineHeight: 19, fontWeight: '600', color: c.textSecondary },
+    figNum: { fontWeight: '700', color: c.text, fontVariant: ['tabular-nums'] },
     muted: { fontSize: 13, color: c.textSecondary, lineHeight: 18 },
     profitBox: { marginTop: 18, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider, maxWidth: 420 },
     finSection: { fontSize: 12, fontWeight: '700', color: c.textSecondary, textTransform: 'uppercase', letterSpacing: 0.4, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 6 },

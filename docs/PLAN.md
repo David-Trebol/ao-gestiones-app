@@ -71,7 +71,7 @@ Pedido del propietario: más color y aprovechar el ancho; que la referencia y lo
 ## Fase 2 · Pantalla por pantalla
 
 - [x] Pedidos: contadores compactos que filtran, aviso de atención en una línea que filtra la lista (con «Ver retrasados»), la lista visible desde la primera pantalla, tabla desde 1.100 px y tarjetas en 1 o 2 columnas.
-- [ ] Ficha: cabecera compacta (referencia, estado, total y acciones en dos líneas); en móvil los productos deben verse en la primera pantalla.
+- [x] Ficha: cabecera compacta; en móvil los productos deben verse en la primera pantalla. Hecho el 18/12/2026 (ver «Aspecto de la ficha del pedido»).
 - [x] Formulario: fabricante en un selector con buscador (`SelectSheet searchable`, sin acentos); «Leer documento» en la barra superior; un solo botón de guardar.
 - [x] Formulario: en móvil, «Seguimiento» y «Documentos y condiciones» se pliegan en una línea si están vacías (se abren solas si tienen datos).
 - [x] Formulario en horizontal (alto < 500 px): una sola barra arriba con Cancelar, título con el total (o los datos que faltan) y Guardar; sin barra inferior. Pasa de ~270 a ~340 px útiles.
@@ -193,7 +193,15 @@ Del plan de 47 mejoras de la auditoría (documento privado; los números 1.1, 2.
 ## Estado del pedido por productos (aprobado el 17/12/2026)
 
 - [x] «Cada producto manda y el pedido lo resume»: estado calculado con «… parcialmente», Cancelado a mano, pedidos de antes sin cambios (`utils/orderStatus.ts`). Pruebas: `unit/orderStatus.test.ts`, `unit/analytics.test.ts`, `e2e/t34-estado-por-productos.js` y `e2e/t16-estado-productos.js`.
-- [ ] Siguiente, cuando él diga qué no le encaja: aspecto de la ficha del pedido.
+
+## Aspecto de la ficha del pedido (18/12/2026)
+
+- [x] 1. Móvil y tablet: cabecera corta (referencia, fecha, estado, cliente, teléfono, email y total con su IVA), cifras más bajas en el móvil y «Productos» antes que «Progreso del pedido»: al abrir se ven los productos. La fecha va debajo de la referencia en todos los tamaños.
+- [x] 2. Productos más limpios: importe «sin IVA» con el importe con IVA debajo, cifras en dos líneas y «Sin fabricante» en una línea. Prueba: `e2e/t35-ficha-movil.js`.
+- [ ] 3. Menos botones «Editar» naranjas (9 en la ficha): un lápiz discreto en cada bloque. Espera su decisión.
+- [ ] 4. Bloques vacíos («Seguimiento», «Notas», «Archivos») en una línea corta. Espera su decisión.
+- [ ] 5. Ordenador: envío, beneficio y lo que paga el cliente en dos columnas alineadas bajo los productos. Espera su decisión.
+- [ ] 6. Punto de miles en los importes (pregunta 3 de abajo).
 
 ## Fase 4 · Propuestas de negocio (solo con aprobación)
 
