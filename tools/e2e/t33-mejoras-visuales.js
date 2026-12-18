@@ -118,7 +118,7 @@ const cut = (p, sel) => p.evaluate(s => Array.from(document.querySelectorAll(s +
     await p.evaluate(() => localStorage.setItem('@ao_theme_mode', 'dark'));
     await p.reload({ waitUntil: 'networkidle' }); await wait(1800);
     const col = await p.evaluate(() => Array.from(document.querySelectorAll('[data-testid="status-strip"] div[dir="auto"]')).map(x => getComputedStyle(x).color));
-    check('[oscuro] los textos secundarios usan el gris nuevo (#B3C5CE)', col.includes('rgb(179, 197, 206)'), [...new Set(col)].join(' | '));
+    check('[oscuro] los textos secundarios usan el gris nuevo (#A1A1A6, rediseño del 18/12/2026)', col.includes('rgb(161, 161, 166)'), [...new Set(col)].join(' | '));
     await b.close();
   }
 

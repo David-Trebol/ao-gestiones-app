@@ -46,7 +46,7 @@ export function itemTone(st: ItemStatus | undefined, c: ThemeColors, isDark: boo
     case 'pending':
       return { text: c.statusProcessingText, bg: c.statusProcessingBg, border: isDark ? 'rgba(255,204,0,0.38)' : 'rgba(230,180,0,0.55)', dot: isDark ? '#FFCC00' : '#F2B705', row: isDark ? 'rgba(255,204,0,0.07)' : 'rgba(255,204,0,0.09)' };
     default:
-      return { text: c.textSecondary, bg: c.fill, border: c.border, dot: isDark ? 'rgba(255,255,255,0.35)' : 'rgba(0,42,57,0.28)', row: 'transparent' };
+      return { text: c.textSecondary, bg: c.fill, border: c.border, dot: isDark ? '#636366' : '#AEAEB2', row: 'transparent' };
   }
 }
 

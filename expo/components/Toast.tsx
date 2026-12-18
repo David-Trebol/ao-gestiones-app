@@ -111,7 +111,7 @@ export default function ToastHost() {
   const navWidth = width >= NAV_FULL_MIN ? NAV_WIDTH_FULL : side ? NAV_WIDTH_COMPACT : 0;
   // en el móvil, justo encima de la barra inferior flotante (64 px de barra + su margen)
   const bottom = side ? 24 : 64 + Math.max(insets.bottom, 12) + 12;
-  const bg = isDark ? colors.surfaceElevated : '#002A39';
+  const bg = isDark ? colors.surfaceElevated : '#1D1D1F';
   const fg = isDark ? colors.text : '#FFFFFF';
   const web = Platform.OS === 'web';
 
@@ -184,5 +184,5 @@ const styles = StyleSheet.create({
   message: { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: '500', letterSpacing: -0.15 },
   // naranja de la marca sobre azul petróleo: 6,3:1
   action: { minHeight: 44, minWidth: 44, paddingHorizontal: 14, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  actionText: { fontSize: 15, fontWeight: '700', color: '#FF8718', letterSpacing: -0.1 },
+  actionText: { fontSize: 15, fontWeight: '700', color: '#2997FF', letterSpacing: -0.1 },
 });

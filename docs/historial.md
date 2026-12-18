@@ -167,7 +167,9 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
 - Animaciones vistosas, como las páginas de producto de Apple, respetando «reducir movimiento».
 - Sin web de referencia. Se mantienen el modo claro y el oscuro, y toda la información a la vista sin pulsar.
 - Hecho: maqueta navegable de la lista (las dos vistas) y de la ficha, con datos de ejemplo, en una página privada de Claude («Maqueta del rediseño»). Codex y el revisor de UX la revisaron; se corrigió lo cierto (por ejemplo, datos de las filas que faltaban y la tabla de ordenador desalineada). Probada a 320, 390, 844×390, 768, 1024, 1440 y 1920 px, en claro, en oscuro y con movimiento reducido. La app no se ha tocado.
-- Espera su visto bueno de la maqueta antes de pasarlo a la app, pantalla a pantalla.
+- Dio el visto bueno («Sí, empieza»). Primer paso en la app: letra, colores y fondo nuevos en toda la app, y navegación, píldoras de estado y lista de pedidos como en la maqueta. Las demás pantallas solo cambian de color y se recolocan en los pasos siguientes (ficha, formulario y resto).
+- Revisado por un agente revisor de código y por el revisor de UX (Codex se quedó sin cupo ese día). Se arregló lo cierto: azul de la pestaña activa en oscuro, contador elegido con contraste suficiente, gris secundario #636366, «reducir movimiento» sin retrasos, botones de sección de 44 px, columnas fijas en las carpetas y vidrio algo más opaco. El carril de la tableta tiene un tamaño intermedio con nombres para el móvil girado (844 × 390).
+- Medidas que se mantienen de la auditoría: en 390 × 844 el primer pedido se ve sin bajar, «Procesando» y «Referencias» se leen enteros (nombres de pestaña a 11 px en 390 y a 10,5 en 375; solo iconos en 360 y 320) y los cinco estados van en fila desde 360 px (tres y dos en 320).
 
 ## Decisiones ya tomadas (no volver a preguntar)
 
@@ -183,15 +185,15 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
 | Edición simultánea | Bloqueo: un pedido lo edita una persona a la vez |
 | Copia automática | A Google Drive, con un correo de aviso cada semana (resultado, sin datos de clientes). No por correo con la copia adjunta: los archivos no caben y es menos seguro. Confirmado el 17/12/2026 |
 | Inactividad | Se cierra la sesión tras 8 horas sin usar la app |
-| Marca | Alpha Omega (azul petróleo, naranja, azul acero, Figtree) |
-| Estilo | «Vidrio cálido» según `.claude/skills/estilo-vidrio-ao` |
+| Marca | Alpha Omega: el logo y el nombre. Desde el rediseño del 18/12/2026 la app usa grises neutros y azul |
+| Estilo | El del rediseño del 18/12/2026, descrito en `.claude/skills/estilo-vidrio-ao` |
 | Seguimiento | Fecha prevista, responsable, siguiente acción, aviso de retraso |
 | Palabra «Referencia» | Se deja como está |
 | Proyecto TaskFlow | Pausado para dejar sitio a AO Gestiones (plan gratis: 2 activos) |
 | Mejoras de la auditoría | Por pasos: cada uno se publica y lo ve él antes de empezar el siguiente |
 | Estado del pedido | Lo dicen sus productos (Pendiente → Procesando → Enviado → Entregado, con «… parcialmente»); solo Cancelado se pone a mano. Decidido el 17/12/2026 |
 | Ficha en el móvil | Cabecera corta y productos a la vista al abrir; cada producto con «sin IVA» y sus cifras en dos líneas. Decidido el 18/12/2026 |
-| Rediseño visual | Grises neutros, azul en botones y enlaces, marca solo en el logo; letra del sistema de Apple o Inter; fondo liso y vidrio solo en barras flotantes; animaciones vistosas con «reducir movimiento». Sustituirá a Figtree y al «vidrio cálido» cuando apruebe la maqueta. Decidido el 18/12/2026 |
+| Rediseño visual | Grises neutros, azul en botones y enlaces, marca solo en el logo; letra del sistema de Apple o Inter; fondo liso y vidrio solo en barras flotantes; animaciones vistosas con «reducir movimiento». Sustituye a Figtree y al «vidrio cálido». Decidido y aprobado («Sí, empieza») el 18/12/2026 |
 
 ## Decisiones que siguen abiertas
 

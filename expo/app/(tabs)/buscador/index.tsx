@@ -241,7 +241,7 @@ export default function SearchScreen() {
       key: h.manufacturer.id,
       first: i === 0,
       icon: (
-        <View style={[s.code, { backgroundColor: colors.brand }]}>
+        <View style={[s.code, { backgroundColor: colors.primaryFill }]}>
           <Text style={[s.codeText, { color: colors.onPrimary }]} numberOfLines={1}>{h.manufacturer.code.slice(0, 4)}</Text>
         </View>
       ),
@@ -424,11 +424,11 @@ export default function SearchScreen() {
         testID="search-top"
       >
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[s.topLabel, { color: colors.onPrimary }]}>{label}</Text>
-          <Text style={[s.topTitle, { color: colors.onPrimary }, narrow && { fontSize: 22 }]} numberOfLines={2}>{title}</Text>
-          <Text style={[s.topSub, { color: colors.onPrimary }]} numberOfLines={2}>{sub}</Text>
+          <Text style={[s.topLabel, { color: colors.textSecondary }]}>{label}</Text>
+          <Text style={[s.topTitle, { color: colors.onHero }, narrow && { fontSize: 22 }]} numberOfLines={2}>{title}</Text>
+          <Text style={[s.topSub, { color: colors.textSecondary }]} numberOfLines={2}>{sub}</Text>
         </View>
-        <View style={[s.topBtn, { backgroundColor: colors.onPrimary }]}>
+        <View style={[s.topBtn, { backgroundColor: colors.primaryFill }]}>
           {!narrow && <Text style={[s.topBtnText, { color: '#FFFFFF' }]}>{action}</Text>}
           <ArrowRight size={18} color="#FFFFFF" />
         </View>
@@ -593,9 +593,9 @@ function makeStyles(c: ThemeColors) {
     kindText: { fontSize: 14, fontWeight: '600' },
     kindCount: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
     top: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 26, paddingVertical: 18, paddingHorizontal: 20, marginBottom: 16 },
-    topLabel: { fontSize: 13, fontWeight: '700', opacity: 0.8, textTransform: 'uppercase', letterSpacing: 0.4 },
+    topLabel: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
     topTitle: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
-    topSub: { fontSize: 14, fontWeight: '600', marginTop: 2, opacity: 0.85 },
+    topSub: { fontSize: 14, fontWeight: '600', marginTop: 2 },
     topBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, height: 44, minWidth: 44, justifyContent: 'center', borderRadius: 999 },
     topBtnText: { fontSize: 14, fontWeight: '700' },
     cols: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },

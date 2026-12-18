@@ -17,7 +17,7 @@ import {
   Easing,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronRight, Home, Plus } from 'lucide-react-native';
+import { ChevronRight, Plus } from 'lucide-react-native';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import FolderTile from '@/components/home/FolderTile';
@@ -25,7 +25,7 @@ import EmptyState from '@/components/EmptyState';
 import SectionHeader from '@/components/SectionHeader';
 import { NavigationView, Manufacturer, Order } from '@/types';
 import * as Haptics from 'expo-haptics';
-import OrdersDashboard, { OrderCardItem, OrderTable } from '@/components/home/OrdersDashboard';
+import OrdersDashboard, { OrderCards, OrderTable } from '@/components/home/OrdersDashboard';
 import { CompactTitleBar, PageHeader, PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
 import { plural } from '@/utils/text';
@@ -36,14 +36,16 @@ let savedMode: 'lista' | 'carpetas' = 'lista';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { width, pad, content, mobile, bottomSpace } = usePageLayout();
+  // ancho del control segmentado (para la pastilla que se desliza)
+  const [segW, setSegW] = useState(0);
   const { shown: compactShown, scrollProps } = useCollapsingTitle();
   // Ancho útil real: ventana menos la barra lateral, con el máximo común y sin márgenes
   const navWidth = width >= NAV_FULL_MIN ? NAV_WIDTH_FULL : width >= NAV_SIDE_MIN ? NAV_WIDTH_COMPACT : 0;
   const innerWidth = Math.min(width - navWidth, PAGE_MAX) - pad * 2;
   // Tantas columnas como quepan con un mínimo de 240 px por tarjeta (máx. 6)
-  const gridColumns = Math.max(1, Math.min(5, Math.floor((innerWidth + 14) / 294)));
+  const gridColumns = Math.max(1, Math.min(5, Math.floor((innerWidth + 14) / 304)));
   const useTable = width >= 1100; // igual que la lista del inicio
   const twoCols = width >= 700 && !useTable;
 
@@ -268,7 +270,7 @@ export default function HomeScreen() {
   ]);
   const allYears = Array.from(allYearSet).sort((a, b) => b - a);
 
-  const gridGap = 12;
+  const gridGap = 14;
   const totalGapWidth = gridGap * (gridColumns - 1);
   const gridItemWidth = Math.max(140, Math.floor((innerWidth - totalGapWidth) / gridColumns));
 
@@ -278,13 +280,12 @@ export default function HomeScreen() {
     return (
       <View style={styles.breadcrumbs} accessibilityLabel="Ruta">
         <Pressable onPress={() => { setCurrentView('years'); setSelectedYear(null); setSelectedManufacturer(null); animateViewChange(); }} style={styles.breadcrumbItem} accessibilityRole="link" testID="crumb-years">
-          <Home size={14} color={colors.primary} />
           <Text style={[styles.breadcrumbText, { color: colors.primary }]}>Años</Text>
         </Pressable>
 
         {selectedYear !== null && (
           <>
-            <ChevronRight size={12} color={colors.textTertiary} />
+            <ChevronRight size={15} color={colors.textSecondary} />
             <Pressable
               onPress={() => { setCurrentView('manufacturers'); setSelectedManufacturer(null); animateViewChange(); }}
               style={styles.breadcrumbItem}
@@ -300,7 +301,7 @@ export default function HomeScreen() {
 
         {selectedManufacturer && (
           <>
-            <ChevronRight size={12} color={colors.textTertiary} />
+            <ChevronRight size={15} color={colors.textSecondary} />
             <Text style={[styles.breadcrumbText, styles.breadcrumbActiveFW, { color: colors.text }]} numberOfLines={1}>
               {selectedManufacturer.name}
             </Text>
@@ -330,6 +331,7 @@ export default function HomeScreen() {
             subtitle="Elige un año para ver sus referencias y pedidos"
             actionLabel="Añadir año"
             onAction={handleAddYear}
+            secondary
           />
         </Animated.View>
         <View style={styles.grid}>
@@ -425,11 +427,7 @@ export default function HomeScreen() {
         {useTable ? (
           <OrderTable orders={filteredOrders.slice(0, folderShown)} onOpen={navigateToOrder} />
         ) : (
-          <View style={twoCols ? [styles.grid, { justifyContent: 'space-between' }] : styles.list}>
-            {filteredOrders.slice(0, folderShown).map(order => (
-              <OrderCardItem key={order.id} order={order} onOpen={navigateToOrder} twoCols={twoCols} />
-            ))}
-          </View>
+          <OrderCards orders={filteredOrders.slice(0, folderShown)} onOpen={navigateToOrder} twoCols={twoCols} />
         )}
         {filteredOrders.length > folderShown && (
           <Pressable onPress={() => setFolderShown(n => n + 50)} style={({ pressed }) => [styles.moreBtn, { opacity: pressed ? 0.7 : 1 }]} accessibilityRole="button" testID="folder-more">
@@ -469,8 +467,19 @@ export default function HomeScreen() {
             ) : undefined
           }
         />
-        <View style={styles.modeRow}>
-          <View style={[styles.segment, { backgroundColor: colors.fill }]} accessibilityRole="tablist">
+        <View style={[styles.modeRow, mobile && { marginBottom: 12 }]}>
+          {/* Control segmentado: la pastilla blanca se desliza a la opción elegida */}
+          <View style={[styles.segment, { backgroundColor: colors.fill }]} accessibilityRole="tablist" onLayout={e => setSegW(e.nativeEvent.layout.width)}>
+            {segW > 0 && (
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.segThumb,
+                  { width: (segW - 6) / 2, backgroundColor: isDark ? '#636366' : '#FFFFFF', transform: [{ translateX: mode === 'carpetas' ? (segW - 6) / 2 : 0 }] },
+                  Platform.OS === 'web' && ({ transitionProperty: 'transform', transitionDuration: '450ms', transitionTimingFunction: 'cubic-bezier(0.34, 1.3, 0.5, 1)' } as any),
+                ]}
+              />
+            )}
             {(['lista', 'carpetas'] as const).map(m => (
               <Pressable
                 key={m}
@@ -478,12 +487,12 @@ export default function HomeScreen() {
                   setMode(m);
                   if (m === 'lista') { setCurrentView('years'); setSelectedYear(null); setSelectedManufacturer(null); }
                 }}
-                style={[styles.segBtn, mode === m && [styles.segOn, { backgroundColor: colors.surface }]]}
+                style={[styles.segBtn, width < 360 && { paddingHorizontal: 6 }, segW === 0 && mode === m && [styles.segOn, { backgroundColor: isDark ? '#636366' : colors.surface }]]}
                 accessibilityRole="tab"
                 aria-selected={mode === m}
                 testID={`home-mode-${m}`}
               >
-                <Text style={[styles.segText, { color: mode === m ? colors.text : colors.textSecondary }]}>{m === 'lista' ? 'Resumen y lista' : 'Por año y referencia'}</Text>
+                <Text style={[styles.segText, width < 360 && { fontSize: 13, letterSpacing: -0.2 }, { color: colors.text }, mode === m && { fontWeight: '600' }]} numberOfLines={1}>{m === 'lista' ? 'Resumen y lista' : 'Por año y referencia'}</Text>
               </Pressable>
             ))}
           </View>
@@ -564,21 +573,23 @@ const styles = StyleSheet.create({
   breadcrumbs: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 8,
+    gap: 2,
+    marginTop: 4,
+    marginBottom: 2,
     flexWrap: 'wrap',
   },
   breadcrumbItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
     minHeight: 44,
+    paddingHorizontal: 4,
   },
   breadcrumbText: {
-    ...type.footnote,
+    fontSize: 15,
+    letterSpacing: -0.2,
   },
   breadcrumbActiveFW: {
-    fontWeight: '600' as const,
+    fontWeight: '500' as const,
   },
   scrollView: {
     flex: 1,
@@ -589,23 +600,35 @@ const styles = StyleSheet.create({
   },
   segment: {
     flexDirection: 'row',
-    borderRadius: 10,
-    padding: 2,
-    gap: 2,
+    borderRadius: 12,
+    padding: 3,
+    width: '100%',
+    maxWidth: 420,
+  },
+  segThumb: {
+    position: 'absolute',
+    top: 3,
+    bottom: 3,
+    left: 3,
+    borderRadius: 9,
+    ...(Platform.OS === 'web' ? ({ boxShadow: '0 3px 8px rgba(0,0,0,0.12), 0 1px 1px rgba(0,0,0,0.04)' } as any) : { elevation: 1 }),
   },
   segBtn: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: 8,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 38,
+    paddingHorizontal: 10,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
   segOn: {
-    ...(Platform.OS === 'web' ? ({ boxShadow: '0 1px 3px rgba(0,0,0,0.12)' } as any) : { elevation: 1 }),
+    ...(Platform.OS === 'web' ? ({ boxShadow: '0 3px 8px rgba(0,0,0,0.12)' } as any) : { elevation: 1 }),
   },
   segText: {
     fontSize: 14,
-    fontWeight: '600' as const,
+    fontWeight: '500' as const,
+    letterSpacing: -0.15,
   },
   scrollContent: {
     paddingBottom: 48,
@@ -613,9 +636,9 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: 14,
   },
-  gridItem: {},
+  gridItem: { flexDirection: 'row' },
   list: {
     gap: 12,
   },

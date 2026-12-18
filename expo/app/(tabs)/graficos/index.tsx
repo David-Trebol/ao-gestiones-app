@@ -177,11 +177,11 @@ export default function ChartsScreen() {
           </View>
         ) : (
           <>
-            {/* Cifras: una sola tarjeta naranja (lo facturado) y cuatro de apoyo */}
+            {/* Cifras: una tarjeta protagonista (lo facturado) y cuatro de apoyo */}
             <View style={[s.kpis, wide && s.kpisWide]}>
               <View style={[s.hero, heroFill(colors), wide && { flex: 1 }]} testID="kpi-facturado">
                 <View style={s.heroTop}>
-                  <ChartColumn size={18} color={colors.onPrimary} />
+                  <ChartColumn size={18} color={colors.textSecondary} />
                   <Text style={s.heroLabel}>Facturado con IVA</Text>
                 </View>
                 <Text style={[s.heroValue, narrow && { fontSize: 32, lineHeight: 38 }]} numberOfLines={1} adjustsFontSizeToFit testID="kpi-facturado-value">{fc(inv.total)}</Text>
@@ -371,10 +371,10 @@ const makeStyles = (c: ThemeColors) =>
     kpisWide: { flexDirection: 'row', alignItems: 'stretch' },
     hero: { borderRadius: 26, padding: 22, justifyContent: 'center', minHeight: 180 },
     heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    heroLabel: { fontSize: 15, fontWeight: '700', color: c.onPrimary },
-    heroValue: { fontSize: 44, lineHeight: 52, fontWeight: '800', color: c.onPrimary, marginTop: 8, letterSpacing: -1 },
-    heroSub: { fontSize: 14, fontWeight: '600', color: c.onPrimary, marginTop: 4 },
-    heroPeriod: { fontSize: 13, color: c.onPrimary, opacity: 0.8, marginTop: 2 },
+    heroLabel: { fontSize: 15, fontWeight: '700', color: c.textSecondary },
+    heroValue: { fontSize: 44, lineHeight: 52, fontWeight: '800', color: c.onHero, marginTop: 8, letterSpacing: -1 },
+    heroSub: { fontSize: 14, fontWeight: '600', color: c.onHero, marginTop: 4 },
+    heroPeriod: { fontSize: 13, color: c.textSecondary, marginTop: 2 },
     tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     tile: { flexBasis: '45%', flexGrow: 1, minWidth: 0, borderRadius: 18, padding: 14 },
     tileIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },

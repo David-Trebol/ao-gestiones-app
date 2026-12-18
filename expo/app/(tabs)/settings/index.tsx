@@ -331,7 +331,7 @@ export default function SettingsScreen() {
   const profileCard = (
     <View style={[styles.profileCard, { backgroundColor: colors.nav }, !twoCols && styles.profileCardStacked]}>
       <View style={styles.profileLeft}>
-        <View style={[styles.profileAvatarBrand, { backgroundColor: colors.brand }]}>
+        <View style={[styles.profileAvatarBrand, { backgroundColor: colors.primaryFill }]}>
           <Text style={[styles.profileInitialBrand, { color: colors.onPrimary }]}>{(currentUser?.displayName || currentUser?.email || '?').slice(0, 1).toUpperCase()}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -411,7 +411,7 @@ export default function SettingsScreen() {
               accessibilityLabel={`Editar ${user.displayName}`}
               testID={`user-row-${user.id}`}
             >
-              <View style={[styles.userAvatarSmall, { backgroundColor: user.role === 'admin' ? colors.brand : '#3F6E92' }]}>
+              <View style={[styles.userAvatarSmall, { backgroundColor: user.role === 'admin' ? colors.primaryFill : '#5B6B73' }]}>
                 <Text style={[styles.userInitial, { color: user.role === 'admin' ? colors.onPrimary : '#FFFFFF' }]}>{(user.displayName || user.email || '?').slice(0, 1).toUpperCase()}</Text>
               </View>
               <View style={styles.rowText}>
@@ -556,10 +556,10 @@ export default function SettingsScreen() {
       <Modal visible={userModalOpen} transparent animationType="fade" onRequestClose={() => setUserModalOpen(false)}>
         <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
           <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
-            <View style={[styles.modalStripe, { backgroundColor: colors.brand }]} />
+            <View style={[styles.modalStripe, { backgroundColor: colors.primaryFill }]} />
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleRow}>
-                <View style={[styles.statIcon, { backgroundColor: colors.brand }]}>
+                <View style={[styles.statIcon, { backgroundColor: colors.primaryFill }]}>
                   {editingUser ? <User size={17} color={colors.onPrimary} strokeWidth={2.3} /> : <UserPlus size={17} color={colors.onPrimary} strokeWidth={2.3} />}
                 </View>
                 <Text style={[styles.modalTitle, { color: colors.text, marginBottom: 0 }]}>{editingUser ? 'Editar usuario' : 'Nuevo usuario'}</Text>

@@ -1,12 +1,12 @@
 /**
- * Sistema de color de AO Gestiones: identidad de Alpha Omega Electronics (azul petróleo #002A39,
- * naranja #FF8718, azul acero #7FA4B7, Figtree) con el lenguaje de las apps de Apple.
- * - Un único color de acción (azul del sistema); el resto, neutros de iOS/macOS.
- * - El color aparece donde Apple lo pone: estados, iconos de colores (como en Ajustes de iOS),
- *   el icono de la app y un brillo muy suave de fondo que se ve a través del vidrio.
- * - Vidrio: barras translúcidas con desenfoque (barra lateral en ordenador, barra flotante en móvil).
- * Contrastes comprobados (WCAG AA): textos ≥ 4,5:1 sobre blanco y sobre el fondo agrupado,
- * estados ≥ 4,8:1 sobre su tinte; en oscuro, el azul de texto 4,7:1 sobre #1C1C1E.
+ * Sistema de color de AO Gestiones (rediseño del 18/12/2026, elegido por el propietario):
+ * - Grises neutros de Apple para fondos, tarjetas y textos; un único color de acción, el azul (#0071E3 en botones,
+ *   #0066CC en enlaces). La marca Alpha Omega (naranja) queda solo en el logo.
+ * - Fondo liso y tarjetas limpias; el vidrio, solo en las barras flotantes (pestañas, barra de título).
+ * - Los estados mantienen sus colores (pendiente naranja, procesando amarillo, enviado azul cielo, entregado verde,
+ *   cancelado rojo).
+ * Contrastes comprobados (WCAG AA): textos ≥ 4,5:1 sobre blanco y sobre #F5F5F7; blanco sobre el azul de los
+ * botones 4,7:1 (5,6:1 al pasar el ratón); en oscuro, el azul de los enlaces 5,6:1 sobre #1C1C1E.
  */
 export interface ThemeColors {
   primary: string;
@@ -71,17 +71,19 @@ export interface ThemeColors {
   glassStrong: string;
   glassBorder: string;
   glassHighlight: string;
-  /** Brillo de color de fondo (CSS, solo web) que se ve a través del vidrio */
+  /** Imagen de fondo (CSS, solo web): «none», el fondo es liso */
   ambient: string;
-  /** Texto sobre el botón principal (naranja de marca → texto azul petróleo, 6,3:1) */
+  /** Texto sobre el botón principal (blanco sobre el azul, 4,7:1) */
   onPrimary: string;
-  /** Naranja de marca tal cual (logo, acentos grandes); no usar para texto pequeño sobre blanco */
+  /** Texto sobre la tarjeta protagonista (`heroFill`): el mismo que el texto normal */
+  onHero: string;
+  /** Naranja de la marca: solo para el logo; no usar para texto ni para fondos con texto encima */
   brand: string;
-  /** Color de las referencias de pedido (como el nº de pedido en rojo del Excel) */
+  /** Color de las referencias de pedido (en el rediseño, el del texto: la referencia se distingue por el peso) */
   reference: string;
-  /** Naranja de texto sobre fondos crema o tintados (avisos, píldoras, campos): más oscuro que `primary` para llegar a 4,5:1 */
+  /** Azul de texto sobre fondos tintados de azul (filtros activos, enlaces): más oscuro que `primary` para llegar a 4,5:1 */
   primaryOnTint: string;
-  /** Barra lateral de marca (azul petróleo de alphaomega-electronics.com) */
+  /** Barra lateral (tarjeta blanca en claro, gris en oscuro) y su texto */
   nav: string;
   navText: string;
   navMuted: string;
@@ -105,25 +107,27 @@ export const SystemTint = {
 } as const;
 
 export const LightColors: ThemeColors = {
-  primary: '#B85600',
-  primaryDark: '#E5710A',
-  primaryLight: '#FF8718',
-  primarySoft: 'rgba(255, 135, 24, 0.10)',
-  primarySoftAlt: 'rgba(255, 135, 24, 0.18)',
-  accent: '#2F6385',
-  accentDark: '#0E4C66',
-  accentLight: '#7FA4B7',
-  accentSoft: 'rgba(127, 164, 183, 0.18)',
-  background: '#F3F6F8',
+  primary: '#0066CC',
+  // Fondo del botón al pasar el ratón: un azul más oscuro (el texto blanco sigue por encima de 4,5:1)
+  primaryDark: '#0064D2',
+  primaryLight: '#2997FF',
+  primarySoft: 'rgba(0, 113, 227, 0.09)',
+  primarySoftAlt: 'rgba(0, 113, 227, 0.16)',
+  // Iconos y datos de apoyo: gris neutro (antes azul acero)
+  accent: '#6E6E73',
+  accentDark: '#1D1D1F',
+  accentLight: '#AEAEB2',
+  accentSoft: 'rgba(118, 118, 128, 0.12)',
+  background: '#F5F5F7',
   surface: '#FFFFFF',
-  surfaceAlt: '#F6F7F8',
+  surfaceAlt: '#F5F5F7',
   surfaceElevated: '#FFFFFF',
-  text: '#002A39',
-  textSecondary: '#5B6B73',
-  textTertiary: '#66757C',
-  border: 'rgba(0, 42, 57, 0.16)',
-  borderLight: 'rgba(0, 42, 57, 0.07)',
-  divider: 'rgba(0, 42, 57, 0.10)',
+  text: '#1D1D1F',
+  textSecondary: '#636366',
+  textTertiary: '#6E6E73',
+  border: 'rgba(0, 0, 0, 0.16)',
+  borderLight: 'rgba(0, 0, 0, 0.06)',
+  divider: 'rgba(0, 0, 0, 0.09)',
   success: '#1D7A34',
   successBg: 'rgba(52, 199, 89, 0.14)',
   successBorder: 'rgba(52, 199, 89, 0.32)',
@@ -133,69 +137,69 @@ export const LightColors: ThemeColors = {
   error: '#D70015',
   errorBg: 'rgba(255, 59, 48, 0.09)',
   errorBorder: 'rgba(255, 59, 48, 0.26)',
-  info: '#2F6385',
-  infoBg: 'rgba(127, 164, 183, 0.16)',
+  info: '#0066CC',
+  infoBg: 'rgba(0, 113, 227, 0.09)',
   infoBorder: 'rgba(0, 113, 227, 0.25)',
-  statusPendingBg: 'rgba(255, 149, 0, 0.14)',
+  statusPendingBg: 'rgba(255, 149, 0, 0.15)',
   statusPendingText: '#A35200',
   statusProcessingBg: 'rgba(255, 204, 0, 0.22)',
   statusProcessingText: '#7A5800',
   statusShippedBg: 'rgba(14, 165, 233, 0.14)',
   statusShippedText: '#0369A1',
-  statusDeliveredBg: 'rgba(52, 199, 89, 0.14)',
+  statusDeliveredBg: 'rgba(52, 199, 89, 0.15)',
   statusDeliveredText: '#1D7A34',
-  statusCancelledBg: 'rgba(255, 59, 48, 0.14)',
+  statusCancelledBg: 'rgba(255, 59, 48, 0.13)',
   statusCancelledText: '#C4001A',
   white: '#FFFFFF',
   black: '#000000',
-  overlay: 'rgba(0, 0, 0, 0.28)',
+  overlay: 'rgba(0, 0, 0, 0.32)',
   cardShadow: 'rgba(0, 0, 0, 0.06)',
-  headerBackground: 'rgba(246, 247, 248, 0.78)',
-  tabBarBackground: 'rgba(255, 255, 255, 0.62)',
-  heroTile: '#002A39',
+  headerBackground: 'rgba(250, 250, 252, 0.9)',
+  tabBarBackground: 'rgba(250, 250, 252, 0.9)',
+  heroTile: '#1D1D1F',
   heroTileText: '#FFFFFF',
   heroTileTextSecondary: 'rgba(245, 245, 247, 0.66)',
-  fill: 'rgba(0, 42, 57, 0.06)',
-  primaryFill: '#FF8718',
-  glass: 'rgba(255, 255, 255, 0.56)',
-  glassStrong: 'rgba(255, 255, 255, 0.78)',
-  glassBorder: 'rgba(255, 255, 255, 0.72)',
-  glassHighlight: 'rgba(255, 255, 255, 0.9)',
-  onPrimary: '#002A39',
+  fill: 'rgba(118, 118, 128, 0.12)',
+  primaryFill: '#0071E3',
+  glass: 'rgba(250, 250, 252, 0.9)',
+  glassStrong: 'rgba(250, 250, 252, 0.92)',
+  glassBorder: 'rgba(0, 0, 0, 0.09)',
+  glassHighlight: 'rgba(255, 255, 255, 0.6)',
+  onPrimary: '#FFFFFF',
+  onHero: '#1D1D1F',
   brand: '#FF8718',
-  reference: '#B85600',
-  primaryOnTint: '#9E4A00',
-  nav: '#002A39',
-  navText: '#FFFFFF',
-  navMuted: '#9EC1D3',
-  navActiveBg: 'rgba(255, 135, 24, 0.16)',
-  navActiveText: '#FFA24A',
-  navDivider: 'rgba(255, 255, 255, 0.10)',
-  // Fondo cálido difuminado (estilo «vidrio»): brillo naranja de la marca arriba a la derecha, melocotón a la izquierda y azul acero abajo
-  ambient: 'radial-gradient(900px 620px at 92% -8%, rgba(255, 135, 24, 0.30), transparent 62%), radial-gradient(820px 620px at 4% 28%, rgba(255, 186, 128, 0.26), transparent 64%), radial-gradient(1100px 720px at 58% 112%, rgba(127, 164, 183, 0.30), transparent 62%), linear-gradient(180deg, #F7F1EC 0%, #F1F4F6 100%)',
+  reference: '#1D1D1F',
+  primaryOnTint: '#0058B0',
+  nav: '#FFFFFF',
+  navText: '#1D1D1F',
+  navMuted: '#6E6E73',
+  navActiveBg: 'rgba(0, 113, 227, 0.09)',
+  navActiveText: '#0066CC',
+  navDivider: 'rgba(0, 0, 0, 0.09)',
+  // Fondo liso (antes, un brillo cálido difuminado)
+  ambient: 'none',
 };
 
 export const DarkColors: ThemeColors = {
-  primary: '#FFA24A',
-  primaryDark: '#FF8718',
-  primaryLight: '#FFB878',
-  primarySoft: 'rgba(255, 135, 24, 0.16)',
-  primarySoftAlt: 'rgba(255, 135, 24, 0.26)',
-  accent: '#9EC1D3',
-  accentDark: '#7FA4B7',
-  accentLight: '#B9CCD6',
-  accentSoft: 'rgba(127, 164, 183, 0.20)',
-  background: '#00151D',
-  surface: '#0A2A37',
-  surfaceAlt: '#113646',
-  surfaceElevated: '#113646',
-  text: '#EEF3F5',
-  // Un tono más claros que antes (#9FB3BD y #8FA3AD): sobre el vidrio con el reflejo naranja se leían mal
-  textSecondary: '#B3C5CE',
-  textTertiary: '#A2B5BF',
-  border: 'rgba(158, 193, 211, 0.30)',
-  borderLight: 'rgba(158, 193, 211, 0.14)',
-  divider: 'rgba(158, 193, 211, 0.18)',
+  primary: '#2997FF',
+  primaryDark: '#0064D2',
+  primaryLight: '#64ACFF',
+  primarySoft: 'rgba(41, 151, 255, 0.17)',
+  primarySoftAlt: 'rgba(41, 151, 255, 0.26)',
+  accent: '#A1A1A6',
+  accentDark: '#F5F5F7',
+  accentLight: '#636366',
+  accentSoft: 'rgba(118, 118, 128, 0.24)',
+  background: '#000000',
+  surface: '#1C1C1E',
+  surfaceAlt: '#2C2C2E',
+  surfaceElevated: '#2C2C2E',
+  text: '#F5F5F7',
+  textSecondary: '#A1A1A6',
+  textTertiary: '#98989D',
+  border: 'rgba(255, 255, 255, 0.18)',
+  borderLight: 'rgba(255, 255, 255, 0.08)',
+  divider: 'rgba(255, 255, 255, 0.11)',
   success: '#5CDB7E',
   successBg: 'rgba(48, 209, 88, 0.16)',
   successBorder: 'rgba(48, 209, 88, 0.32)',
@@ -205,10 +209,10 @@ export const DarkColors: ThemeColors = {
   error: '#FF6961',
   errorBg: 'rgba(255, 69, 58, 0.16)',
   errorBorder: 'rgba(255, 69, 58, 0.32)',
-  info: '#4DA3FF',
-  infoBg: 'rgba(10, 132, 255, 0.16)',
-  infoBorder: 'rgba(10, 132, 255, 0.34)',
-  statusPendingBg: 'rgba(255, 159, 10, 0.18)',
+  info: '#2997FF',
+  infoBg: 'rgba(41, 151, 255, 0.17)',
+  infoBorder: 'rgba(41, 151, 255, 0.34)',
+  statusPendingBg: 'rgba(255, 159, 10, 0.19)',
   statusPendingText: '#FFB340',
   statusProcessingBg: 'rgba(255, 204, 0, 0.18)',
   statusProcessingText: '#FFD54A',
@@ -216,34 +220,35 @@ export const DarkColors: ThemeColors = {
   statusShippedText: '#7DD3FC',
   statusDeliveredBg: 'rgba(48, 209, 88, 0.18)',
   statusDeliveredText: '#5CDB7E',
-  statusCancelledBg: 'rgba(255, 69, 58, 0.18)',
+  statusCancelledBg: 'rgba(255, 69, 58, 0.2)',
   statusCancelledText: '#FF8A82',
   white: '#FFFFFF',
   black: '#000000',
   overlay: 'rgba(0, 0, 0, 0.55)',
   cardShadow: 'rgba(0, 0, 0, 0.0)',
-  headerBackground: 'rgba(0, 26, 36, 0.78)',
-  tabBarBackground: 'rgba(30, 30, 32, 0.62)',
-  heroTile: '#113646',
+  headerBackground: 'rgba(30, 30, 32, 0.88)',
+  tabBarBackground: 'rgba(30, 30, 32, 0.88)',
+  heroTile: '#2C2C2E',
   heroTileText: '#F5F5F7',
   heroTileTextSecondary: 'rgba(245, 245, 247, 0.62)',
-  fill: 'rgba(158, 193, 211, 0.14)',
-  primaryFill: '#FF8718',
-  glass: 'rgba(10, 42, 55, 0.58)',
-  glassStrong: 'rgba(10, 42, 55, 0.82)',
-  glassBorder: 'rgba(255, 255, 255, 0.12)',
-  glassHighlight: 'rgba(255, 255, 255, 0.18)',
-  onPrimary: '#002A39',
+  fill: 'rgba(118, 118, 128, 0.24)',
+  primaryFill: '#0071E3',
+  glass: 'rgba(30, 30, 32, 0.88)',
+  glassStrong: 'rgba(30, 30, 32, 0.92)',
+  glassBorder: 'rgba(255, 255, 255, 0.11)',
+  glassHighlight: 'rgba(255, 255, 255, 0.10)',
+  onPrimary: '#FFFFFF',
+  onHero: '#F5F5F7',
   brand: '#FF8718',
-  reference: '#FFA24A',
-  primaryOnTint: '#FFA24A',
-  nav: '#001E29',
-  navText: '#FFFFFF',
-  navMuted: '#9EC1D3',
-  navActiveBg: 'rgba(255, 135, 24, 0.18)',
-  navActiveText: '#FFA24A',
-  navDivider: 'rgba(255, 255, 255, 0.08)',
-  ambient: 'radial-gradient(900px 620px at 92% -8%, rgba(255, 135, 24, 0.20), transparent 62%), radial-gradient(820px 620px at 4% 28%, rgba(200, 110, 40, 0.14), transparent 64%), radial-gradient(1100px 720px at 58% 112%, rgba(127, 164, 183, 0.18), transparent 62%)',
+  reference: '#F5F5F7',
+  primaryOnTint: '#6CB4FF',
+  nav: '#1C1C1E',
+  navText: '#F5F5F7',
+  navMuted: '#A1A1A6',
+  navActiveBg: 'rgba(41, 151, 255, 0.17)',
+  navActiveText: '#2997FF',
+  navDivider: 'rgba(255, 255, 255, 0.11)',
+  ambient: 'none',
 };
 
 export const Colors = LightColors;

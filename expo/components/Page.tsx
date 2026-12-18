@@ -40,8 +40,9 @@ export function PageHeader({ title, subtitle, actions, topInset = true }: Props)
   const narrow = width < 520 && !short;
   return (
     <View style={[styles.wrap, enter(0, 'fade', { duration: 380 }), { paddingTop: (topInset ? insets.top : 0) + (short ? 12 : pad > 16 ? 28 : 16) }]}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[styles.title, { color: colors.text }, short && { fontSize: 22, lineHeight: 28 }, narrow && title.length > 14 && { fontSize: 28, lineHeight: 33 }]} accessibilityRole="header" numberOfLines={narrow ? 2 : 1}>
+      {/* alto mínimo de 44 px: el título no salta al aparecer o desaparecer el botón de la derecha */}
+      <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }}>
+        <Text style={[styles.title, { color: colors.text }, width >= 600 && !short && styles.titleWide, short && { fontSize: 22, lineHeight: 28 }, narrow && title.length > 14 && { fontSize: 28, lineHeight: 33 }]} accessibilityRole="header" numberOfLines={narrow ? 2 : 1}>
           {title}
         </Text>
         {!!subtitle && (
@@ -58,6 +59,8 @@ export function PageHeader({ title, subtitle, actions, topInset = true }: Props)
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 16 },
   title: { ...type.largeTitle },
+  // En tableta y ordenador, el título grande un poco mayor (como en la maqueta: 40 px)
+  titleWide: { fontSize: 40, lineHeight: 46, letterSpacing: -1.1 },
   subtitle: { fontSize: 14, lineHeight: 19, marginTop: 2 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
 });

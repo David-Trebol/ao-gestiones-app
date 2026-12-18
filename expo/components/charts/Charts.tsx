@@ -15,8 +15,8 @@ export function chartPalette(isDark: boolean) {
     series: isDark ? '#338CED' : '#2A6FB8',
     /** gris de contexto («Sin fabricante asignado») */
     other: isDark ? '#5E7480' : '#A3AEB4',
-    grid: isDark ? 'rgba(158, 193, 211, 0.16)' : 'rgba(0, 42, 57, 0.08)',
-    axis: isDark ? 'rgba(158, 193, 211, 0.34)' : 'rgba(0, 42, 57, 0.24)',
+    grid: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
+    axis: isDark ? 'rgba(255, 255, 255, 0.30)' : 'rgba(0, 0, 0, 0.24)',
   };
 }
 

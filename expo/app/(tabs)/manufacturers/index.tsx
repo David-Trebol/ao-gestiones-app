@@ -244,7 +244,7 @@ export default function ManufacturersScreen() {
   );
 
   const codeIcon = (item: Manufacturer, size = 44) => (
-    <View style={[styles.mIcon, { width: size, height: size, borderRadius: size * 0.25, backgroundColor: colors.brand }]}>
+    <View style={[styles.mIcon, { width: size, height: size, borderRadius: size * 0.25, backgroundColor: colors.primaryFill }]}>
       <Text style={[styles.mIconText, { color: colors.onPrimary, fontSize: size > 40 ? 13 : 11 }]} numberOfLines={1}>{item.code.slice(0, 4)}</Text>
     </View>
   );
@@ -259,7 +259,7 @@ export default function ManufacturersScreen() {
         onPress={() => openEdit(item)}
         style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
           styles.card,
-          { width: cardWidth, backgroundColor: colors.surface, borderColor: flash === item.id ? colors.primary : hovered ? colors.brand : 'transparent' },
+          { width: cardWidth, backgroundColor: colors.surface, borderColor: flash === item.id ? colors.primary : hovered ? colors.primary : 'transparent' },
           flash === item.id && { borderWidth: 2.5 },
           cardShadow(isDark),
           pressed && { opacity: 0.9 },
@@ -269,7 +269,7 @@ export default function ManufacturersScreen() {
         accessibilityLabel={`${item.name}, código ${item.code}, ${plural(count, 'pedido')}. Editar`}
         testID={`edit-manufacturer-${item.id}`}
       >
-        <View style={[styles.cardBar, { backgroundColor: colors.brand }]} />
+        <View style={[styles.cardBar, { backgroundColor: colors.primaryFill }]} />
         <View style={styles.cardTop}>
           {codeIcon(item)}
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -338,7 +338,7 @@ export default function ManufacturersScreen() {
   ];
   const summaryTiles = summary.map(t => (
     <View key={t.label} style={[styles.tile, grid ? { flex: 1 } : styles.tileScroll, { backgroundColor: colors.surface }, cardShadow(isDark)]}>
-      <View style={[styles.tileIcon, { backgroundColor: colors.brand }]}>
+      <View style={[styles.tileIcon, { backgroundColor: colors.primaryFill }]}>
         <t.Icon size={17} color={colors.onPrimary} strokeWidth={2.3} />
       </View>
       <Text style={[styles.tileValue, { color: colors.text }, !grid && { fontSize: 20 }]} numberOfLines={1}>{t.value}</Text>
@@ -375,9 +375,9 @@ export default function ManufacturersScreen() {
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Animated.View style={[styles.modalOverlay, { backgroundColor: colors.overlay, opacity: modalOpacity }]}>
         <Animated.View style={[styles.modalContent, { backgroundColor: colors.surface, transform: [{ scale: modalScale }, { translateY: modalSlide }] }]} accessibilityViewIsModal>
-          <View style={[styles.modalBar, { backgroundColor: colors.brand }]} />
+          <View style={[styles.modalBar, { backgroundColor: colors.primaryFill }]} />
           <View style={styles.modalHead}>
-            <View style={[styles.tileIcon, { backgroundColor: colors.brand }]}>
+            <View style={[styles.tileIcon, { backgroundColor: colors.primaryFill }]}>
               <Building2 size={17} color={colors.onPrimary} strokeWidth={2.3} />
             </View>
             <View style={{ flex: 1 }}>

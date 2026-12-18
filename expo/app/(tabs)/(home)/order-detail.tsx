@@ -39,8 +39,6 @@ const pctLabel = (r: number) => `${String(r).replace('.', ',')} %`;
 const nb = (t: string) => t.replace(/ /g, ' ');
 /** Separador «·» pegado a lo de antes: si la línea se parte, el punto queda al final y nunca suelto al principio */
 const SEP = ' · ';
-/** Texto suave sobre el naranja de la cabecera con contraste suficiente (≥ 4,5:1) */
-const HERO_SOFT_TEXT = 'rgba(0, 42, 57, 0.86)';
 
 /** Tipos de IVA distintos de unas líneas, de mayor a menor */
 function vatRates(lines: { vat_percentage: number }[]): number[] {
@@ -299,7 +297,7 @@ export default function OrderDetailScreen() {
   const editOrderBtn = (
     <Pressable
       onPress={() => goEdit()}
-      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.btn, !desktop && { marginLeft: 'auto' }, { backgroundColor: hovered ? '#013A4F' : colors.onPrimary, opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.btn, !desktop && { marginLeft: 'auto' }, { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill, opacity: pressed ? 0.85 : 1 }]}
       accessibilityRole="button"
       testID="edit-order-btn"
     >
@@ -428,7 +426,7 @@ export default function OrderDetailScreen() {
         </View>
       </View>
 
-      {/* Cabecera protagonista (la única tarjeta naranja): lo primero que se busca de un pedido, como en el Excel */}
+      {/* Cabecera protagonista: lo primero que se busca de un pedido, como en el Excel */}
       <View style={[s.heroCard, heroFill(colors), phone && { padding: 18, gap: 12 }, enter(0, 'pop')]} testID="hero-card">
         <View style={sheen(500)} pointerEvents="none" />
         <View style={s.heroMain}>
@@ -444,7 +442,7 @@ export default function OrderDetailScreen() {
               {/* fecha del pedido (la misma que en la lista), debajo de la referencia: así el estado cabe al lado en el móvil */}
               {!!order.created_at && (
                 <View style={s.refDate} accessibilityLabel={`Fecha del pedido: ${formatDate(order.created_at)}`} testID="hero-date">
-                  <CalendarDays size={13} color={HERO_SOFT_TEXT} strokeWidth={2.4} />
+                  <CalendarDays size={13} color={colors.textSecondary} strokeWidth={2.4} />
                   <Text style={s.refDateText}>{formatDate(order.created_at)}</Text>
                 </View>
               )}
@@ -458,19 +456,19 @@ export default function OrderDetailScreen() {
           <View style={[s.heroFacts, phone && { marginTop: 6, rowGap: 4 }]}>
             {!!addr && !compactHero && (
               <View style={s.heroFact}>
-                <MapPin size={15} color={colors.onPrimary} />
+                <MapPin size={15} color={colors.textSecondary} />
                 <Text style={s.heroFactText} numberOfLines={2}>{addr}</Text>
               </View>
             )}
             {!!phones[0] && (
               <Pressable style={s.heroFact} onPress={() => void Linking.openURL(telUrl(phones[0]))} accessibilityRole="link">
-                <Phone size={15} color={colors.onPrimary} />
+                <Phone size={15} color={colors.textSecondary} />
                 <Text style={s.heroFactText} numberOfLines={1}>{phones[0]}</Text>
               </Pressable>
             )}
             {!!c.email && (
               <Pressable style={[s.heroFact, { flexShrink: 1 }]} onPress={() => void Linking.openURL(mailtoUrl(c.email))} accessibilityRole="link">
-                <Mail size={15} color={colors.onPrimary} />
+                <Mail size={15} color={colors.textSecondary} />
                 <Text style={s.heroFactText} numberOfLines={1}>{c.email}</Text>
               </Pressable>
             )}
@@ -1259,21 +1257,21 @@ function makeStyles(c: ThemeColors) {
     heroMain: { flexGrow: 1, flexBasis: 240, minWidth: 0, maxWidth: '100%', gap: 4 },
     heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 6 },
     heroSide: { gap: 10, alignItems: 'flex-start' },
-    heroCaption: { fontSize: 13, fontWeight: '700', color: 'rgba(0, 42, 57, 0.72)' },
-    ref: { fontSize: 20, lineHeight: 25, fontWeight: '800', color: c.onPrimary, letterSpacing: 0.2, fontVariant: ['tabular-nums'] },
+    heroCaption: { fontSize: 13, fontWeight: '700', color: c.textSecondary },
+    ref: { fontSize: 20, lineHeight: 25, fontWeight: '800', color: c.onHero, letterSpacing: 0.2, fontVariant: ['tabular-nums'] },
     refLine: { flexDirection: 'row', alignItems: 'baseline', gap: 6, minWidth: 0 },
     refDate: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
-    refDateText: { fontSize: 13.5, fontWeight: '600', color: HERO_SOFT_TEXT, fontVariant: ['tabular-nums'] },
-    refYear: { fontSize: 15, fontWeight: '600', color: c.onPrimary, opacity: 0.82, fontVariant: ['tabular-nums'] },
+    refDateText: { fontSize: 13.5, fontWeight: '600', color: c.textSecondary, fontVariant: ['tabular-nums'] },
+    refYear: { fontSize: 15, fontWeight: '600', color: c.textSecondary, fontVariant: ['tabular-nums'] },
     // la flecha va dentro de la misma píldora que el estado, sobre un vidrio claro para que se lea encima del naranja
     // estado del pedido (solo se ve): píldora clara que se lee bien encima del naranja
     statusBadge: {
       flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48, paddingLeft: 6, paddingRight: 16, borderRadius: 999,
-      ...(Platform.OS === 'web' ? ({ boxShadow: '0 6px 18px rgba(0,42,57,0.22), inset 0 1px 0 rgba(255,255,255,0.6)' } as object) : {}),
+      ...(Platform.OS === 'web' ? ({ boxShadow: '0 1px 2px rgba(0,0,0,0.08)' } as object) : {}),
     },
     // IVA del pedido, debajo del total
-    vatPill: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 4, marginTop: 6, maxWidth: '100%' },
-    vatPillText: { fontSize: 13.5, fontWeight: '800', color: c.onPrimary },
+    vatPill: { alignSelf: 'flex-start', backgroundColor: c.fill, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 4, marginTop: 6, maxWidth: '100%' },
+    vatPillText: { fontSize: 13.5, fontWeight: '800', color: c.onHero },
     vatTag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: c.fill, flexShrink: 1 },
     vatTagText: { fontSize: 12.5, fontWeight: '700', color: c.textSecondary },
     // «Editar» de cada bloque
@@ -1284,7 +1282,7 @@ function makeStyles(c: ThemeColors) {
     editBtnText: { fontSize: 13.5, fontWeight: '700' },
     statusIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
     statusBtnText: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
-    heroDot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.9)' },
+    heroDot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: c.surface },
     // chapa de estado de un producto
     chip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, maxWidth: '100%' },
     chipDot: { width: 9, height: 9, borderRadius: 5 },
@@ -1307,18 +1305,18 @@ function makeStyles(c: ThemeColors) {
     legendText: { fontSize: 13, color: c.textSecondary, fontWeight: '600' },
     segments: { flexDirection: 'row', gap: 5, height: 10 },
     segment: { flex: 1, borderRadius: 5, ...(Platform.OS === 'web' ? ({ transformOrigin: 'left center' } as object) : {}) },
-    heroClient: { fontSize: 32, lineHeight: 37, fontWeight: '800', color: c.onPrimary, letterSpacing: -0.9 },
-    heroLine: { fontSize: 15, color: 'rgba(0, 42, 57, 0.78)', fontWeight: '600' },
+    heroClient: { fontSize: 32, lineHeight: 37, fontWeight: '800', color: c.onHero, letterSpacing: -0.9 },
+    heroLine: { fontSize: 15, color: c.textSecondary, fontWeight: '600' },
     heroFacts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6, marginTop: 8 },
     heroFact: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%', minHeight: 28 },
-    heroFactText: { fontSize: 15, color: c.onPrimary, fontWeight: '500', flexShrink: 1 },
+    heroFactText: { fontSize: 15, color: c.onHero, fontWeight: '500', flexShrink: 1 },
     heroItems: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
-    heroItem: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(255,255,255,0.42)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '100%' },
-    heroItemText: { fontSize: 13.5, fontWeight: '600', color: c.onPrimary, flexShrink: 1 },
+    heroItem: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: c.fill, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '100%' },
+    heroItemText: { fontSize: 13.5, fontWeight: '600', color: c.onHero, flexShrink: 1 },
     totalHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
     totalLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, width: '100%' },
     heroSideEnd: { alignItems: 'flex-end', gap: 10 },
-    total: { fontSize: 40, fontWeight: '800', color: c.onPrimary, letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
+    total: { fontSize: 40, fontWeight: '800', color: c.onHero, letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
     // cifras clave
     tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     tile: { flexGrow: 1, flexBasis: 0, minWidth: 180, borderRadius: 20, padding: 16, gap: 4 },

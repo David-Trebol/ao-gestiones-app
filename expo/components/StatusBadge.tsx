@@ -56,14 +56,6 @@ export const statusConfig: Record<OrderStatus, StatusConfig> = {
   },
 };
 
-const iconMap = {
-  pending: Clock,
-  processing: Loader,
-  shipped: Truck,
-  delivered: CheckCircle,
-  cancelled: XCircle,
-};
-
 interface Props {
   status: OrderStatus;
   /** no todos los productos han llegado a ese estado: «Enviado parcialmente» */
@@ -71,13 +63,27 @@ interface Props {
   size?: 'sm' | 'default';
 }
 
+/** Punto de color de cada estado (el mismo de los contadores de la lista y de las píldoras) */
+export const STATUS_DOT: Record<OrderStatus, { light: string; dark: string }> = {
+  pending: { light: '#FF9500', dark: '#FF9F0A' },
+  processing: { light: '#F2B705', dark: '#FFCC00' },
+  shipped: { light: '#0EA5E9', dark: '#38BDF8' },
+  delivered: { light: '#22A447', dark: '#30D158' },
+  cancelled: { light: '#FF3B30', dark: '#FF453A' },
+};
+
+/**
+ * Píldora de estado (rediseño): punto de color y nombre sobre su tinte. «… parcialmente» lleva además un borde
+ * discontinuo del color del estado, para distinguirlo de un vistazo del estado completo.
+ */
 const StatusBadge = React.memo(function StatusBadge({ status, partial = false, size = 'default' }: Props) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const config = statusConfig[status] || statusConfig.pending;
-  const Icon = iconMap[status] || Clock;
   const isSmall = size === 'sm';
   const bg = colors[config.bgKey];
   const textColor = colors[config.textKey];
+  const dot = (STATUS_DOT[status] || STATUS_DOT.pending)[isDark ? 'dark' : 'light'];
+  const border = partial ? 1.5 : 0;
 
   return (
     <View
@@ -86,23 +92,24 @@ const StatusBadge = React.memo(function StatusBadge({ status, partial = false, s
         {
           alignSelf: 'flex-start',
           backgroundColor: bg,
-          borderColor: textColor,
-          // parcialmente: borde discontinuo, para distinguirlo de un vistazo del estado completo
-          borderWidth: partial ? 1 : 0,
+          borderColor: dot,
+          borderWidth: border,
           borderStyle: partial ? 'dashed' : 'solid',
-          paddingHorizontal: (isSmall ? 7 : 11) - (partial ? 1 : 0),
-          paddingVertical: (isSmall ? 3 : 5) - (partial ? 1 : 0),
+          gap: isSmall ? 6 : 7,
+          paddingLeft: (isSmall ? 9 : 11) - border,
+          paddingRight: (isSmall ? 10 : 12) - border,
+          minHeight: isSmall ? 24 : 28,
         },
       ]}
       testID={`status-badge-${status}${partial ? '-parcial' : ''}`}
     >
-      <Icon size={isSmall ? 10 : 13} color={textColor} />
+      <View style={{ width: isSmall ? 7 : 8, height: isSmall ? 7 : 8, borderRadius: 4, backgroundColor: dot }} />
       <Text
         style={[
           styles.text,
           {
             color: textColor,
-            fontSize: isSmall ? 11 : 12,
+            fontSize: isSmall ? 12.5 : 13.5,
           },
         ]}
       >
@@ -125,11 +132,10 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
     borderRadius: 100,
   },
   text: {
     fontWeight: '600' as const,
-    letterSpacing: 0.1,
+    letterSpacing: -0.05,
   },
 });

@@ -25,12 +25,10 @@ export default function WebGlobalStyles() {
       :root { color-scheme: ${isDark ? 'dark' : 'light'}; }
       html { background-color: ${colors.background}; }
       body { background-color: transparent; }
-      /* Brillo de color en una capa fija propia: «background-attachment: fixed» hace que Safari de iOS repinte sin parar */
       /* Alto = zona visible real. En Safari de iPhone, 100vh mide la pantalla SIN las barras del navegador,
          así que la barra de pestañas y los botones de abajo quedaban debajo de la barra de Safari y no se podían pulsar. */
       html, body, #root { height: 100%; height: 100dvh; }
       body { overscroll-behavior: none; }
-      body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background-image: ${colors.ambient}; background-repeat: no-repeat; }
       body, input, textarea, button, [dir] { font-family: ${FONT_FAMILY}; }
       body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
       ::selection { background: ${colors.primarySoftAlt}; }
@@ -49,18 +47,18 @@ export default function WebGlobalStyles() {
       ::-webkit-scrollbar-thumb { background: ${isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.18)'}; border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
       ::-webkit-scrollbar-track { background: transparent; }
       @media (prefers-reduced-motion: reduce) {
-        *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+        *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
       }
     `;
-    // Figtree, la tipografía de alphaomega-electronics.com
-    if (!document.getElementById('ao-font-figtree')) {
+    // Inter para Windows y Android (en iPhone y Mac se usa la letra del sistema y este archivo no llega a descargarse)
+    if (!document.getElementById('ao-font-inter')) {
       const pre = document.createElement('link');
       pre.rel = 'preconnect'; pre.href = 'https://fonts.gstatic.com'; pre.crossOrigin = 'anonymous';
       document.head.appendChild(pre);
       const link = document.createElement('link');
-      link.id = 'ao-font-figtree';
+      link.id = 'ao-font-inter';
       link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap';
+      link.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap';
       document.head.appendChild(link);
     }
     // Idioma de la página (lectores de pantalla y formato de fechas del navegador)

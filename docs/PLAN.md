@@ -207,8 +207,11 @@ Del plan de 47 mejoras de la auditoría (documento privado; los números 1.1, 2.
 
 Cambia la colocación, los tamaños, la letra y los colores; los textos, los datos y las funciones se quedan como están. Dirección elegida: grises neutros con azul solo en botones y enlaces (la marca solo en el logo), letra del sistema de Apple o Inter, fondo liso con tarjetas limpias y vidrio solo en barras flotantes, animaciones vistosas que respetan «reducir movimiento».
 - [x] 1. Maqueta navegable de la lista y la ficha con datos de ejemplo (página privada «Maqueta del rediseño» en Claude). Revisada con Codex y con el revisor de UX; probada en los 7 tamaños, claro, oscuro y con movimiento reducido. La app no se ha tocado.
-- [ ] 2. Visto bueno de la maqueta (o cambios que pida).
-- [ ] 3. Llevarlo a la app pantalla a pantalla (lista, ficha, formulario, resto), cada una publicada y comprobada en Vercel, y actualizar la skill `estilo-vidrio-ao`.
+- [x] 2. Visto bueno de la maqueta («Sí, empieza», 18/12/2026).
+- [x] 3a. Base y lista: letra, colores y fondo nuevos en toda la app; navegación (barra de pestañas, carril de tableta y barra lateral), píldoras de estado y la lista de pedidos (resumen, incidencias, atención, filtros, tarjetas, tabla y carpetas por año y referencia) como en la maqueta. Skill `estilo-vidrio-ao` actualizada. Las demás pantallas solo cambian de color.
+- [ ] 3b. Ficha del pedido como en la maqueta.
+- [ ] 3c. Formulario/editor.
+- [ ] 3d. Resto (Referencias, Fabricantes, Gráficos, Ajustes, Buscador, entrada); quitar los cuadros naranjas que quedan (iconos de la ficha y grupos del Buscador).
 
 ## Fase 4 · Propuestas de negocio (solo con aprobación)
 

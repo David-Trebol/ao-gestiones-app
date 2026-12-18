@@ -3,23 +3,21 @@ import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 import type { ThemeColors } from './colors';
 
 /**
- * Tokens de diseño con el lenguaje de Apple: fuente del sistema (SF en Mac/iPhone, Inter en el resto),
- * escala tipográfica de iOS, radios continuos, espaciado base 4, sombras muy suaves y vidrio.
+ * Tokens de diseño con el lenguaje de Apple (rediseño del 18/12/2026): letra del sistema de Apple en iPhone y Mac
+ * e Inter en el resto, escala tipográfica de iOS, radios amplios, espaciado base 4, tarjetas lisas con sombra muy
+ * suave y vidrio solo en las barras flotantes.
  */
 
-/** Figtree (la tipografía de la web de Alpha Omega, desde Google Fonts); si no carga, la del sistema */
+/** Letra del sistema de Apple (SF) en iPhone y Mac; en Windows y Android, Inter (Google Fonts) */
 export const FONT_FAMILY = Platform.select({
-  web: '"Figtree", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  web: '-apple-system, BlinkMacSystemFont, "Inter", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
   default: undefined,
 });
 
-/** Fuente para títulos grandes: la misma Figtree de alphaomega-electronics.com */
-export const DISPLAY_FAMILY = Platform.select({
-  web: '"Figtree", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-  default: undefined,
-});
+/** Títulos grandes: la misma familia (en Apple, el sistema elige solo la versión «Display» a tamaños grandes) */
+export const DISPLAY_FAMILY = FONT_FAMILY;
 
-/** Fondo del contenido de una pantalla: transparente en web, porque el fondo (con su brillo) lo pone la propia escena */
+/** Fondo del contenido de una pantalla: transparente en web, porque el fondo lo pone la propia escena */
 export function canvas(colors: ThemeColors): string {
   return Platform.OS === 'web' ? 'transparent' : colors.background;
 }
@@ -27,11 +25,10 @@ export function canvas(colors: ThemeColors): string {
 /**
  * Fondo de cada escena de la navegación: SIEMPRE opaco. Las pantallas que no están activas siguen pintadas
  * debajo (pestañas y pila), así que un fondo transparente hacía que se vieran unas encima de otras.
- * En web lleva el brillo de color para que el aspecto sea el mismo.
+ * Desde el rediseño del 18/12/2026, el mismo gris liso en web y en el móvil.
  */
 export function sceneBackground(colors: ThemeColors): ViewStyle {
-  if (Platform.OS !== 'web') return { backgroundColor: colors.background };
-  return { backgroundColor: colors.background, backgroundImage: colors.ambient, backgroundRepeat: 'no-repeat' } as unknown as ViewStyle;
+  return { backgroundColor: colors.background };
 }
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32, huge: 48 } as const;
@@ -40,7 +37,7 @@ export const radius = { sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, pill: 999 } as c
 
 /** Escala tipográfica (tamaños de iOS) */
 export const type = {
-  largeTitle: { fontSize: 34, fontWeight: '800', letterSpacing: -0.9, lineHeight: 41, ...(DISPLAY_FAMILY ? { fontFamily: DISPLAY_FAMILY } : {}) },
+  largeTitle: { fontSize: 34, fontWeight: '700', letterSpacing: -0.95, lineHeight: 40, ...(DISPLAY_FAMILY ? { fontFamily: DISPLAY_FAMILY } : {}) },
   title1: { fontSize: 26, fontWeight: '700', letterSpacing: -0.5, lineHeight: 32 },
   title2: { fontSize: 21, fontWeight: '700', letterSpacing: -0.35, lineHeight: 26 },
   title3: { fontSize: 18, fontWeight: '600', letterSpacing: -0.25, lineHeight: 23 },
@@ -53,10 +50,11 @@ export const type = {
 } satisfies Record<string, TextStyle>;
 
 /** Sombra muy suave para tarjetas (en oscuro no hace falta: las superficies ya se separan por tono) */
+export const CARD_SHADOW_WEB = '0 1px 2px rgba(0,0,0,0.06), 0 8px 28px rgba(0,0,0,0.06)';
 export function cardShadow(isDark: boolean): ViewStyle {
   if (isDark) return {};
   return Platform.select<ViewStyle>({
-    web: { boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.04)' } as ViewStyle,
+    web: { boxShadow: CARD_SHADOW_WEB } as ViewStyle,
     default: {
       shadowColor: '#000',
       shadowOpacity: 0.06,
@@ -84,45 +82,32 @@ export function glass(background: string, blur = 20): ViewStyle {
 export function liquidGlass(colors: ThemeColors, isDark: boolean, opts: { strong?: boolean; blur?: number } = {}): ViewStyle {
   const bg = opts.strong ? colors.glassStrong : colors.glass;
   if (Platform.OS !== 'web') return { backgroundColor: isDark ? colors.surface : colors.surface };
-  const blur = opts.blur ?? 24;
+  const blur = opts.blur ?? 22;
   return {
     backgroundColor: bg,
     backdropFilter: `blur(${blur}px) saturate(180%)`,
     WebkitBackdropFilter: `blur(${blur}px) saturate(180%)`,
     borderWidth: 1,
     borderColor: colors.glassBorder,
-    boxShadow: `inset 0 1px 0 ${colors.glassHighlight}, 0 10px 30px rgba(0,0,0,${isDark ? 0.45 : 0.12}), 0 1px 3px rgba(0,0,0,${isDark ? 0.3 : 0.06})`,
+    boxShadow: `inset 0 1px 0 ${colors.glassHighlight}, 0 10px 30px rgba(0,0,0,${isDark ? 0.55 : 0.12}), 0 1px 3px rgba(0,0,0,${isDark ? 0.3 : 0.06})`,
   } as unknown as ViewStyle;
 }
 
 /**
- * Panel de vidrio esmerilado (estilo «Glassy dashboard»): tarjetas translúcidas sobre el fondo cálido difuminado,
- * borde claro, brillo interior arriba y sombra amplia y suave. En iOS/Android, superficie normal con sombra.
- * Úsalo en contenedores (tarjetas, tablas), no en cada fila: el desenfoque cuesta en móviles.
+ * Tarjeta lisa (rediseño): blanca en claro y gris #1C1C1E en oscuro, sin borde, con una sombra muy suave en claro.
+ * Sin desenfoque: el vidrio queda solo para las barras flotantes (`liquidGlass`).
  */
 export function panel(colors: ThemeColors, isDark: boolean): ViewStyle {
-  if (Platform.OS !== 'web') return { backgroundColor: colors.surface, ...cardShadow(isDark) };
-  return {
-    backgroundColor: colors.glass,
-    backdropFilter: 'blur(22px) saturate(160%)',
-    WebkitBackdropFilter: 'blur(22px) saturate(160%)',
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
-    boxShadow: `inset 0 1px 0 ${colors.glassHighlight}, 0 12px 32px rgba(0,42,57,${isDark ? 0.4 : 0.08}), 0 1px 2px rgba(0,42,57,${isDark ? 0.3 : 0.05})`,
-  } as unknown as ViewStyle;
+  return { backgroundColor: colors.surface, ...cardShadow(isDark) };
 }
 
 /**
- * La única tarjeta en color sólido de cada pantalla (la protagonista): degradado naranja de la marca con texto navy.
- * El texto encima va en colors.onPrimary (#002A39), que contrasta más de 7:1 con el naranja.
+ * Tarjeta protagonista de una pantalla (total del pedido, facturación, primer resultado del Buscador): en el rediseño
+ * es una tarjeta lisa como las demás; destaca por el tamaño de sus cifras. El texto encima va en `colors.onHero`.
  */
 export function heroFill(colors: ThemeColors): ViewStyle {
-  if (Platform.OS !== 'web') return { backgroundColor: colors.brand };
-  return {
-    backgroundColor: colors.brand,
-    backgroundImage: 'linear-gradient(135deg, #FFB063 0%, #FF8718 48%, #F57200 100%)',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 18px 40px rgba(255,120,10,0.28), 0 2px 6px rgba(160,70,0,0.18)',
-  } as unknown as ViewStyle;
+  if (Platform.OS !== 'web') return { backgroundColor: colors.surface };
+  return { backgroundColor: colors.surface, boxShadow: CARD_SHADOW_WEB } as unknown as ViewStyle;
 }
 
 /** Quita el contorno del navegador en campos de texto (el foco se marca con el borde del propio campo) */

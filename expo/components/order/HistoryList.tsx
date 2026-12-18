@@ -77,7 +77,7 @@ export default function HistoryList({ items, createdAt, loading, error, onRestor
                 <Text style={s.muted}>Sin cambios en los datos que se ven en la ficha.</Text>
               ) : (
                 lines.map((l, j) => (
-                  <View key={j} style={[s.change, { backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,42,57,0.035)' }]} testID={`history-line-${k}-${j}`}>
+                  <View key={j} style={[s.change, { backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.035)' }]} testID={`history-line-${k}-${j}`}>
                     <Text style={s.changeLabel} numberOfLines={2}>{l.section === 'Pedido' || l.section === 'Total' ? l.label : `${l.section} · ${l.label}`}</Text>
                     <Text style={s.changeValue} numberOfLines={4}>
                       <Text style={[s.before, l.before === '—' && { textDecorationLine: 'none' }]}>{l.before}</Text>

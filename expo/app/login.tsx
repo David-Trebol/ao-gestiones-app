@@ -264,7 +264,7 @@ export default function LoginScreen() {
           <View style={st.featureList}>
             {features.map(({ Icon, title, text }) => (
               <View key={title} style={st.feature}>
-                <View style={[st.featureIcon, { backgroundColor: colors.brand }]}>
+                <View style={[st.featureIcon, { backgroundColor: colors.primaryFill }]}>
                   <Icon size={18} color={colors.onPrimary} strokeWidth={2.3} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>

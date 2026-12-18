@@ -1317,7 +1317,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
             const resumenCard = (
               <View style={[styles.totalsCard, { backgroundColor: colors.surface }, cardShadow(isDark)]}>
                 <View style={styles.totalsHead}>
-                  <View style={[formFieldStyles.sectionIcon, { backgroundColor: colors.brand }]}>
+                  <View style={[formFieldStyles.sectionIcon, { backgroundColor: colors.primaryFill }]}>
                     <Euro size={16} color={colors.onPrimary} strokeWidth={2.3} />
                   </View>
                   <Text style={[formFieldStyles.sectionTitle, { color: colors.text, flex: 1 }]} accessibilityRole="header">Resumen</Text>
@@ -1718,7 +1718,7 @@ function FormSection({ title, subtitle, action, children, collapsible, startOpen
     <View ref={wrapRef} style={formFieldStyles.sectionWrap} testID={anchor ? `section-${anchor}` : undefined}>
       <View style={formFieldStyles.sectionHead}>
         {!!Icon && (
-          <View style={[formFieldStyles.sectionIcon, { backgroundColor: colors.brand }]}>
+          <View style={[formFieldStyles.sectionIcon, { backgroundColor: colors.primaryFill }]}>
             <Icon size={16} color={colors.onPrimary} strokeWidth={2.3} />
           </View>
         )}

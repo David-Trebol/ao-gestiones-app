@@ -2,18 +2,20 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { Plus } from 'lucide-react-native';
 import { useTheme } from '@/contexts/ThemeContext';
-import { radius, type } from '@/constants/theme';
+import { radius } from '@/constants/theme';
 
 interface Props {
   title: string;
   subtitle?: string;
+  /** Botón gris (acción secundaria, p. ej. «Añadir año») en vez de azul */
+  secondary?: boolean;
   actionLabel?: string;
   onAction?: () => void;
 }
 
 /** Título grande de sección (tipo "large title" de iOS) + botón pill opcional */
-export default React.memo(function SectionHeader({ title, subtitle, actionLabel, onAction }: Props) {
-  const { colors } = useTheme();
+export default React.memo(function SectionHeader({ title, subtitle, actionLabel, onAction, secondary }: Props) {
+  const { colors, isDark } = useTheme();
   return (
     <View style={styles.container}>
       <View style={styles.textContainer}>
@@ -24,13 +26,16 @@ export default React.memo(function SectionHeader({ title, subtitle, actionLabel,
         <Pressable
           style={({ pressed, hovered }: any) => [
             styles.actionButton,
-            { backgroundColor: colors.primaryFill, opacity: pressed ? 0.75 : hovered ? 0.9 : 1 },
+            secondary
+              ? { backgroundColor: hovered || pressed ? (isDark ? 'rgba(118,118,128,0.32)' : 'rgba(118,118,128,0.18)') : colors.fill }
+              : { backgroundColor: hovered || pressed ? colors.primaryDark : colors.primaryFill },
+            pressed && { transform: [{ scale: 0.96 }] },
           ]}
           onPress={onAction}
           accessibilityRole="button"
         >
-          <Plus size={15} color={colors.onPrimary} strokeWidth={2.5} />
-          <Text style={[styles.actionText, { color: colors.onPrimary }]}>{actionLabel}</Text>
+          <Plus size={16} color={secondary ? colors.text : colors.onPrimary} strokeWidth={2.3} />
+          <Text style={[styles.actionText, { color: secondary ? colors.text : colors.onPrimary }]}>{actionLabel}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -40,35 +45,42 @@ export default React.memo(function SectionHeader({ title, subtitle, actionLabel,
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    marginBottom: 20,
-    gap: 12,
+    alignItems: 'center',
+    marginTop: 8,
+    marginBottom: 16,
+    columnGap: 16,
+    rowGap: 10,
   },
   textContainer: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
   },
   title: {
-    ...type.largeTitle,
-    marginBottom: 4,
+    fontSize: 26,
+    lineHeight: 30,
+    fontWeight: '700' as const,
+    letterSpacing: -0.65,
+    marginBottom: 2,
   },
   subtitle: {
-    ...type.callout,
+    fontSize: 15,
+    lineHeight: 20,
   },
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
+    minHeight: 44,
     paddingHorizontal: 16,
-    paddingVertical: 9,
     borderRadius: radius.pill,
-    marginBottom: 2,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}),
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'background-color, transform', transitionDuration: '200ms' } as any) : {}),
   },
   actionText: {
-    color: '#FFFFFF',
     fontWeight: '600' as const,
-    fontSize: 15,
-    letterSpacing: -0.2,
+    fontSize: 14,
+    letterSpacing: -0.15,
   },
 });
