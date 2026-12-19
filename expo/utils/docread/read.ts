@@ -5,7 +5,6 @@
 import { ParseContext, ParsedDoc, ReadResult } from './types';
 
 export const DOC_READ_SUPPORTED = false;
-export const LIMITS = { maxBytes: 25 * 1024 * 1024, maxPdfPages: 30, maxOcrPages: 8 };
 export class DocReadError extends Error {}
 export type Progress = (p: { step: string; fraction?: number }) => void;
 export interface ReadInput {

@@ -26,7 +26,6 @@ export const MOTION_KEYFRAMES_CSS = `
   @keyframes ao-slide { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
   @keyframes ao-bump { 0% { transform: scale(0.86); } 55% { transform: scale(1.08); } 100% { transform: none; } }
   @keyframes ao-pulse { 0% { box-shadow: 0 0 0 0 var(--ao-pulse, rgba(0,113,227,0.45)); } 100% { box-shadow: 0 0 0 12px rgba(0,0,0,0); } }
-  @keyframes ao-tab-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   /* Levantar al pasar el ratón (solo con ratón; en el móvil no se queda «enganchado») */
   [data-lift][data-lift] { transition: transform .4s ${EASE}, box-shadow .4s ease, background-color .3s ease; }
   @media (hover: hover) {
