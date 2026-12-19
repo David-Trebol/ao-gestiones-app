@@ -171,6 +171,16 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
 - Revisado por un agente revisor de código y por el revisor de UX (Codex se quedó sin cupo ese día). Se arregló lo cierto: azul de la pestaña activa en oscuro, contador elegido con contraste suficiente, gris secundario #636366, «reducir movimiento» sin retrasos, botones de sección de 44 px, columnas fijas en las carpetas y vidrio algo más opaco. El carril de la tableta tiene un tamaño intermedio con nombres para el móvil girado (844 × 390).
 - Medidas que se mantienen de la auditoría: en 390 × 844 el primer pedido se ve sin bajar, «Procesando» y «Referencias» se leen enteros (nombres de pestaña a 11 px en 390 y a 10,5 en 375; solo iconos en 360 y 320) y los cinco estados van en fila desde 360 px (tres y dos en 320).
 
+## 19/12/2026 · Rediseño de la ficha del pedido
+
+- Pidió seguir con la ficha («Sigue con la ficha») y usar Codex para tareas y revisión.
+- Hecho como en la maqueta, sin cambiar textos, botones ni importes: cabecera sobre el fondo (referencia, fecha y estado; cliente en grande; teléfono y email como enlaces), total con su IVA y «Editar pedido» (a la derecha en ordenador, en su tarjeta en el móvil), cifras clave con icono gris, títulos de bloque con su número y «Editar» como enlace azul.
+- Orden en ordenador: progreso | seguimiento, productos, lo que nos cuesta | lo que paga el cliente, cliente | pedido y documentos, notas | archivos, historial. En el móvil, el de antes (productos primero).
+- «Resumen económico» pasa a dos tarjetas: «Lo que nos cuesta y lo que ganamos» y «Lo que paga el cliente». En ordenador, los totales salen del pie de la tabla de productos, que solo conserva los gastos de envío.
+- Las filas de productos ya no se tiñen del color de su estado (colores neutros, como la maqueta): el color va en la chapa del estado. Los trámites del fabricante son etiquetas de color que bajan de línea si no caben.
+- Diferencias con la maqueta a propósito: en el móvil las cifras clave son algo más pequeñas, para seguir viendo el primer producto al abrir (decisión del 18/12/2026), y «Pedido y documentos» va en 3 columnas en tableta.
+- Codex hizo el historial en recuadros y el script de capturas, y revisó el cambio: no encontró cambios de lógica ni textos perdidos. Se arregló lo cierto: trámites que se cortaban en la tabla de ordenador, contraste de la fecha de «Pagado» y de los enlaces al pasar el ratón, importes largos en las cifras clave y nombres de empresa largos (hasta 3 líneas).
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |

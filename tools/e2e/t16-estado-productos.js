@@ -40,16 +40,18 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} $
     check(`[${tag}] no cambia importes ni el resto del producto`, o1().total_with_vat === total0 && JSON.stringify(o1().items.map(({ item_status, ...x }) => x)) === items0);
     await p.goto(base + '/order-detail?orderId=o1', { waitUntil: 'networkidle' }); await wt(2500);
     await p.mouse.move(2, 2); await wt(600);
-    const bg = await p.evaluate(() => [0, 1].map(i => getComputedStyle(document.querySelector(`[data-testid="item-row-${i}"]`)).backgroundColor));
-    check(`[${tag}] fila azul cielo (enviado) y amarilla (pendiente)`, /rgba\(14, 165, 233|rgba\(56, 189, 248/.test(bg[0]) && /rgba\(255, 204, 0/.test(bg[1]), bg.join(' | '));
+    // Rediseño del 19/12/2026: la fila ya no se tiñe (colores neutros, como la maqueta); el color del estado va en la chapa de cada producto
+    const bg = await p.evaluate(() => [0, 1].map(i => getComputedStyle(document.querySelector(`[data-testid="item-status-${i}"]`)).borderTopColor));
+    check(`[${tag}] chapa azul cielo (enviado) y amarilla (pendiente)`, /rgba\(14, 165, 233|rgba\(56, 189, 248/.test(bg[0]) && /rgba\(230, 180, 0|rgba\(255, 204, 0/.test(bg[1]), bg.join(' | '));
     check(`[${tag}] la chapa muestra el estado`, (await p.getByTestId('item-status-0').first().innerText()).includes('Enviado'));
     const pillH = await p.getByTestId('order-status').evaluate(e => e.getBoundingClientRect().height);
-    check(`[${tag}] estado del pedido arriba con tamaño ajustado`, pillH >= 46 && pillH <= 52, String(pillH));
+    // Rediseño del 19/12/2026: la misma píldora de estado que en la lista (28 px en móvil y tableta, 34 px en ordenador)
+    check(`[${tag}] estado del pedido arriba con tamaño ajustado`, pillH >= 26 && pillH <= 40, String(pillH));
     await edit();
     await p.getByTestId('edit-item-status-1-delivered').click(); await wt(200);
     await save();
     await p.goto(base + '/order-detail?orderId=o1', { waitUntil: 'networkidle' }); await wt(2500); await p.mouse.move(2, 2); await wt(500);
-    const bgD = await p.evaluate(() => getComputedStyle(document.querySelector('[data-testid="item-row-1"]')).backgroundColor);
+    const bgD = await p.evaluate(() => getComputedStyle(document.querySelector('[data-testid="item-status-1"]')).borderTopColor);
     check(`[${tag}] «Entregado» se guarda y tiene su color (verde)`, o1().items[1].item_status === 'delivered' && /rgba\(52, 199, 89|rgba\(48, 209, 88/.test(bgD), bgD);
     await edit();
     await p.getByTestId('edit-item-status-1-none').click(); await wt(200);

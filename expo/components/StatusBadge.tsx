@@ -60,7 +60,8 @@ interface Props {
   status: OrderStatus;
   /** no todos los productos han llegado a ese estado: «Enviado parcialmente» */
   partial?: boolean;
-  size?: 'sm' | 'default';
+  /** `lg`: la de la cabecera de la ficha en ordenador, encima del total */
+  size?: 'sm' | 'default' | 'lg';
 }
 
 /** Punto de color de cada estado (el mismo de los contadores de la lista y de las píldoras) */
@@ -80,6 +81,7 @@ const StatusBadge = React.memo(function StatusBadge({ status, partial = false, s
   const { colors, isDark } = useTheme();
   const config = statusConfig[status] || statusConfig.pending;
   const isSmall = size === 'sm';
+  const isLarge = size === 'lg';
   const bg = colors[config.bgKey];
   const textColor = colors[config.textKey];
   const dot = (STATUS_DOT[status] || STATUS_DOT.pending)[isDark ? 'dark' : 'light'];
@@ -95,21 +97,21 @@ const StatusBadge = React.memo(function StatusBadge({ status, partial = false, s
           borderColor: dot,
           borderWidth: border,
           borderStyle: partial ? 'dashed' : 'solid',
-          gap: isSmall ? 6 : 7,
-          paddingLeft: (isSmall ? 9 : 11) - border,
-          paddingRight: (isSmall ? 10 : 12) - border,
-          minHeight: isSmall ? 24 : 28,
+          gap: isSmall ? 6 : isLarge ? 8 : 7,
+          paddingLeft: (isSmall ? 9 : isLarge ? 13 : 11) - border,
+          paddingRight: (isSmall ? 10 : isLarge ? 15 : 12) - border,
+          minHeight: isSmall ? 24 : isLarge ? 34 : 28,
         },
       ]}
       testID={`status-badge-${status}${partial ? '-parcial' : ''}`}
     >
-      <View style={{ width: isSmall ? 7 : 8, height: isSmall ? 7 : 8, borderRadius: 4, backgroundColor: dot }} />
+      <View style={{ width: isSmall ? 7 : isLarge ? 9 : 8, height: isSmall ? 7 : isLarge ? 9 : 8, borderRadius: 5, backgroundColor: dot }} />
       <Text
         style={[
           styles.text,
           {
             color: textColor,
-            fontSize: isSmall ? 12.5 : 13.5,
+            fontSize: isSmall ? 12.5 : isLarge ? 15 : 13.5,
           },
         ]}
       >

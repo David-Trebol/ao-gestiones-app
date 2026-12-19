@@ -1,23 +1,23 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Briefcase, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronUp, Clock, Euro, Factory, FileText, History, IdCard, Mail, MapPin, MoreHorizontal, Package, Paperclip, Pencil, Phone, Receipt, Route, StickyNote, Tags, Truck, User, UserRound, XCircle } from 'lucide-react-native';
+import { CalendarDays, Check, ChevronDown, ChevronLeft, Euro, Factory, History, Mail, MapPin, MoreHorizontal, Package, Pencil, Phone, Tags, TrendingUp, Truck, XCircle } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { CompactTitleBar, PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
-import { canvas, heroFill, panel } from '@/constants/theme';
-import { enter, fx, pulse, sheen, useCountUp } from '@/constants/motion';
+import { canvas, panel } from '@/constants/theme';
+import { enter, fx, pulse, useCountUp } from '@/constants/motion';
 import { ITEM_STATUS_COUNT, ITEM_STATUS_LABEL, itemCountText, itemProgress, itemTone } from '@/constants/itemStatus';
 import { ITEM_OF_ORDER, effectiveItemStatus, lowestStageIndex, orderStage, stageCountText, stageLabel } from '@/utils/orderStatus';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { ThemeColors } from '@/constants/colors';
-import { STATUS_ICONS, statusConfig } from '@/components/StatusBadge';
+import StatusBadge, { STATUS_ICONS, statusConfig } from '@/components/StatusBadge';
 import SelectSheet from '@/components/SelectSheet';
 import { showToast } from '@/components/Toast';
 import { FileViewerModal, FilesGrid, fileKey, type FileEntry } from '@/components/editor/OrderFiles';
 import HistoryList from '@/components/order/HistoryList';
-import { SUPPLIER_EVENT_ICON, SUPPLIER_EVENT_LABEL, SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_PENDING_TINT, SUPPLIER_STEPS, SUPPLIER_TINT, dmy, isPaymentPending, nextSupplierStep, orderSupplierNames, sortedLog, supplierSteps } from '@/constants/supplierLog';
+import { SUPPLIER_EVENT_ICON, SUPPLIER_EVENT_LABEL, SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_PENDING_TINT, SUPPLIER_STEPS, dmy, isPaymentPending, nextSupplierStep, orderSupplierNames, sortedLog, supplierSteps } from '@/constants/supplierLog';
 import type { Customer, ItemStatus, OrderItem, OrderStatus } from '@/types';
 import { formatCurrency, formatDate } from '@/utils/calculations';
 import { margin, orderFigures } from '@/utils/analytics';
@@ -39,6 +39,12 @@ const pctLabel = (r: number) => `${String(r).replace('.', ',')} %`;
 const nb = (t: string) => t.replace(/ /g, ' ');
 /** Separador «·» pegado a lo de antes: si la línea se parte, el punto queda al final y nunca suelto al principio */
 const SEP = ' · ';
+
+/** Mezcla dos colores «#RRGGBB» (`t`: cuánto del segundo): texto oscuro de los trámites encima de su color suave */
+const mix = (a: string, b: string, t: number) => {
+  const ch = (x: string, k: number) => parseInt(x.slice(1 + k * 2, 3 + k * 2), 16);
+  return `#${[0, 1, 2].map(k => Math.round(ch(a, k) * (1 - t) + ch(b, k) * t).toString(16).padStart(2, '0')).join('')}`;
+};
 
 /** Tipos de IVA distintos de unas líneas, de mayor a menor */
 function vatRates(lines: { vat_percentage: number }[]): number[] {
@@ -214,7 +220,7 @@ export default function OrderDetailScreen() {
   const lateTone = late !== null && late > 0;
   const hasFollowUp = !!(order.expected_date || order.owner || order.next_action);
   // Cifras clave: las 4 en una fila si caben (180 px cada una); si no, 2 × 2 (en tablet salían 3 y la cuarta sola debajo)
-  const mobileTiles = width < 760 || (tilesW > 0 && tilesW < 4 * 180 + 3 * 12);
+  const mobileTiles = width < 760 || (tilesW > 0 && tilesW < 4 * 180 + 3 * 14);
   const narrow = width < 420;
   const tiny = width < 360; // móviles de 320 px: textos un punto más pequeños para que no se corten
   // Móvil y tablet: cabecera corta (sin dirección, sin productos y sin «N productos · M uds», que salen justo debajo)
@@ -241,7 +247,6 @@ export default function OrderDetailScreen() {
   const prodWord = stage.status === 'cancelled' ? 'enviados' : ITEM_STATUS_COUNT[stageItem][stage.total === 1 ? 0 : 1];
   const supNames = orderSupplierNames(order.items);
   const st = statusConfig[stage.status];
-  const StIcon = STATUS_ICONS[stage.status];
   const stColor = colors[st.textKey];
   // IVA a la vista (solo se muestra; los importes son los guardados)
   const productLines = order.items.filter(x => !!x.product_name?.trim() || Number(x.quantity) > 0);
@@ -263,33 +268,25 @@ export default function OrderDetailScreen() {
   // icono encima del amarillo: oscuro para que se lea
   const onDot = stage.status === 'processing' ? '#3D2C00' : '#FFFFFF';
 
-  /** «Editar» de un bloque: abre el editor en esa parte (en móviles de 320 px, solo el lápiz) */
+  /** «Editar» de un bloque: enlace azul a la derecha del título, que abre el editor en esa parte */
   const editBtn = (section: EditSection, label: string) => (
     <Pressable
       onPress={() => goEdit(section)}
-      style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [s.editBtn, { backgroundColor: hovered || pressed ? colors.primarySoftAlt : colors.primarySoft }]}
+      style={({ pressed }: { pressed: boolean; hovered?: boolean }) => [s.editBtn, pressed && { opacity: 0.6 }]}
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={`edit-block-${section}`}
     >
-      <Pencil size={14} color={colors.primary} strokeWidth={2.4} />
-      {!tiny && <Text style={[s.editBtnText, { color: colors.primary }]}>Editar</Text>}
+      {({ hovered }: { pressed: boolean; hovered?: boolean }) => <Text style={[s.editBtnText, hovered && s.underline]}>Editar</Text>}
     </Pressable>
   );
 
-  // Estado del pedido: solo se ve (se cambia en «Editar»). En ordenador va arriba a la derecha, encima del total; en móvil, junto a la referencia.
+  // Estado del pedido: solo se ve (se cambia en «Editar»). La misma píldora que en la lista: en ordenador, más grande, arriba a la derecha
+  // y encima del total; en móvil, junto a la referencia.
   const statusBadge = (
-    <View
-      key={`st-${stage.status}-${stage.partial}`}
-      style={[s.statusBadge, { backgroundColor: isDark ? '#0B2733' : '#FFFFFF' }, enter(0, 'bump', { base: 380 })]}
-      accessibilityLabel={`Estado del pedido: ${stText}`}
-      testID="order-status"
-    >
-      <View style={[s.statusIcon, { backgroundColor: stDot }]}>
-        <StIcon size={17} color={onDot} strokeWidth={2.6} />
-      </View>
-      <Text style={[s.statusBtnText, { color: stColor }]}>{stText}</Text>
+    <View key={`st-${stage.status}-${stage.partial}`} style={enter(0, 'bump', { base: 380 })} accessibilityLabel={`Estado del pedido: ${stText}`} testID="order-status">
+      <StatusBadge status={stage.status} partial={stage.partial} size={desktop ? 'lg' : 'default'} />
     </View>
   );
 
@@ -297,24 +294,39 @@ export default function OrderDetailScreen() {
   const editOrderBtn = (
     <Pressable
       onPress={() => goEdit()}
-      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.btn, !desktop && { marginLeft: 'auto' }, { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill, opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.btn, !desktop && { marginLeft: 'auto' }, width < 380 && { paddingHorizontal: 16 }, { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill }, pressed && { transform: [{ scale: 0.96 }] }]}
       accessibilityRole="button"
       testID="edit-order-btn"
     >
-      <Pencil size={16} color="#FFFFFF" />
+      <Pencil size={17} color="#FFFFFF" strokeWidth={2.2} />
       <Text style={[s.btnText, { color: '#FFFFFF' }]}>{narrow ? 'Editar' : 'Editar pedido'}</Text>
     </Pressable>
   );
 
+  // Cifras clave (como en la maqueta): icono gris junto a la etiqueta y la cifra grande debajo. En el móvil, más bajas para ver el primer producto.
   let tileN = 0;
-  const tile =(Icon: typeof Euro, tint: string, label: string, value: string, sub: string, valueColor?: string) => (
-    <View style={[s.tile, panel(colors, isDark), mobileTiles && s.tileHalf, phone && s.tilePhone, enter(++tileN, 'pop', { base: 120, step: 70 })]} testID={`kpi-${label}`} {...fx('lift')}>
-      <View style={[s.tileHead, phone && { marginBottom: 2 }]}>
-        <View style={[s.tileIcon, phone && s.tileIconPhone, { backgroundColor: tint }]}><Icon size={phone ? 13 : 15} color="#FFFFFF" strokeWidth={2.4} /></View>
-        <Text style={[s.tileLabel, (tiny || phone) && { fontSize: 12 }]} numberOfLines={mobileTiles ? 2 : 1}>{label}</Text>
+  // Ancho útil de cada cifra clave: los importes largos encogen en vez de cortarse («123.456,78 €» a 320 px)
+  const tileInner = tilesW > 0 ? (mobileTiles ? (tilesW - 10) / 2 : (tilesW - 3 * 14) / 4) - (phone ? 28 : 36) : 0;
+  const fitFs = (text: string, max: number) => (tileInner > 0 ? Math.max(13, Math.min(max, Math.floor(tileInner / (text.length * 0.62)))) : max);
+  const tile = (Icon: typeof Euro, label: string, value: string, sub: string, valueColor?: string, text?: boolean) => (
+    <View style={[s.tile, panel(colors, isDark), mobileTiles && s.tileHalf, phone && s.tilePhone, enter(++tileN, 'rise', { base: 160, step: 70 })]} testID={`kpi-${label}`} {...fx('lift')}>
+      <View style={s.tileHead}>
+        <Icon size={phone ? 14 : 16} color={colors.textSecondary} strokeWidth={2.2} />
+        <Text style={[s.tileLabel, (tiny || phone) && { fontSize: 12 }]} numberOfLines={2}>{label}</Text>
       </View>
-      <Text style={[s.tileValue, mobileTiles && { fontSize: value.length > 12 ? 16 : 19, letterSpacing: -0.3 }, valueColor ? { color: valueColor } : null]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-      <Text style={[s.tileSub, tiny && { fontSize: 11 }]} numberOfLines={1}>{sub}</Text>
+      <Text
+        style={[
+          s.tileValue,
+          text && s.tileValueText,
+          phone && (text ? s.tileValueTextPhone : s.tileValuePhone),
+          !text && { fontSize: fitFs(value, phone ? 20 : 27) },
+          valueColor ? { color: valueColor } : null,
+        ]}
+        numberOfLines={text ? 2 : 1}
+      >
+        {value}
+      </Text>
+      <Text style={[s.tileSub, tiny && { fontSize: 11.5 }]} numberOfLines={1}>{sub}</Text>
     </View>
   );
 
@@ -335,8 +347,9 @@ export default function OrderDetailScreen() {
     );
   };
   /**
-   * Fabricante y trámites del producto en un solo bloque: arriba el fabricante y debajo los tres trámites con su color
-   * (pedido azul, recibido verde, pagado naranja; el que toca, amarillo). Solo se ve: se cambia en «Editar».
+   * Fabricante y trámites del producto: arriba el fabricante y debajo los tres trámites como etiquetas de su color
+   * (pedido azul, recibido verde, pagado naranja; el que toca, amarillo; pago pendiente, rojo). Solo se ve: se cambia en «Editar».
+   * Si no caben en una línea, cada etiqueta pone la fecha debajo.
    */
   const supplierBlock = (i: number, item: OrderItem) => {
     const st = supplierSteps(item);
@@ -349,36 +362,39 @@ export default function OrderDetailScreen() {
       return (
         <View style={s.supNone} testID={`item-supbox-${i}`}>
           <View style={s.supNoneHead} accessibilityLabel="Sin fabricante" testID={`item-supplier-${i}`}>
-            <View style={[s.supIcon, s.supIconSm, { backgroundColor: colors.border }]}>
-              <Factory size={12} color="#FFFFFF" strokeWidth={2.4} />
-            </View>
+            <Factory size={16} color={colors.textSecondary} strokeWidth={2} />
             <Text style={s.supNoneText} numberOfLines={1}>Sin fabricante</Text>
           </View>
         </View>
       );
     }
-    const tone =payPend ? SUPPLIER_EVENT_TINT.payment_pending : lastDone ? SUPPLIER_EVENT_TINT[lastDone] : has ? SUPPLIER_PENDING_TINT : null;
+    const red = isDark ? '#FF8E9C' : '#C2283E';
+    const amber = isDark ? '#FFD54A' : '#7A5800';
     return (
-      <View
-        style={[s.supBox, tone ? { borderColor: tone + '59', backgroundColor: tone + (isDark ? '1F' : '12') } : { borderColor: colors.border, backgroundColor: colors.fill }]}
-        testID={`item-supbox-${i}`}
-      >
+      <View style={s.supBox} testID={`item-supbox-${i}`}>
         <View style={s.supHead} accessibilityLabel={has ? `Fabricante: ${item.supplier_name}` : 'Sin fabricante'} testID={`item-supplier-${i}`}>
-          <View style={[s.supIcon, { backgroundColor: has ? SUPPLIER_TINT : colors.border }]}>
-            <Factory size={13} color="#FFFFFF" strokeWidth={2.4} />
-          </View>
-          <Text style={[s.supName, !has && { color: colors.textSecondary, fontWeight: '600' }]} numberOfLines={2}>{item.supplier_name || 'Sin fabricante'}</Text>
+          <Factory size={16} color={colors.textSecondary} strokeWidth={2} />
+          <Text style={[s.supName, !has && { color: colors.textSecondary }]} numberOfLines={2}>{item.supplier_name || 'Sin fabricante'}</Text>
         </View>
-        <View style={s.supSteps}>
+        <View style={[s.supSteps, tiny && { gap: 4 }]}>
           {SUPPLIER_STEPS.map(t => {
             const d = st[t];
             const pp = t === 'paid' && payPend;
             const due = has && !d && t === next;
-            const c = pp ? SUPPLIER_EVENT_TINT.payment_pending : d ? SUPPLIER_EVENT_TINT[t] : due ? SUPPLIER_PENDING_TINT : null;
+            const tint = SUPPLIER_EVENT_TINT[t];
+            const fg = pp ? red : d ? mix(tint, isDark ? '#FFFFFF' : '#000000', isDark ? 0.45 : 0.42) : due ? amber : colors.textSecondary;
+            const look = pp
+              ? { backgroundColor: isDark ? 'rgba(255,142,156,0.16)' : 'rgba(239,84,104,0.12)', borderColor: red, borderWidth: 1.5 }
+              : d
+                ? { backgroundColor: tint + '26' }
+                : due
+                  ? { backgroundColor: SUPPLIER_PENDING_TINT + '29', borderColor: SUPPLIER_PENDING_TINT + '8C' }
+                  : { borderColor: colors.border };
             return (
-              <View key={t} style={[s.supStep, pp ? { backgroundColor: c + '2E', borderColor: c! } : d ? { backgroundColor: c! } : due ? { backgroundColor: c + '29', borderColor: c + '99' } : { borderColor: colors.border, borderStyle: 'dashed' }]} testID={pp ? `item-paypend-${i}` : undefined}>
-                <Text style={[s.supStepLabel, { color: pp ? (isDark ? '#FF8E9C' : '#C2283E') : d ? '#FFFFFF' : due ? (isDark ? '#FFD54A' : '#7A5800') : colors.textTertiary }]} numberOfLines={1}>{pp ? 'Pago' : SUPPLIER_EVENT_SHORT[t]}</Text>
-                <Text style={[s.supStepDate, { color: pp ? (isDark ? '#FF8E9C' : '#C2283E') : d ? '#FFFFFF' : due ? (isDark ? '#FFD54A' : '#7A5800') : colors.textTertiary }]} numberOfLines={1}>{pp ? 'Pendiente' : d ? dmy(d).slice(0, 5) : due ? 'Falta' : '—'}</Text>
+              <View key={t} style={[s.supStep, tiny && { paddingHorizontal: 8, gap: 4 }, look]} testID={pp ? `item-paypend-${i}` : undefined}>
+                {!!d && !pp && <Check size={13} color={fg} strokeWidth={2.6} />}
+                <Text style={[s.supStepLabel, { color: fg }]} numberOfLines={1}>{pp ? 'Pago' : SUPPLIER_EVENT_SHORT[t]}</Text>
+                <Text style={[s.supStepDate, { color: fg }]} numberOfLines={1}>{pp ? 'Pendiente' : d ? dmy(d).slice(0, 5) : due ? 'Falta' : '—'}</Text>
               </View>
             );
           })}
@@ -391,10 +407,11 @@ export default function OrderDetailScreen() {
     sortedLog(item.supplier_log).map((e, k) => {
       const Icon = SUPPLIER_EVENT_ICON[e.type];
       const tint = SUPPLIER_EVENT_TINT[e.type];
+      const fg = mix(tint, isDark ? '#FFFFFF' : '#000000', isDark ? 0.45 : 0.42);
       return (
-        <View key={e.id || k} style={[chips ? s.logChip : s.logEntry, { borderColor: tint + '59', backgroundColor: tint + (isDark ? '1F' : '10') }]} testID={`item-logentry-${i}-${k}`}>
-          <View style={[s.logIcon, { backgroundColor: tint }]}>
-            <Icon size={12} color="#FFFFFF" strokeWidth={2.4} />
+        <View key={e.id || k} style={chips ? [s.logChip, { backgroundColor: tint + (isDark ? '24' : '17') }] : s.logEntry} testID={`item-logentry-${i}-${k}`}>
+          <View style={[s.logIcon, { backgroundColor: tint + (isDark ? '33' : '26') }]}>
+            <Icon size={13} color={fg} strokeWidth={2.3} />
           </View>
           <Text style={s.logText} selectable>
             <Text style={s.logType}>{SUPPLIER_EVENT_LABEL[e.type]}</Text>
@@ -404,79 +421,83 @@ export default function OrderDetailScreen() {
         </View>
       );
     });
-  /** Fondo y franja de color de la fila según el estado del producto */
-  const rowTone = (item: OrderItem) => {
-    const ist = itemSt(item);
-    const tone = itemTone(ist, colors, isDark);
-    return { backgroundColor: tone.row, borderLeftWidth: 4, borderLeftColor: ist === 'none' ? 'transparent' : tone.dot };
-  };
 
   // ---------------------------------------------------------------- cabecera
+  // Tamaños de la maqueta: el cliente de 30 a 56 px y el total de 34 a 54 px según el ancho (28 px en móviles de menos de 380 px)
+  const clientFs = Math.min(56, Math.max(30, Math.round(width * 0.043)));
+  const totalFs = desktop ? Math.min(54, Math.max(34, Math.round(width * 0.038))) : width < 380 ? 28 : 34;
+  const totalStyle = { fontSize: totalFs, lineHeight: Math.round(totalFs * 1.12), letterSpacing: -0.034 * totalFs };
+  const hoverFill = isDark ? 'rgba(118,118,128,0.32)' : 'rgba(118,118,128,0.18)';
   const header = (
     <View style={s.top}>
       <View style={s.topBar}>
-        <Pressable onPress={goBack} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.backBtn, hovered && { backgroundColor: colors.fill }]} accessibilityRole="button" accessibilityLabel="Volver a Pedidos" testID="detail-back">
-          <ChevronLeft size={24} color={colors.primary} strokeWidth={2.4} />
+        <Pressable onPress={goBack} style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [s.backBtn, hovered && { backgroundColor: colors.fill }, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityLabel="Volver a Pedidos" testID="detail-back">
+          <ChevronLeft size={26} color={colors.primary} strokeWidth={2.2} />
           <Text style={s.backText}>Pedidos</Text>
         </Pressable>
         <View style={s.topActions}>
-          <Pressable onPress={() => setMenuOpen(true)} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.roundBtn, (hovered || pressed) && { backgroundColor: colors.primarySoftAlt }]} accessibilityRole="button" accessibilityLabel="Más acciones: editar, duplicar o eliminar" testID="more-actions-btn">
-            <MoreHorizontal size={20} color={colors.primary} />
+          <Pressable onPress={() => setMenuOpen(true)} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.roundBtn, (hovered || pressed) && { backgroundColor: hoverFill }, pressed && { transform: [{ scale: 0.92 }] }]} accessibilityRole="button" accessibilityLabel="Más acciones: editar, duplicar o eliminar" testID="more-actions-btn">
+            <MoreHorizontal size={20} color={colors.text} />
           </Pressable>
         </View>
       </View>
 
-      {/* Cabecera protagonista: lo primero que se busca de un pedido, como en el Excel */}
-      <View style={[s.heroCard, heroFill(colors), phone && { padding: 18, gap: 12 }, enter(0, 'pop')]} testID="hero-card">
-        <View style={sheen(500)} pointerEvents="none" />
-        <View style={s.heroMain}>
-          <View style={s.heroTopRow}>
-            <View style={{ minWidth: 0, flexShrink: 1 }}>
-              <Text style={s.heroCaption}>Referencia</Text>
-              <View style={s.refLine}>
-                <Text style={[s.ref, { flexShrink: 1 }]} selectable accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit testID="hero-ref">
-                  {orderRef(order).ref}
-                </Text>
-                {orderRef(order).manual && <Text style={s.refYear} testID="hero-ref-year">({order.year})</Text>}
-              </View>
-              {/* fecha del pedido (la misma que en la lista), debajo de la referencia: así el estado cabe al lado en el móvil */}
-              {!!order.created_at && (
-                <View style={s.refDate} accessibilityLabel={`Fecha del pedido: ${formatDate(order.created_at)}`} testID="hero-date">
-                  <CalendarDays size={13} color={colors.textSecondary} strokeWidth={2.4} />
-                  <Text style={s.refDateText}>{formatDate(order.created_at)}</Text>
-                </View>
-              )}
-            </View>
+      {/* Cabecera protagonista, sobre el fondo y sin tarjeta: lo primero que se busca de un pedido, como en el Excel.
+          Ordenador: los datos a la izquierda; estado, total, IVA, productos y «Editar» a la derecha.
+          Móvil y tablet: el total con su IVA y «Editar» van debajo en su tarjeta (si no caben juntos, «Editar» baja a su línea y el total nunca se corta). */}
+      <View style={[s.hero, desktop && s.heroWide]} testID="hero-card">
+        <View style={[s.heroMain, enter(0, 'rise', { base: 40 })]}>
+          <Text style={s.heroCaption}>Referencia</Text>
+          <View style={s.refLine}>
+            <Text style={[s.ref, { flexShrink: 1 }]} selectable accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit testID="hero-ref">
+              {orderRef(order).ref}
+            </Text>
+            {orderRef(order).manual && <Text style={s.refYear} testID="hero-ref-year">({order.year})</Text>}
             {!desktop && statusBadge}
           </View>
-          <Text style={[s.heroClient, narrow && { fontSize: 24, lineHeight: 29 }]} numberOfLines={2} selectable>
+          {/* fecha del pedido (la misma que en la lista), debajo de la referencia */}
+          {!!order.created_at && (
+            <View style={s.refDate} accessibilityLabel={`Fecha del pedido: ${formatDate(order.created_at)}`} testID="hero-date">
+              <CalendarDays size={16} color={colors.textSecondary} strokeWidth={2.2} />
+              <Text style={s.refDateText}>{formatDate(order.created_at)}</Text>
+            </View>
+          )}
+          <Text style={[s.heroClient, { fontSize: clientFs, lineHeight: Math.round(clientFs * 1.12), letterSpacing: -0.032 * clientFs }, phone && { marginTop: 12 }]} numberOfLines={3} selectable accessibilityRole="header">
             {c.nombre_empresa || 'Sin nombre de empresa'}
           </Text>
-          {!!person && <Text style={s.heroLine} numberOfLines={1}>{person}</Text>}
-          <View style={[s.heroFacts, phone && { marginTop: 6, rowGap: 4 }]}>
+          {!!person && <Text style={[s.heroLine, phone && { fontSize: 16, marginTop: 6 }]} numberOfLines={1}>{person}</Text>}
+          <View style={[s.heroFacts, phone && { marginTop: 8 }]}>
             {!!addr && !compactHero && (
               <View style={s.heroFact}>
-                <MapPin size={15} color={colors.textSecondary} />
-                <Text style={s.heroFactText} numberOfLines={2}>{addr}</Text>
+                <MapPin size={17} color={colors.textSecondary} strokeWidth={2} />
+                <Text style={[s.heroFactText, { color: colors.textSecondary }]} numberOfLines={2}>{addr}</Text>
               </View>
             )}
             {!!phones[0] && (
               <Pressable style={s.heroFact} onPress={() => void Linking.openURL(telUrl(phones[0]))} accessibilityRole="link">
-                <Phone size={15} color={colors.textSecondary} />
-                <Text style={s.heroFactText} numberOfLines={1}>{phones[0]}</Text>
+                {({ hovered }: { pressed: boolean; hovered?: boolean }) => (
+                  <>
+                    <Phone size={17} color={colors.primary} strokeWidth={2} />
+                    <Text style={[s.heroFactText, hovered && s.underline]} numberOfLines={1}>{phones[0]}</Text>
+                  </>
+                )}
               </Pressable>
             )}
             {!!c.email && (
               <Pressable style={[s.heroFact, { flexShrink: 1 }]} onPress={() => void Linking.openURL(mailtoUrl(c.email))} accessibilityRole="link">
-                <Mail size={15} color={colors.textSecondary} />
-                <Text style={s.heroFactText} numberOfLines={1}>{c.email}</Text>
+                {({ hovered }: { pressed: boolean; hovered?: boolean }) => (
+                  <>
+                    <Mail size={17} color={colors.primary} strokeWidth={2} />
+                    <Text style={[s.heroFactText, hovered && s.underline]} numberOfLines={1}>{c.email}</Text>
+                  </>
+                )}
               </Pressable>
             )}
           </View>
           {it.names.length > 0 && !compactHero && (
             <View style={s.heroItems}>
               {order.items.filter(x => !!x.product_name?.trim() || Number(x.quantity) > 0).slice(0, 3).map((x, k) => (
-                <View key={k} style={[s.heroItem, enter(k, 'pop', { base: 260, step: 70 })]}>
+                <View key={k} style={[s.heroItem, enter(k, 'pop', { base: 300, step: 70 })]}>
                   <View style={[s.heroDot, { backgroundColor: itemTone(itemSt(x), colors, isDark).dot }]} />
                   <Text style={s.heroItemText} numberOfLines={1}>{`${Number(x.quantity) || 1}× ${x.product_name?.trim() || 'Sin nombre'}`}</Text>
                 </View>
@@ -489,79 +510,80 @@ export default function OrderDetailScreen() {
             </View>
           )}
         </View>
-        {/* Ordenador: estado, total, IVA, productos y «Editar» a la derecha.
-            Móvil y tablet: «Total» con su IVA al lado y debajo el importe con «Editar» (si no caben juntos, «Editar» baja a su línea y el total nunca se corta) */}
-        <View style={[s.heroSide, desktop ? { alignItems: 'flex-end' } : { width: '100%', gap: 4 }]}>
-          {desktop ? (
-            <>
-              <View style={{ marginBottom: 6 }}>{statusBadge}</View>
-              <View>
-                <Text style={[s.heroCaption, { textAlign: 'right' }]}>{noVat ? 'Total' : 'Total con IVA'}</Text>
-                <Text style={[s.total, { textAlign: 'right' }]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Total ${formatCurrency(order.total_with_vat)}`}>
-                  {formatCurrency(totalShown)}
-                </Text>
-              </View>
-              <View style={s.heroSideEnd}>
-                <View style={{ flexShrink: 1, minWidth: 0, alignItems: 'flex-end' }}>
-                  <View style={[s.vatPill, { alignSelf: 'flex-end' }]} testID="vat-badge">
-                    <Text style={s.vatPillText} numberOfLines={2}>{vat}</Text>
-                  </View>
-                  <Text style={[s.heroLine, { marginTop: 4, textAlign: 'right' }]}>{it.label}</Text>
-                </View>
-                {editOrderBtn}
-              </View>
-            </>
-          ) : (
-            <>
+        {desktop ? (
+          <View style={[s.heroSide, enter(1, 'rise', { base: 40, step: 80 })]}>
+            {statusBadge}
+            <Text style={[s.heroCaption, { textAlign: 'right', marginTop: 6 }]}>{noVat ? 'Total' : 'Total con IVA'}</Text>
+            <Text style={[s.total, totalStyle, { textAlign: 'right' }]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Total ${formatCurrency(order.total_with_vat)}`}>
+              {formatCurrency(totalShown)}
+            </Text>
+            <View style={s.vatPill} testID="vat-badge">
+              <Text style={s.vatPillText} numberOfLines={2}>{vat}</Text>
+            </View>
+            <Text style={[s.heroLine, { marginTop: 0, fontSize: 15, textAlign: 'right' }]}>{it.label}</Text>
+            <View style={{ marginTop: 8 }}>{editOrderBtn}</View>
+          </View>
+        ) : (
+          <View style={[s.totalCard, panel(colors, isDark), width < 380 && s.totalCardNarrow, enter(1, 'rise', { base: 40, step: 80 })]}>
+            <View style={s.totalLeft}>
               <View style={s.totalHead}>
                 <Text style={s.heroCaption}>Total</Text>
-                <View style={[s.vatPill, { marginTop: 0 }]} testID="vat-badge">
+                <View style={s.vatPill} testID="vat-badge">
                   <Text style={s.vatPillText} numberOfLines={2}>{vat}</Text>
                 </View>
               </View>
-              <View style={s.totalLine}>
-                <Text style={[s.total, narrow && { fontSize: 30 }, { flexShrink: 1, maxWidth: '100%' }]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Total ${formatCurrency(order.total_with_vat)}`}>
-                  {formatCurrency(totalShown)}
-                </Text>
-                {editOrderBtn}
-              </View>
-            </>
-          )}
-        </View>
+              <Text style={[s.total, totalStyle, { maxWidth: '100%' }]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Total ${formatCurrency(order.total_with_vat)}`}>
+                {formatCurrency(totalShown)}
+              </Text>
+            </View>
+            {editOrderBtn}
+          </View>
+        )}
       </View>
 
-      {/* Cifras clave: cada una con su color para distinguirlas de un vistazo */}
-      <View style={s.tiles} onLayout={e => setTilesW(Math.round(e.nativeEvent.layout.width))}>
-        {tile(Euro, '#FF8718', tiny ? 'Base' : 'Base sin IVA', formatCurrency(order.total_ex_vat), `+ IVA ${formatCurrency(order.total_vat)}`)}
+      {/* Cifras clave: 4 en fila en ordenador y 2 × 2 en tableta y móvil */}
+      <View style={[s.tiles, mobileTiles && { gap: 10 }]} onLayout={e => setTilesW(Math.round(e.nativeEvent.layout.width))}>
+        {tile(Euro, tiny ? 'Base' : 'Base sin IVA', formatCurrency(order.total_ex_vat), `+ IVA ${formatCurrency(order.total_vat)}`)}
         {hasCost
-          ? tile(Receipt, '#22A447', 'Beneficio', formatCurrency(profit), profitMargin !== null ? `Margen ${pctFmt.format(profitMargin)}` : 'Venta − coste', profit >= 0 ? colors.success : colors.error)
-          : tile(Truck, '#22A447', 'Envío', shipTotal > 0 ? formatCurrency(shipTotal) : 'Sin envío', shipLines.length ? `${shipLines.length} línea${shipLines.length === 1 ? '' : 's'}` : 'Incluido o no aplica')}
-        {tile(Package, '#3F6E92', 'Productos', prodValue, prog.total === 0 ? 'Sin productos' : `${prodWord} · ${it.units} ud${it.units === 1 ? '' : 's'}.`)}
-        {tile(Tags, '#3F6E92', 'Referencia de pedido', order.manufacturer_name || '—', `${order.manufacturer_code ? order.manufacturer_code + ' · ' : ''}año ${order.year}${supNames.length ? ' · ' + supNames.join(', ') : ''}`)}
+          ? tile(TrendingUp, 'Beneficio', formatCurrency(profit), profitMargin !== null ? `Margen ${pctFmt.format(profitMargin)}` : 'Venta − coste', profit >= 0 ? colors.success : colors.error)
+          : tile(Truck, 'Envío', shipTotal > 0 ? formatCurrency(shipTotal) : 'Sin envío', shipLines.length ? `${shipLines.length} línea${shipLines.length === 1 ? '' : 's'}` : 'Incluido o no aplica')}
+        {tile(Package, 'Productos', prodValue, prog.total === 0 ? 'Sin productos' : `${prodWord} · ${it.units} ud${it.units === 1 ? '' : 's'}.`)}
+        {tile(Tags, 'Referencia de pedido', order.manufacturer_name || '—', `${order.manufacturer_code ? order.manufacturer_code + ' · ' : ''}año ${order.year}${supNames.length ? ' · ' + supNames.join(', ') : ''}`, undefined, true)}
       </View>
     </View>
   );
 
   // ---------------------------------------------------------------- bloques
   let cardN = 0;
-  /** `sub`: línea pequeña bajo el título. `toggle`: toda la cabecera pliega y despliega el bloque (el historial) */
+  /**
+   * Tarjeta de un bloque (como en la maqueta): título, su número al lado (`count`) y «Editar» a la derecha (`trailing`).
+   * `small`: título más pequeño (importes y envío). `sub`: línea pequeña bajo el título.
+   * `toggle`: toda la cabecera pliega y despliega el bloque (el historial), con su icono (`icon`) en un cuadro gris.
+   */
   const card = (
     title: string,
-    icon: React.ReactNode,
     body: React.ReactNode,
-    opts: { trailing?: React.ReactNode; footer?: string; flush?: boolean; grow?: boolean; tint?: string; testID?: string; sub?: string; toggle?: { open: boolean; onPress: () => void } } = {},
+    opts: { trailing?: React.ReactNode; footer?: string; flush?: boolean; grow?: boolean; testID?: string; sub?: string; count?: number; small?: boolean; icon?: React.ReactNode; toggle?: { open: boolean; onPress: () => void } } = {},
   ) => {
     const tg = opts.toggle;
     const shown = !tg || tg.open;
+    const small = opts.small || !!tg;
     const head = (
       <>
-        <View style={[s.cardIcon, opts.tint ? { backgroundColor: opts.tint } : null]}>{icon}</View>
+        {!!opts.icon && <View style={[s.cardIcon, { backgroundColor: colors.fill }]}>{opts.icon}</View>}
         <View style={s.cardTitleBox}>
-          <Text style={s.cardTitle} accessibilityRole={tg ? undefined : 'header'}>{title}</Text>
+          <View style={s.cardTitleRow}>
+            <Text style={[s.cardTitle, small && s.cardTitleSmall]} accessibilityRole={tg ? undefined : 'header'}>{title}</Text>
+            {opts.count !== undefined && <Text style={[s.cardCount, small && { fontSize: 15 }]}>{opts.count}</Text>}
+          </View>
           {!!opts.sub && <Text style={s.cardSub} numberOfLines={1}>{opts.sub}</Text>}
         </View>
         {opts.trailing}
-        {tg && (tg.open ? <ChevronUp size={20} color={colors.textSecondary} /> : <ChevronDown size={20} color={colors.textSecondary} />)}
+        {tg && (
+          <View style={[s.chev, tg.open && { transform: [{ rotate: '180deg' }] }]}>
+            <ChevronDown size={22} color={colors.textSecondary} />
+          </View>
+        )}
       </>
     );
     return (
@@ -570,7 +592,7 @@ export default function OrderDetailScreen() {
           <View accessibilityRole="header">
             <Pressable
               onPress={tg.onPress}
-              style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [s.cardHead, !tg.open && s.cardHeadClosed, (hovered || pressed) && { backgroundColor: colors.fill }]}
+              style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [s.cardHead, s.cardHeadToggle, (hovered || pressed) && { backgroundColor: colors.fill }]}
               accessibilityRole="button"
               aria-expanded={tg.open}
               accessibilityLabel={`${tg.open ? 'Plegar' : 'Desplegar'} ${title.toLowerCase()}`}
@@ -596,8 +618,7 @@ export default function OrderDetailScreen() {
   const fillPct = (i: number) => `${(Math.max(i, 0) / (STEPS.length - 1)) * 100}%` as const;
   const progress = card(
     'Progreso del pedido',
-    <Route size={16} color="#FFFFFF" />,
-    <View style={{ gap: 18 }}>
+    <View style={{ gap: 20 }}>
       {stage.status === 'cancelled' ? (
         <View style={[s.cancelBox, { backgroundColor: colors.statusCancelledBg }]} testID="cancelled-box">
           <XCircle size={22} color={colors.statusCancelledText} />
@@ -639,7 +660,7 @@ export default function OrderDetailScreen() {
                   >
                     {done ? <Check size={16} color={onDot} strokeWidth={3} /> : <Icon size={15} color={half ? stDot : current || floor ? onDot : colors.textTertiary} strokeWidth={2.4} />}
                   </View>
-                  <Text style={[s.stepLabel, tiny && { fontSize: 11, letterSpacing: -0.2 }, { color: current ? col : done || half || floor ? colors.text : colors.textSecondary }, current && { fontWeight: '800' }]} numberOfLines={1}>{cfg.label}</Text>
+                  <Text style={[s.stepLabel, tiny && { fontSize: 11, letterSpacing: -0.2 }, { color: current ? col : done || half || floor ? colors.text : colors.textSecondary }, current && { fontWeight: '700' }]} numberOfLines={1}>{cfg.label}</Text>
                 </View>
               );
             })}
@@ -671,18 +692,18 @@ export default function OrderDetailScreen() {
         </View>
       )}
     </View>,
-    { tint: stColor, testID: 'progress-card', grow: true, trailing: editBtn('pedido', 'Editar estado y referencia del pedido') },
+    { testID: 'progress-card', grow: true, trailing: editBtn('pedido', 'Editar estado y referencia del pedido') },
   );
 
-  // ---- Cliente (el nombre ya está arriba): datos en bloques cortos. En ordenador, las dos direcciones van juntas
-  // en la columna de la derecha (si no, la de entrega quedaba sola debajo, con un hueco encima).
-  const wideClient = width >= 1024;
-  const clientCols = wideClient ? 2 : width >= 360 ? 2 : 1;
-  const contactCell = <Cell s={s} cols={clientCols} icon={<User size={14} color={colors.accent} />} label="Contacto" value={c.contacto} />;
-  const deptCell = <Cell s={s} cols={clientCols} icon={<Briefcase size={14} color={colors.accent} />} label="Departamento" value={c.departamento} />;
-  const nifCell = <Cell s={s} cols={clientCols} icon={<IdCard size={14} color={colors.accent} />} label="NIF" value={c.nif} />;
+  // ---- Cliente (el nombre ya está arriba): datos cortos en dos columnas (una en móviles de menos de 360 px) y las direcciones a lo ancho.
+  // En el móvil, el email va a lo ancho; en ordenador, teléfono y email lado a lado (como en la maqueta).
+  const wideClient = desktop;
+  const clientCols = width >= 360 ? 2 : 1;
+  const contactCell = <Cell s={s} cols={clientCols} label="Contacto" value={c.contacto} />;
+  const deptCell = <Cell s={s} cols={clientCols} label="Departamento" value={c.departamento} />;
+  const nifCell = <Cell s={s} cols={clientCols} label="NIF" value={c.nif} />;
   const phoneCell = (
-    <Cell s={s} cols={clientCols} icon={<Phone size={14} color={colors.accent} />} label={phones.length > 1 ? 'Teléfonos' : 'Teléfono'} value={phones.length ? undefined : ''}>
+    <Cell s={s} cols={clientCols} label={phones.length > 1 ? 'Teléfonos' : 'Teléfono'} value={phones.length ? undefined : ''}>
       {phones.map(t => (
         <Text key={t} style={[s.cellValue, s.link]} onPress={() => void Linking.openURL(telUrl(t))} accessibilityRole="link" selectable>
           {t}
@@ -691,7 +712,7 @@ export default function OrderDetailScreen() {
     </Cell>
   );
   const emailCell = (
-    <Cell s={s} cols={clientCols} full={!wideClient} icon={<Mail size={14} color={colors.accent} />} label="Email" value={c.email ? undefined : ''}>
+    <Cell s={s} cols={clientCols} full={!wideClient} label="Email" value={c.email ? undefined : ''}>
       {!!c.email && (
         <Text style={[s.cellValue, s.link]} onPress={() => void Linking.openURL(mailtoUrl(c.email))} accessibilityRole="link" selectable numberOfLines={2}>
           {c.email}
@@ -699,115 +720,111 @@ export default function OrderDetailScreen() {
       )}
     </Cell>
   );
-  const billingCell = <Cell s={s} cols={clientCols} full icon={<MapPin size={14} color={colors.accent} />} label="Dirección de facturación" value={addressLines.length ? addressLines.join('\n') : ''} />;
+  const billingCell = <Cell s={s} cols={clientCols} full label="Dirección de facturación" value={addressLines.length ? addressLines.join('\n') : ''} />;
   const deliveryCell = (
-    <Cell s={s} cols={clientCols} full icon={<Truck size={14} color={colors.accent} />} label="Dirección de entrega" value={delivery.length ? delivery.join('\n') : undefined} testID="delivery-cell">
+    <Cell s={s} cols={clientCols} full label="Dirección de entrega" value={delivery.length ? delivery.join('\n') : undefined} testID="delivery-cell">
       <Text style={[s.cellValue, s.empty]}>La misma que la de facturación</Text>
     </Cell>
   );
   const client = card(
     'Cliente',
-    <UserRound size={16} color="#FFFFFF" />,
-    wideClient ? (
-      <View style={s.clientWide}>
-        <View style={[s.grid, s.clientMain]}>
-          {contactCell}
-          {deptCell}
-          {phoneCell}
-          {emailCell}
-          {nifCell}
-        </View>
-        <View style={[s.grid, s.clientSide]}>
-          {billingCell}
-          {deliveryCell}
-        </View>
-      </View>
-    ) : (
-      <View style={s.grid}>
-        {contactCell}
-        {deptCell}
-        {nifCell}
-        {phoneCell}
-        {emailCell}
-        {billingCell}
-        {deliveryCell}
-      </View>
-    ),
-    { grow: true, tint: '#3F6E92', trailing: editBtn('cliente', 'Editar cliente y direcciones') },
+    <View style={s.grid}>
+      {contactCell}
+      {deptCell}
+      {wideClient ? phoneCell : nifCell}
+      {wideClient ? emailCell : phoneCell}
+      {wideClient ? nifCell : emailCell}
+      {billingCell}
+      {deliveryCell}
+    </View>,
+    { grow: true, trailing: editBtn('cliente', 'Editar cliente y direcciones') },
   );
 
-  // ---- Pedido y documentos: rejilla de datos cortos, en todos los tamaños
-  const docCols = desktop ? 2 : width >= 600 ? 3 : 2;
+  // ---- Pedido y documentos: rejilla de datos cortos (2 columnas; 3 en tableta; 1 en móviles de menos de 360 px)
+  const docCols = desktop ? 2 : width >= 600 ? 3 : width >= 360 ? 2 : 1;
   const orderInfo = card(
     'Pedido y documentos',
-    <FileText size={16} color="#FFFFFF" />,
-    <>
-      <View style={[s.grid, s.cardBody]}>
-        <Cell s={s} cols={docCols} icon={<Receipt size={14} color={colors.accent} />} label="Nº pedido del cliente" value={c.numero_referencia_pedido} strong />
-        <Cell s={s} cols={docCols} icon={<FileText size={14} color={colors.accent} />} label="Oferta / proforma" value={c.oferta_proforma} />
-        <Cell s={s} cols={docCols} icon={<Receipt size={14} color={colors.accent} />} label="Nº factura" value={c.numero_factura} strong />
-        <Cell s={s} cols={docCols} icon={<FileText size={14} color={colors.accent} />} label="Nº recibo / albarán" value={c.numero_recibo} />
-        <Cell s={s} cols={docCols} icon={<Truck size={14} color={colors.accent} />} label="Condiciones de entrega" value={c.condiciones_entrega} />
-        <Cell s={s} cols={docCols} icon={<Euro size={14} color={colors.accent} />} label="Condiciones de pago" value={c.condiciones_pago} />
-        <Cell s={s} cols={docCols} icon={<CalendarDays size={14} color={colors.accent} />} label="Creado" value={formatDate(order.created_at)} />
-        <Cell s={s} cols={docCols} icon={<CalendarDays size={14} color={colors.accent} />} label="Actualizado" value={formatDate(order.updated_at)} />
+    <View style={s.grid}>
+      <Cell s={s} cols={docCols} label="Nº pedido del cliente" value={c.numero_referencia_pedido} strong />
+      <Cell s={s} cols={docCols} label="Oferta / proforma" value={c.oferta_proforma} />
+      <Cell s={s} cols={docCols} label="Nº factura" value={c.numero_factura} strong />
+      <Cell s={s} cols={docCols} label="Nº recibo / albarán" value={c.numero_recibo} />
+      <Cell s={s} cols={docCols} label="Condiciones de entrega" value={c.condiciones_entrega} />
+      <Cell s={s} cols={docCols} label="Condiciones de pago" value={c.condiciones_pago} />
+      <Cell s={s} cols={docCols} label="Creado" value={formatDate(order.created_at)} />
+      <Cell s={s} cols={docCols} label="Actualizado" value={formatDate(order.updated_at)} />
+      <View style={[s.cell, { flexBasis: '100%' }]}>
+        <Text style={s.cellLabel}>Referencia manual</Text>
+        <Text style={[s.cellValue, !order.custom_reference && s.empty]} selectable testID="ref-value">{order.custom_reference ? orderRefLabel(order) : '—'}</Text>
       </View>
-      <View style={[s.row, s.rowSep]}>
-        <Text style={s.rowLabel}>Referencia manual</Text>
-        <Text style={[s.rowValue, !order.custom_reference && s.empty]} selectable testID="ref-value">{order.custom_reference ? orderRefLabel(order) : '—'}</Text>
-      </View>
-    </>,
-    { flush: true, grow: true, tint: '#7B5CC4', trailing: editBtn('documentos', 'Editar documentos y condiciones') },
+    </View>,
+    { grow: true, trailing: editBtn('documentos', 'Editar documentos y condiciones') },
   );
 
+  // ---- Seguimiento: fecha prevista (el retraso, en rojo), responsable y siguiente acción
+  const fuCols = width >= 360 ? 2 : 1;
   const followUp = card(
     'Seguimiento',
-    <Clock size={16} color="#FFFFFF" />,
     hasFollowUp ? (
-      <>
-        <InfoRow s={s} first label="Fecha prevista" value={order.expected_date ? `${formatISODate(order.expected_date)}${late !== null ? (late > 0 ? ` · ${late} día${late === 1 ? '' : 's'} de retraso` : ' · es hoy') : ''}` : ''} tone={lateTone ? colors.error : undefined} />
-        <InfoRow s={s} label="Responsable" value={order.owner} />
-        <InfoRow s={s} label="Siguiente acción" value={order.next_action} stacked />
-      </>
+      <View style={s.grid}>
+        <View style={[s.cell, { flexBasis: fuCols === 2 ? '44%' : '100%' }]}>
+          <Text style={s.cellLabel}>Fecha prevista</Text>
+          <Text style={[s.cellValue, !order.expected_date && s.empty]} selectable>
+            {order.expected_date ? formatISODate(order.expected_date) : '—'}
+            {!!order.expected_date && late !== null && <Text style={lateTone ? { color: colors.error, fontWeight: '600' } : undefined}>{(late > 0 ? ` · ${late} día${late === 1 ? '' : 's'} de retraso` : ' · es hoy')}</Text>}
+          </Text>
+        </View>
+        <Cell s={s} cols={fuCols} label="Responsable" value={order.owner ?? ''} />
+        <Cell s={s} cols={fuCols} full label="Siguiente acción" value={order.next_action ?? ''} />
+      </View>
     ) : (
-      <Text style={[s.muted, s.pad]}>Sin fecha prevista, responsable ni siguiente acción.</Text>
+      <Text style={s.emptyText}>Sin fecha prevista, responsable ni siguiente acción.</Text>
     ),
-    { flush: true, grow: true, tint: lateTone ? colors.error : '#5B6B73', trailing: editBtn('seguimiento', 'Editar seguimiento') },
+    { grow: true, trailing: editBtn('seguimiento', 'Editar seguimiento') },
   );
 
-  const finance = card(
-    'Resumen económico',
-    <Euro size={16} color="#FFFFFF" />,
-    <>
-      <Text style={s.finSection}>Lo que paga el cliente</Text>
-      <InfoRow s={s} first label="Productos (sin IVA)" value={formatCurrency(order.total_ex_vat)} num />
-      <InfoRow s={s} label={`IVA de los productos (${prodVatText})`} value={formatCurrency(order.total_vat)} num />
-      {shipTotal > 0 && <InfoRow s={s} label="Gastos de envío (con IVA)" value={formatCurrency(shipTotal)} num />}
-      {order.shipping_cost > 0 && <InfoRow s={s} label="Envío extra (importe fijo)" value={formatCurrency(order.shipping_cost)} num />}
-      <View style={[s.row, s.rowSep, s.totalRow]}>
-        <Text style={s.totalRowLabel}>Total</Text>
-        <Text style={s.totalRowValue}>{formatCurrency(order.total_with_vat)}</Text>
+  // ---- Lo que nos cuesta y lo que paga el cliente: dos tarjetas (antes, «Resumen económico» en el móvil y el pie de la tabla en el ordenador).
+  // En ordenador van lado a lado debajo de los productos, con los totales a la derecha como en una factura.
+  const costCard = card(
+    'Lo que nos cuesta y lo que ganamos',
+    hasCost ? (
+      <View testID="finance-profit">
+        <InfoRow s={s} first label={partialCost ? 'Venta sin IVA (productos con coste)' : 'Venta sin IVA'} value={formatCurrency(fig.costedBase)} />
+        <InfoRow s={s} label="Coste de los productos" value={`− ${formatCurrency(fig.cost)}`} />
+        <InfoRow s={s} total label="Beneficio bruto" value={formatCurrency(profit)} tone={profit >= 0 ? colors.success : colors.error} />
+        {profitMargin !== null && <InfoRow s={s} label="Margen" value={pctFmt.format(profitMargin)} />}
+        {partialCost && (
+          <Text style={[s.muted, { marginTop: 8 }]} testID="finance-partial-cost">
+            {fig.uncostedLines === 1 ? '1 producto no tiene' : `${fig.uncostedLines} productos no tienen`} apuntado su coste ({formatCurrency(fig.uncostedBase)} de venta sin IVA): no cuenta{fig.uncostedLines === 1 ? '' : 'n'} en el beneficio.
+          </Text>
+        )}
       </View>
-      <Text style={[s.finSection, s.finSectionGap]}>Lo que nos cuesta y lo que ganamos</Text>
-      {hasCost ? (
-        <View testID="finance-profit">
-          <InfoRow s={s} first label={partialCost ? 'Venta sin IVA (productos con coste)' : 'Venta sin IVA'} value={formatCurrency(fig.costedBase)} num />
-          <InfoRow s={s} label="Coste de los productos" value={`− ${formatCurrency(fig.cost)}`} num />
-          <InfoRow s={s} label="Beneficio bruto" value={formatCurrency(profit)} num strong tone={profit >= 0 ? colors.success : colors.error} />
-          {profitMargin !== null && <InfoRow s={s} label="Margen" value={pctFmt.format(profitMargin)} num />}
-          {partialCost && (
-            <Text style={[s.muted, s.pad, { paddingTop: 0 }]} testID="finance-partial-cost">
-              {fig.uncostedLines === 1 ? '1 producto no tiene' : `${fig.uncostedLines} productos no tienen`} apuntado su coste ({formatCurrency(fig.uncostedBase)} de venta sin IVA): no cuenta{fig.uncostedLines === 1 ? '' : 'n'} en el beneficio.
-            </Text>
-          )}
+    ) : (
+      <Text style={s.emptyText} testID="finance-no-cost">
+        Ningún producto tiene apuntado su coste. Apúntalo en «Editar productos» para ver lo que nos cuesta y el beneficio.
+      </Text>
+    ),
+    { small: true, grow: true, testID: 'cost-card' },
+  );
+  const payCard = card(
+    'Lo que paga el cliente',
+    <View>
+      <InfoRow s={s} first label="Productos (sin IVA)" value={formatCurrency(order.total_ex_vat)} />
+      <InfoRow s={s} label={`IVA de los productos (${prodVatText})`} value={formatCurrency(order.total_vat)} />
+      {shipTotal > 0 && <InfoRow s={s} label="Gastos de envío (con IVA)" value={formatCurrency(shipTotal)} />}
+      {order.shipping_cost > 0 && <InfoRow s={s} label={desktop ? 'Envío extra' : 'Envío extra (importe fijo)'} value={formatCurrency(order.shipping_cost)} />}
+      <InfoRow s={s} total label={desktop ? (noVat ? 'Total (sin IVA)' : 'Total con IVA') : 'Total'} value={formatCurrency(order.total_with_vat)} />
+    </View>,
+    {
+      small: true,
+      grow: true,
+      testID: 'pay-card',
+      trailing: desktop ? undefined : (
+        <View style={s.vatTag} testID="vat-tag">
+          <Text style={s.vatTagText}>{vat}</Text>
         </View>
-      ) : (
-        <Text style={[s.muted, s.pad, { paddingTop: 0 }]} testID="finance-no-cost">
-          Ningún producto tiene apuntado su coste. Apúntalo en «Editar productos» para ver lo que nos cuesta y el beneficio.
-        </Text>
-      )}
-    </>,
-    { flush: true, testID: 'finance-card', trailing: <View style={s.vatTag} testID="vat-tag"><Text style={s.vatTagText}>{vat}</Text></View> },
+      ),
+    },
   );
 
   /** Dato pequeño de un producto en móvil: etiqueta arriba, cifra debajo */
@@ -818,13 +835,12 @@ export default function OrderDetailScreen() {
     </View>
   );
 
-  // Móvil y tablet: cada producto es un bloque con su color de estado, su fabricante y todo su registro
+  // Móvil y tablet: cada producto con su estado, sus cifras, su fabricante y todo su registro
   const products = card(
     'Productos',
-    <Package size={16} color="#FFFFFF" />,
     <View>
       {order.items.map((x, i) => (
-        <View key={i} style={[s.item, i > 0 && s.rowSep, rowTone(x), enter(i, 'slide', { base: 520, step: 80 })]} {...fx('tint')} testID={`item-row-${i}`}>
+        <View key={i} style={[s.item, i > 0 ? s.rowSep : s.itemFirst, enter(i, 'slide', { base: 520, step: 80 })]} {...fx('tint')} testID={`item-row-${i}`}>
           <View style={s.itemTop}>
             <View style={s.qtyPill}><Text style={s.qtyPillText}>{x.quantity}×</Text></View>
             <Text style={s.itemName} selectable>{x.product_name || 'Sin nombre'}</Text>
@@ -874,15 +890,14 @@ export default function OrderDetailScreen() {
         </View>
       ))}
     </View>,
-    { flush: true, trailing: <View style={s.trailRow}><Text style={s.cardCount}>{order.items.length}</Text>{editBtn('productos', 'Editar productos')}</View> },
+    { flush: true, count: order.items.length, trailing: editBtn('productos', 'Editar productos') },
   );
 
   const shipping = shipLines.length > 0 && card(
     'Gastos de envío',
-    <Truck size={16} color="#FFFFFF" />,
     <View>
       {shipLines.map((x, i) => (
-        <View key={i} style={[s.item, i > 0 && s.rowSep]}>
+        <View key={i} style={[s.item, i > 0 ? s.rowSep : s.itemFirst]}>
           <View style={s.itemMid}>
             <Text style={[s.itemName, { flex: 1 }]}>{x.description || 'Envío'}</Text>
             <Text style={s.itemTotal}>{formatCurrency(x.valor_con_iva)}</Text>
@@ -896,7 +911,7 @@ export default function OrderDetailScreen() {
         </View>
       ))}
     </View>,
-    { flush: true, trailing: <View style={s.trailRow}><Text style={s.cardCount}>{shipLines.length}</Text>{editBtn('envio', 'Editar gastos de envío')}</View>, tint: '#22A447' },
+    { flush: true, small: true, count: shipLines.length, trailing: editBtn('envio', 'Editar gastos de envío') },
   );
 
   const hasUnitPrice = order.items.some(i => i.tpv_unitario > 0);
@@ -919,7 +934,7 @@ export default function OrderDetailScreen() {
     else cols.push(...(hasUnitPrice ? [moneyW] : []), ...(hasDiscount ? [56] : []), moneyW, 56);
     if (hasCost) cols.push(moneyW);
     cols.push(moneyW);
-    return 32 + cols.reduce((a, b) => a + b, 0) + 12 * (cols.length - 1);
+    return 36 + cols.reduce((a, b) => a + b, 0) + 12 * (cols.length - 1);
   };
   // Hasta medirla, el ancho que tendrá: el de la página menos el menú lateral y los márgenes
   const invAvail = invW || Math.min(PAGE_MAX, width - (width >= NAV_FULL_MIN ? NAV_WIDTH_FULL : width >= NAV_SIDE_MIN ? NAV_WIDTH_COMPACT : 0)) - pad * 2;
@@ -928,13 +943,14 @@ export default function OrderDetailScreen() {
   // Último recurso (cifras de cientos de millones en 1024 px): los importes se estrechan hasta caber y pueden partirse en dos líneas
   const nMoney = (hasUnitPrice ? 1 : 0) + (hasCost ? 1 : 0) + 2;
   const dtoOnly = hasDiscount && !hasUnitPrice ? 56 : 0;
-  const underRoom = Math.floor((invAvail - 32 - 44 - 170 - dtoOnly - 12 * (nMoney + (dtoOnly ? 2 : 1))) / nMoney);
+  const underRoom = Math.floor((invAvail - 36 - 44 - 170 - dtoOnly - 12 * (nMoney + (dtoOnly ? 2 : 1))) / nMoney);
   const tight = invMode === 'under' && underRoom < moneyW;
   const mw = { width: tight ? Math.max(80, underRoom) : moneyW };
   const amountWrap = tight ? null : s.noWrap;
+  // El ancho que sobra en la tabla (hasta 60 o 120 px) se lo lleva el fabricante, para que sus trámites quepan en menos líneas
+  const supW = { width: (invMode === 'full' ? 262 : 206) + (invMode === 'under' ? 0 : Math.min(invMode === 'full' ? 120 : 60, Math.max(0, Math.floor(invAvail - invNeed(invMode))))) };
   const invoice = card(
     'Productos',
-    <Package size={16} color="#FFFFFF" />,
     <View
       onLayout={e => {
         const w = Math.round(e.nativeEvent.layout.width);
@@ -945,9 +961,9 @@ export default function OrderDetailScreen() {
       <View style={[s.tr, s.th]}>
         <Text style={[s.thText, s.cQty]}>Cant.</Text>
         <Text style={[s.thText, s.cName]}>Equipo y referencia</Text>
-        {invMode === 'full' && <Text style={[s.thText, s.cSup]}>Fabricante</Text>}
+        {invMode === 'full' && <Text style={[s.thText, s.cSup, supW]}>Fabricante</Text>}
         {invMode === 'full' && <Text style={[s.thText, s.cState]}>Estado</Text>}
-        {(invMode === 'stack' || invMode === 'merge') && <Text style={[s.thText, s.cState, s.cStack]}>Estado y fabricante</Text>}
+        {(invMode === 'stack' || invMode === 'merge') && <Text style={[s.thText, s.cState, s.cStack, supW]}>Estado y fabricante</Text>}
         {hasUnitPrice && <Text style={[s.thText, s.cNum, mw]}>Precio ud.</Text>}
         {hasDiscount && (split || !hasUnitPrice) && <Text style={[s.thText, s.cDto]}>Dto.</Text>}
         <Text style={[s.thText, s.cNum, mw]}>Neto sin IVA</Text>
@@ -956,9 +972,11 @@ export default function OrderDetailScreen() {
         <Text style={[s.thText, s.cNum, mw]}>Con IVA</Text>
       </View>
       {order.items.map((x, i) => (
-        <View key={i} style={[s.rowSep, rowTone(x), enter(i, 'slide', { base: 520, step: 80 })]} {...fx('tint', 'hl')} testID={`item-row-${i}`}>
+        <View key={i} style={[i > 0 && s.rowSep, enter(i, 'slide', { base: 520, step: 80 })]} {...fx('tint', 'hl')} testID={`item-row-${i}`}>
           <View style={s.tr}>
-            <Text style={[s.td, s.cQty, s.tdStrong]}>{x.quantity}</Text>
+            <View style={s.cQtyBox}>
+              <View style={s.qtyPill}><Text style={s.qtyPillText}>{x.quantity}</Text></View>
+            </View>
             <View style={s.cName}>
               <Text style={[s.td, s.tdStrong, s.nameCompact]} selectable testID={`item-name-${i}`}>{x.product_name || 'Sin nombre'}</Text>
               {(x.total_sin_iva > 0 || x.costo_unitario > 0) && (
@@ -969,11 +987,11 @@ export default function OrderDetailScreen() {
             </View>
             {invMode === 'full' ? (
               <>
-                <View style={s.cSup}>{supplierBlock(i, x)}</View>
+                <View style={[s.cSup, supW]}>{supplierBlock(i, x)}</View>
                 <View style={s.cState}>{itemChip(i, x)}</View>
               </>
             ) : invMode !== 'under' ? (
-              <View style={[s.cState, s.cStack, { gap: 6 }]}>{itemChip(i, x)}{supplierBlock(i, x)}</View>
+              <View style={[s.cState, s.cStack, supW, { gap: 6 }]}>{itemChip(i, x)}{supplierBlock(i, x)}</View>
             ) : null}
             {hasUnitPrice && (
               <View style={[s.cNumBox, mw]}>
@@ -992,7 +1010,7 @@ export default function OrderDetailScreen() {
                 {x.costo_unitario > 0 ? formatCurrency(x.beneficio_bruto) : '—'}
               </Text>
             )}
-            <Text style={[s.td, s.cNum, mw, amountWrap]}>{formatCurrency(x.valor_con_iva)}</Text>
+            <Text style={[s.td, s.cNum, mw, amountWrap, s.tdBold]}>{formatCurrency(x.valor_con_iva)}</Text>
           </View>
           {invMode === 'under' && (
             <View style={s.underRow} testID={`item-state-${i}`}>
@@ -1009,152 +1027,109 @@ export default function OrderDetailScreen() {
         </View>
       ))}
 
-      {/* Pie de factura: gastos de envío a la izquierda, totales a la derecha */}
-      <View style={[s.invoiceFoot, s.rowSep]} testID="finance-card">
-        <View style={s.invoiceShip}>
-          <View style={s.subHeadRow}>
-            <Text style={[s.subHead, { flex: 1 }]}>Gastos de envío</Text>
-            {editBtn('envio', 'Editar gastos de envío')}
-          </View>
-          {shipLines.length === 0 && order.shipping_cost <= 0 ? (
-            <Text style={s.muted}>Sin gastos de envío.</Text>
-          ) : (
-            <>
-              {shipLines.map((x, i) => (
-                <View key={i} style={s.shipLine}>
-                  <Text style={[s.td, { flex: 1, minWidth: 0 }]}>
-                    {x.quantity > 1 ? `${x.quantity} × ` : ''}{x.description || 'Envío'}
-                  </Text>
-                  <Text style={[s.tdSub, s.noWrap]}>{formatCurrency(x.valor_sin_iva)} + IVA {pctLabel(x.vat_percentage)}</Text>
-                  <Text style={[s.td, s.tdStrong, s.noWrap, { width: 100, textAlign: 'right' }]}>{formatCurrency(x.valor_con_iva)}</Text>
-                </View>
-              ))}
-              {order.shipping_cost > 0 && (
-                <View style={s.shipLine}>
-                  <Text style={[s.td, { flex: 1 }]}>Envío extra (importe fijo, sin IVA)</Text>
-                  <Text style={[s.td, s.tdStrong, s.noWrap, { width: 100, textAlign: 'right' }]}>{formatCurrency(order.shipping_cost)}</Text>
-                </View>
-              )}
-            </>
-          )}
-          {/* Lo mismo que en el móvil: venta, coste, beneficio y margen de los productos con coste */}
-          <View style={s.profitBox}>
-            <Text style={s.subHead}>Lo que nos cuesta y lo que ganamos</Text>
-            {hasCost ? (
-              <View testID="finance-profit">
-                <View style={s.totLine}><Text style={s.totLabel}>{partialCost ? 'Venta sin IVA (productos con coste)' : 'Venta sin IVA'}</Text><Text style={s.totValue}>{formatCurrency(fig.costedBase)}</Text></View>
-                <View style={s.totLine}><Text style={s.totLabel}>Coste de los productos</Text><Text style={s.totValue}>{`− ${formatCurrency(fig.cost)}`}</Text></View>
-                <View style={s.totLine}>
-                  <Text style={[s.totLabel, { color: colors.text, fontWeight: '700' }]}>Beneficio bruto</Text>
-                  <Text style={[s.totValue, { color: profit >= 0 ? colors.success : colors.error, fontWeight: '800' }]}>{formatCurrency(profit)}</Text>
-                </View>
-                {profitMargin !== null && <View style={s.totLine}><Text style={s.totLabel}>Margen</Text><Text style={s.totValue}>{pctFmt.format(profitMargin)}</Text></View>}
-                {partialCost && (
-                  <Text style={[s.muted, { marginTop: 6 }]} testID="finance-partial-cost">
-                    {fig.uncostedLines === 1 ? '1 producto no tiene' : `${fig.uncostedLines} productos no tienen`} apuntado su coste ({formatCurrency(fig.uncostedBase)} de venta sin IVA): no cuenta{fig.uncostedLines === 1 ? '' : 'n'} en el beneficio.
-                  </Text>
-                )}
+      {/* Pie: gastos de envío (los totales van debajo, en «Lo que nos cuesta y lo que ganamos» y «Lo que paga el cliente») */}
+      <View style={[s.invoiceShip, s.rowSep]} testID="invoice-ship">
+        <View style={s.shipHead}>
+          <Text style={s.shipTitle}>Gastos de envío</Text>
+          {shipLines.length > 0 && <Text style={[s.cardCount, { fontSize: 15 }]}>{shipLines.length}</Text>}
+          <View style={{ marginLeft: 'auto' }}>{editBtn('envio', 'Editar gastos de envío')}</View>
+        </View>
+        {shipLines.length === 0 && order.shipping_cost <= 0 ? (
+          <Text style={s.emptyText}>Sin gastos de envío.</Text>
+        ) : (
+          <>
+            {shipLines.map((x, i) => (
+              <View key={i} style={s.shipLine}>
+                <Text style={[s.shipText, { flex: 1, minWidth: 0 }]}>
+                  {x.quantity > 1 ? `${x.quantity} × ` : ''}{x.description || 'Envío'}
+                </Text>
+                <Text style={[s.shipSub, s.noWrap]}>{formatCurrency(x.valor_sin_iva)} + IVA {pctLabel(x.vat_percentage)}</Text>
+                <Text style={[s.shipText, s.tdStrong, s.noWrap, s.shipAmount]}>{formatCurrency(x.valor_con_iva)}</Text>
               </View>
-            ) : (
-              <Text style={s.muted} testID="finance-no-cost">Ningún producto tiene apuntado su coste. Apúntalo en «Editar productos» para ver lo que nos cuesta y el beneficio.</Text>
+            ))}
+            {order.shipping_cost > 0 && (
+              <View style={s.shipLine}>
+                <Text style={[s.shipText, { flex: 1 }]}>Envío extra (importe fijo, sin IVA)</Text>
+                <Text style={[s.shipText, s.tdStrong, s.noWrap, s.shipAmount]}>{formatCurrency(order.shipping_cost)}</Text>
+              </View>
             )}
-          </View>
-        </View>
-        <View style={s.totals}>
-          <Text style={[s.subHead, { marginBottom: 2 }]}>Lo que paga el cliente</Text>
-          <View style={s.totLine}><Text style={s.totLabel}>Productos (sin IVA)</Text><Text style={s.totValue}>{formatCurrency(order.total_ex_vat)}</Text></View>
-          <View style={s.totLine}><Text style={s.totLabel}>{`IVA de los productos (${prodVatText})`}</Text><Text style={s.totValue}>{formatCurrency(order.total_vat)}</Text></View>
-          {shipTotal > 0 && <View style={s.totLine}><Text style={s.totLabel}>Gastos de envío (con IVA)</Text><Text style={s.totValue}>{formatCurrency(shipTotal)}</Text></View>}
-          {order.shipping_cost > 0 && <View style={s.totLine}><Text style={s.totLabel}>Envío extra</Text><Text style={s.totValue}>{formatCurrency(order.shipping_cost)}</Text></View>}
-          <View style={[s.totLine, s.totGrand]}>
-            <Text style={s.totalRowLabel}>{noVat ? 'Total (sin IVA)' : 'Total con IVA'}</Text>
-            <Text style={s.totalRowValue}>{formatCurrency(order.total_with_vat)}</Text>
-          </View>
-        </View>
+          </>
+        )}
       </View>
     </View>,
-    { flush: true, trailing: <View style={s.trailRow}><Text style={s.cardCount}>{order.items.length}</Text>{editBtn('productos', 'Editar productos')}</View> },
+    { flush: true, count: order.items.length, trailing: editBtn('productos', 'Editar productos') },
   );
 
   // ---- Archivos del pedido (oferta, proforma, factura, albarán): se ven y se descargan
   const filesCard = card(
     'Archivos del pedido',
-    <Paperclip size={16} color="#FFFFFF" />,
     files.length ? (
       <FilesGrid entries={files} onView={setViewKey} />
     ) : (
-      <Text style={s.muted}>Sin archivos. Con «Editar» puedes guardar aquí la oferta, la proforma, la factura o el albarán.</Text>
+      <Text style={s.emptyText}>Sin archivos. Con «Editar» puedes guardar aquí la oferta, la proforma, la factura o el albarán.</Text>
     ),
-    { tint: '#D97706', testID: 'files-card', trailing: <View style={s.trailRow}>{files.length > 0 && <Text style={s.cardCount}>{files.length}</Text>}{editBtn('archivos', 'Editar archivos del pedido')}</View> },
+    { grow: true, testID: 'files-card', count: files.length > 0 ? files.length : undefined, trailing: editBtn('archivos', 'Editar archivos del pedido') },
   );
 
   // ---- Notas: texto libre del pedido (pedido por el propietario el 17/12/2026); el Buscador también busca aquí
   const notesText = (order.notes ?? '').trim();
   const notesCard = card(
     'Notas',
-    <StickyNote size={16} color="#FFFFFF" />,
     notesText ? (
       <Text style={s.notesText} selectable testID="notes-text">{notesText}</Text>
     ) : (
-      <Text style={s.muted} testID="notes-empty">Sin notas. Con «Editar» puedes apuntar lo que haga falta saber del pedido; por ejemplo, que va junto con otro pedido. El Buscador también busca aquí.</Text>
+      <Text style={s.emptyText} testID="notes-empty">Sin notas. Con «Editar» puedes apuntar lo que haga falta saber del pedido; por ejemplo, que va junto con otro pedido. El Buscador también busca aquí.</Text>
     ),
-    { tint: '#0F7B6C', testID: 'notes-card', trailing: editBtn('notas', 'Editar notas') },
+    { grow: true, testID: 'notes-card', trailing: editBtn('notas', 'Editar notas') },
   );
 
   // ---- Historial: quién cambió qué y cuándo, con «Restaurar». Plegado al abrir: la cabecera dice cuál fue el último cambio
   const lastChange = history[0]?.entry;
   const historyCard = card(
     'Historial de cambios',
-    <History size={16} color="#FFFFFF" />,
     <HistoryList items={history} createdAt={order.created_at} loading={historyQuery.isLoading} error={historyQuery.error ? (historyQuery.error as Error).message : null} onRestore={restoreVersion} />,
     {
-      tint: '#5B6B73',
+      icon: <History size={20} color={colors.textSecondary} strokeWidth={2} />,
       testID: 'history-card',
       sub: historyOpen || historyQuery.isLoading ? undefined : historyQuery.error ? 'No se pudo cargar: despliégalo para ver por qué' : lastChange ? `Último: ${lastChange.changed_by_name || 'sin nombre'} · ${historyDate(lastChange.changed_at)}` : 'Sin cambios desde que se creó',
-      trailing: history.length > 0 ? <Text style={s.cardCount}>{history.length}</Text> : undefined,
+      count: history.length > 0 ? history.length : undefined,
       toggle: { open: historyOpen, onPress: () => setHistoryOpen(v => !v) },
     },
   );
 
-  const sideBySide = width >= 1280;
+  // Lo que nos cuesta | lo que paga el cliente (mismo identificador que el antiguo «Resumen económico», que tenía las dos cosas)
+  const gapY = desktop ? 20 : 14;
+  const finance = (
+    <View style={desktop ? [s.cols, { alignItems: 'stretch' }] : { gap: gapY }} testID="finance-card">
+      <View style={desktop ? s.colHalf : undefined}>{costCard}</View>
+      <View style={desktop ? s.colHalf : undefined}>{payCard}</View>
+    </View>
+  );
+  /** Dos bloques lado a lado y a la misma altura (ordenador) */
+  const pair = (a: React.ReactNode, b: React.ReactNode) => (
+    <View style={[s.cols, { alignItems: 'stretch' }]}>
+      <View style={s.colHalf}>{a}</View>
+      <View style={s.colHalf}>{b}</View>
+    </View>
+  );
 
   return (
     <View style={s.root}>
       <Stack.Screen options={{ title: orderRefLabel(order), headerShown: false }} />
       <CompactTitleBar title={orderRefLabel(order)} shown={compactShown} />
-      <ScrollView {...scrollProps} contentContainerStyle={[s.content, content, { paddingBottom: bottomSpace }]}>
+      <ScrollView {...scrollProps} contentContainerStyle={[s.content, content, { paddingBottom: bottomSpace, gap: gapY }]}>
         {header}
         {desktop ? (
-          sideBySide ? (
-            // Ordenador ancho: progreso | seguimiento, productos como una factura, cliente | pedido y documentos, notas, archivos e historial
-            <>
-              <View style={[s.cols, { alignItems: 'stretch' }]}>
-                <View style={s.colMain}>{progress}</View>
-                <View style={s.colSide}>{followUp}</View>
-              </View>
-              {invoice}
-              <View style={[s.cols, { alignItems: 'stretch' }]}>
-                <View style={s.colMain}>{client}</View>
-                <View style={s.colSide}>{orderInfo}</View>
-              </View>
-              {notesCard}
-              {filesCard}
-              {historyCard}
-            </>
-          ) : (
-            <>
-              {progress}
-              {invoice}
-              {client}
-              <View style={[s.cols, { alignItems: 'stretch' }]}>
-                <View style={s.colHalf}>{orderInfo}</View>
-                <View style={s.colHalf}>{followUp}</View>
-              </View>
-              {notesCard}
-              {filesCard}
-              {historyCard}
-            </>
-          )
+          // Ordenador (como en la maqueta): progreso | seguimiento, productos a todo el ancho, lo que nos cuesta | lo que paga el cliente,
+          // cliente | pedido y documentos, notas | archivos, y el historial
+          <>
+            {pair(progress, followUp)}
+            {invoice}
+            {finance}
+            {pair(client, orderInfo)}
+            {pair(notesCard, filesCard)}
+            {historyCard}
+          </>
         ) : (
           <>
             {/* Móvil y tablet: los productos justo debajo de la cabecera, para verlos al abrir la ficha; el progreso, después */}
@@ -1192,15 +1167,12 @@ export default function OrderDetailScreen() {
   );
 }
 
-/** Celda de una rejilla de datos: icono + etiqueta pequeña encima y valor (o hijos, p. ej. enlaces) */
-function Cell({ s, cols, icon, label, value, children, full, strong, testID }: { s: Styles; cols: number; icon: React.ReactNode; label: string; value?: string; children?: React.ReactNode; full?: boolean; strong?: boolean; testID?: string }) {
+/** Dato de una rejilla: etiqueta pequeña encima y valor (o hijos, p. ej. enlaces) */
+function Cell({ s, cols, label, value, children, full, strong, testID }: { s: Styles; cols: number; label: string; value?: string; children?: React.ReactNode; full?: boolean; strong?: boolean; testID?: string }) {
   const empty = value !== undefined && !value.trim();
   return (
     <View style={[s.cell, { flexBasis: full || cols === 1 ? '100%' : cols === 2 ? '44%' : '29%' }]} testID={testID}>
-      <View style={s.cellHead}>
-        {icon}
-        <Text style={s.cellLabel}>{label}</Text>
-      </View>
+      <Text style={s.cellLabel}>{label}</Text>
       {value !== undefined ? (
         <Text style={[s.cellValue, strong && !empty && { fontWeight: '700' }, empty && s.empty]} selectable>
           {empty ? '—' : value}
@@ -1212,23 +1184,13 @@ function Cell({ s, cols, icon, label, value, children, full, strong, testID }: {
   );
 }
 
-function InfoRow({ s, label, value, tone, first, num, stacked, strong }: { s: Styles; label: string; value?: string; tone?: string; first?: boolean; num?: boolean; stacked?: boolean; strong?: boolean }) {
-  const empty = !value?.trim();
+/** Fila de importes: concepto a la izquierda y cifra a la derecha. `total`: la fila que cierra el bloque, más grande */
+function InfoRow({ s, label, value, tone, first, total }: { s: Styles; label: string; value: string; tone?: string; first?: boolean; total?: boolean }) {
   return (
-    <View style={[s.row, !first && s.rowSep, stacked && !empty && s.rowStacked]}>
-      <Text style={s.rowLabel}>{label}</Text>
-      <Text
-        style={[
-          s.rowValue,
-          stacked && !empty && { textAlign: 'left' },
-          num && { fontVariant: ['tabular-nums'] },
-          strong && !empty && { fontWeight: '700' },
-          tone ? { color: tone, fontWeight: '600' } : null,
-          empty && s.empty,
-        ]}
-        selectable
-      >
-        {empty ? '—' : value}
+    <View style={[s.row, first ? s.rowFirst : s.rowSep, total && s.rowTotal]}>
+      <Text style={[s.rowLabel, total && s.rowTotalText]}>{label}</Text>
+      <Text style={[s.rowValue, total && s.rowTotalText, tone ? { color: tone } : null]} selectable>
+        {value}
       </Text>
     </View>
   );
@@ -1242,168 +1204,159 @@ function makeStyles(c: ThemeColors) {
     center: { alignItems: 'center', justifyContent: 'center', padding: 24 },
     content: { gap: 20, width: '100%', alignSelf: 'center', paddingBottom: 48 },
     cols: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
-    colMain: { flex: 1.7, gap: 20, minWidth: 0 },
-    colSide: { flex: 1, gap: 20, minWidth: 0 },
     colHalf: { flex: 1, gap: 20, minWidth: 0 },
     // cabecera
     top: { gap: 12 },
     topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, marginLeft: -8 },
-    backBtn: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingRight: 10, paddingLeft: 2, borderRadius: 10 },
-    backText: { fontSize: 17, color: c.primary, letterSpacing: -0.3, fontWeight: '600' },
-    topActions: { flexDirection: 'row', gap: 10 },
-    roundBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primarySoft },
-    heroCard: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 20, borderRadius: 26, padding: 24, overflow: 'hidden' },
-    // base 240 (no 320): en móviles de 320 px la cabecera se salía de la tarjeta
-    heroMain: { flexGrow: 1, flexBasis: 240, minWidth: 0, maxWidth: '100%', gap: 4 },
-    heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 6 },
-    heroSide: { gap: 10, alignItems: 'flex-start' },
-    heroCaption: { fontSize: 13, fontWeight: '700', color: c.textSecondary },
-    ref: { fontSize: 20, lineHeight: 25, fontWeight: '800', color: c.onHero, letterSpacing: 0.2, fontVariant: ['tabular-nums'] },
-    refLine: { flexDirection: 'row', alignItems: 'baseline', gap: 6, minWidth: 0 },
-    refDate: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
-    refDateText: { fontSize: 13.5, fontWeight: '600', color: c.textSecondary, fontVariant: ['tabular-nums'] },
-    refYear: { fontSize: 15, fontWeight: '600', color: c.textSecondary, fontVariant: ['tabular-nums'] },
-    // la flecha va dentro de la misma píldora que el estado, sobre un vidrio claro para que se lea encima del naranja
-    // estado del pedido (solo se ve): píldora clara que se lee bien encima del naranja
-    statusBadge: {
-      flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 48, paddingLeft: 6, paddingRight: 16, borderRadius: 999,
-      ...(Platform.OS === 'web' ? ({ boxShadow: '0 1px 2px rgba(0,0,0,0.08)' } as object) : {}),
-    },
-    // IVA del pedido, debajo del total
-    vatPill: { alignSelf: 'flex-start', backgroundColor: c.fill, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 4, marginTop: 6, maxWidth: '100%' },
-    vatPillText: { fontSize: 13.5, fontWeight: '800', color: c.onHero },
-    vatTag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: c.fill, flexShrink: 1 },
-    vatTagText: { fontSize: 12.5, fontWeight: '700', color: c.textSecondary },
-    // «Editar» de cada bloque
-    editBtn: {
-      flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32, paddingHorizontal: 11, borderRadius: 999, flexShrink: 0,
-      ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : {}),
-    },
-    editBtnText: { fontSize: 13.5, fontWeight: '700' },
-    statusIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-    statusBtnText: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
-    heroDot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: c.surface },
+    backBtn: { flexDirection: 'row', alignItems: 'center', gap: 1, minHeight: 44, paddingRight: 12, paddingLeft: 4, borderRadius: 12, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'opacity', transitionDuration: '200ms' } as object) : {}) },
+    backText: { fontSize: 17, color: c.primary, letterSpacing: -0.4 },
+    topActions: { flexDirection: 'row', gap: 8 },
+    roundBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fill, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'transform, background-color', transitionDuration: '250ms' } as object) : {}) },
+    // sin tarjeta: sobre el fondo (en ordenador, datos a la izquierda y total a la derecha, alineados abajo)
+    hero: { gap: 18, paddingTop: 2, paddingBottom: 10 },
+    heroWide: { flexDirection: 'row', alignItems: 'flex-end', gap: 48, paddingTop: 10, paddingBottom: 22 },
+    heroMain: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
+    heroSide: { alignItems: 'flex-end', gap: 8, flexShrink: 0, maxWidth: '45%' },
+    heroCaption: { fontSize: 13, lineHeight: 16, fontWeight: '600', color: c.textSecondary },
+    ref: { fontSize: 19, lineHeight: 24, fontWeight: '600', color: c.text, letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+    refLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 9, rowGap: 6, marginTop: 4, minWidth: 0 },
+    refYear: { fontSize: 19, lineHeight: 24, fontWeight: '500', color: c.textSecondary, fontVariant: ['tabular-nums'] },
+    refDate: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+    refDateText: { fontSize: 15, color: c.textSecondary, fontVariant: ['tabular-nums'] },
+    heroClient: { marginTop: 16, fontWeight: '700', color: c.text },
+    heroLine: { fontSize: 17, lineHeight: 22, color: c.textSecondary, marginTop: 8 },
+    heroFacts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 4, marginTop: 14 },
+    heroFact: { flexDirection: 'row', alignItems: 'center', gap: 7, minWidth: 0, maxWidth: '100%', minHeight: 30, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'opacity', transitionDuration: '200ms' } as object) : {}) },
+    heroFactText: { fontSize: 15, color: c.primary, flexShrink: 1 },
+    heroItems: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
+    heroItem: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.fill, borderRadius: 999, minHeight: 32, paddingLeft: 11, paddingRight: 13, maxWidth: '100%' },
+    heroItemText: { fontSize: 13, fontWeight: '500', color: c.text, flexShrink: 1 },
+    heroDot: { width: 8, height: 8, borderRadius: 4 },
+    // total en el móvil y la tableta: su tarjeta, con «Editar» a la derecha (o debajo si no cabe)
+    totalCard: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 10, borderRadius: 22, paddingVertical: 16, paddingHorizontal: 20 },
+    totalCardNarrow: { paddingHorizontal: 16 },
+    totalLeft: { flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 4 },
+    totalHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
+    total: { fontWeight: '700', color: c.text, fontVariant: ['tabular-nums'] },
+    // IVA del pedido, junto al total
+    vatPill: { flexDirection: 'row', alignItems: 'center', minHeight: 26, paddingHorizontal: 10, borderRadius: 999, backgroundColor: c.fill, maxWidth: '100%' },
+    vatPillText: { fontSize: 13, fontWeight: '600', color: c.text },
+    vatTag: { minHeight: 26, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 999, backgroundColor: c.fill, flexShrink: 1 },
+    vatTagText: { fontSize: 13, fontWeight: '600', color: c.textSecondary },
+    // «Editar» de cada bloque: enlace
+    editBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, flexShrink: 0, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'opacity', transitionDuration: '200ms' } as object) : {}) },
+    editBtnText: { fontSize: 15, fontWeight: '500', color: c.primary },
+    underline: { textDecorationLine: 'underline' },
+    btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 48, paddingHorizontal: 22, borderRadius: 999, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'transform, background-color', transitionDuration: '250ms' } as object) : {}) },
+    btnSecondary: { backgroundColor: c.fill },
+    btnText: { fontSize: 16, fontWeight: '600' },
+    h2: { fontSize: 20, fontWeight: '600', color: c.text, marginBottom: 6 },
     // chapa de estado de un producto
-    chip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, maxWidth: '100%' },
-    chipDot: { width: 9, height: 9, borderRadius: 5 },
-    chipText: { fontSize: 13.5, fontWeight: '700' },
+    chip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 28, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, maxWidth: '100%' },
+    chipDot: { width: 8, height: 8, borderRadius: 4 },
+    chipText: { fontSize: 13, fontWeight: '600' },
     // progreso
     steps: { flexDirection: 'row', alignItems: 'flex-start', position: 'relative' },
-    track: { position: 'absolute', top: 17, left: '12.5%', right: '12.5%', height: 4, borderRadius: 2, overflow: 'hidden' },
+    track: { position: 'absolute', top: 16.5, left: '12.5%', right: '12.5%', height: 3, borderRadius: 2, overflow: 'hidden' },
     trackFill: { height: '100%', borderRadius: 2 },
     trackSome: { position: 'absolute', left: 0, top: 0 },
     step: { flex: 1, alignItems: 'center', gap: 8, minWidth: 0 },
-    stepDot: { width: 38, height: 38, borderRadius: 19, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-    stepLabel: { fontSize: 13, fontWeight: '600', textAlign: 'center' },
-    cancelBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, flexWrap: 'wrap' },
-    cancelTitle: { fontSize: 16, fontWeight: '800' },
-    prodProg: { gap: 10 },
+    stepDot: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+    stepLabel: { fontSize: 13, fontWeight: '500', textAlign: 'center' },
+    cancelBox: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 14, flexWrap: 'wrap' },
+    cancelTitle: { fontSize: 16, fontWeight: '700' },
+    prodProg: { gap: 9 },
     prodProgHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-    prodProgTitle: { fontSize: 14.5, fontWeight: '700', color: c.text },
+    prodProgTitle: { fontSize: 14, fontWeight: '700', color: c.text },
     legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 },
     legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    legendText: { fontSize: 13, color: c.textSecondary, fontWeight: '600' },
-    segments: { flexDirection: 'row', gap: 5, height: 10 },
-    segment: { flex: 1, borderRadius: 5, ...(Platform.OS === 'web' ? ({ transformOrigin: 'left center' } as object) : {}) },
-    heroClient: { fontSize: 32, lineHeight: 37, fontWeight: '800', color: c.onHero, letterSpacing: -0.9 },
-    heroLine: { fontSize: 15, color: c.textSecondary, fontWeight: '600' },
-    heroFacts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6, marginTop: 8 },
-    heroFact: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%', minHeight: 28 },
-    heroFactText: { fontSize: 15, color: c.onHero, fontWeight: '500', flexShrink: 1 },
-    heroItems: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
-    heroItem: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: c.fill, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '100%' },
-    heroItemText: { fontSize: 13.5, fontWeight: '600', color: c.onHero, flexShrink: 1 },
-    totalHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
-    totalLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, width: '100%' },
-    heroSideEnd: { alignItems: 'flex-end', gap: 10 },
-    total: { fontSize: 40, fontWeight: '800', color: c.onHero, letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
+    legendText: { fontSize: 13, color: c.textSecondary },
+    segments: { flexDirection: 'row', gap: 4, height: 8 },
+    segment: { flex: 1, borderRadius: 4, ...(Platform.OS === 'web' ? ({ transformOrigin: 'left center' } as object) : {}) },
     // cifras clave
-    tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-    tile: { flexGrow: 1, flexBasis: 0, minWidth: 180, borderRadius: 20, padding: 16, gap: 4 },
+    tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+    tile: { flexGrow: 1, flexBasis: 0, minWidth: 180, borderRadius: 20, paddingVertical: 16, paddingHorizontal: 18 },
     tileHalf: { flexBasis: '45%' as unknown as number, minWidth: 0 },
-    tilePhone: { padding: 10, paddingHorizontal: 12, gap: 2, borderRadius: 18 },
-    tileIconPhone: { width: 22, height: 22, borderRadius: 7 },
-    tileHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-    tileIcon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-    tileLabel: { fontSize: 13.5, fontWeight: '700', color: c.textSecondary, flexShrink: 1 },
-    tileValue: { fontSize: 24, fontWeight: '800', color: c.text, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-    tileSub: { fontSize: 12.5, color: c.textSecondary },
-    btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingHorizontal: 20, borderRadius: 999, marginTop: 4 },
-    btnSecondary: { backgroundColor: c.fill },
-    btnText: { fontSize: 15, fontWeight: '700' },
+    tilePhone: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18 },
+    tileHead: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+    tileLabel: { fontSize: 13, fontWeight: '600', color: c.textSecondary, flexShrink: 1 },
+    tileValue: { marginTop: 9, fontSize: 27, lineHeight: 32, fontWeight: '700', color: c.text, letterSpacing: -0.7, fontVariant: ['tabular-nums'] },
+    tileValueText: { fontSize: 21, lineHeight: 26, letterSpacing: -0.4 },
+    tileValuePhone: { marginTop: 6, fontSize: 20, lineHeight: 25, letterSpacing: -0.5 },
+    tileValueTextPhone: { marginTop: 6, fontSize: 16, lineHeight: 21, letterSpacing: -0.3 },
+    tileSub: { marginTop: 4, fontSize: 13, color: c.textSecondary },
     // tarjetas
     card: { backgroundColor: c.surface, borderRadius: 22, overflow: 'hidden' },
-    cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 },
-    cardIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.brand },
+    cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 6 },
+    cardHeadToggle: { gap: 12, paddingTop: 14, paddingBottom: 14, ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : {}) },
+    cardIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
     cardTitleBox: { flex: 1, minWidth: 0 },
-    cardTitle: { fontSize: 18, fontWeight: '800', color: c.text, letterSpacing: -0.3 },
-    cardSub: { fontSize: 13, color: c.textSecondary, marginTop: 1 },
-    cardHeadClosed: { paddingBottom: 14 },
-    notesText: { fontSize: 15.5, lineHeight: 23, color: c.text, maxWidth: 920 },
-    cardCount: { fontSize: 15, fontWeight: '700', color: c.textSecondary },
-    trailRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 },
-    cardBody: { paddingHorizontal: 16, paddingBottom: 16 },
-    footer: { fontSize: 13, color: c.textSecondary, lineHeight: 18, paddingHorizontal: 16, paddingBottom: 14 },
-    pad: { padding: 16, paddingTop: 4 },
-    // cliente
-    grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 14 },
-    clientWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
-    clientMain: { flex: 2, minWidth: 0 },
-    clientSide: { flex: 1, minWidth: 0 },
-    cell: { flexGrow: 1, minWidth: 0, gap: 3 },
-    cellHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    cellLabel: { fontSize: 12.5, fontWeight: '600', color: c.textSecondary },
-    cellValue: { fontSize: 16, color: c.text, lineHeight: 22, letterSpacing: -0.1 },
-    link: { color: c.primary, fontWeight: '600' },
+    cardTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 },
+    cardTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700', color: c.text, letterSpacing: -0.44, flexShrink: 1 },
+    cardTitleSmall: { fontSize: 17, lineHeight: 22, letterSpacing: -0.3 },
+    cardCount: { fontSize: 17, fontWeight: '600', color: c.textSecondary, fontVariant: ['tabular-nums'] },
+    cardSub: { fontSize: 13, color: c.textSecondary, marginTop: 2 },
+    chev: { ...(Platform.OS === 'web' ? ({ transitionProperty: 'transform', transitionDuration: '450ms', transitionTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)' } as object) : {}) },
+    cardBody: { paddingHorizontal: 18, paddingTop: 2, paddingBottom: 18 },
+    footer: { fontSize: 13, color: c.textSecondary, lineHeight: 18, paddingHorizontal: 18, paddingBottom: 14 },
+    notesText: { fontSize: 15, lineHeight: 22, color: c.text, maxWidth: 920 },
+    emptyText: { fontSize: 15, lineHeight: 21, color: c.textSecondary },
+    muted: { fontSize: 13, color: c.textSecondary, lineHeight: 18 },
+    // datos en rejilla (cliente, pedido y documentos, seguimiento)
+    grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 14 },
+    cell: { flexGrow: 1, minWidth: 0, gap: 2 },
+    cellLabel: { fontSize: 13, lineHeight: 17, fontWeight: '500', color: c.textSecondary },
+    cellValue: { fontSize: 15, lineHeight: 20, fontWeight: '500', color: c.text, ...(Platform.OS === 'web' ? ({ overflowWrap: 'anywhere' } as object) : {}) },
+    link: { color: c.primary },
     empty: { color: c.textTertiary },
-    // filas
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 16, paddingVertical: 9 },
-    rowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
+    // filas de importes (lo que nos cuesta, lo que paga el cliente)
+    row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, paddingVertical: 10 },
+    rowFirst: { paddingTop: 4 },
     rowSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider },
-    rowLabel: { fontSize: 14.5, color: c.textSecondary, flexShrink: 0, maxWidth: '45%' },
-    rowValue: { flex: 1, minWidth: 0, fontSize: 15.5, color: c.text, textAlign: 'right', lineHeight: 21 },
-    rowRight: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8, minWidth: 0 },
-    totalRow: { minHeight: 54, backgroundColor: c.primarySoft },
-    totalRowLabel: { flex: 1, fontSize: 17, fontWeight: '700', color: c.text },
-    totalRowValue: { fontSize: 22, fontWeight: '800', color: c.text, letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
-    // tabla de productos
-    tr: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 48 },
-    th: { minHeight: 36, paddingVertical: 8, backgroundColor: c.fill },
-    thText: { fontSize: 12.5, fontWeight: '700', color: c.textSecondary },
+    rowLabel: { flexShrink: 1, fontSize: 15, lineHeight: 20, color: c.text },
+    rowValue: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: c.text, textAlign: 'right', fontVariant: ['tabular-nums'], ...(Platform.OS === 'web' ? ({ whiteSpace: 'nowrap' } as object) : {}) },
+    rowTotal: { paddingTop: 12 },
+    rowTotalText: { fontSize: 17, lineHeight: 22, fontWeight: '700' },
+    // tabla de productos (ordenador)
+    tr: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 14, minHeight: 52 },
+    th: { minHeight: 36, paddingTop: 4, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.divider },
+    thText: { fontSize: 13, fontWeight: '600', color: c.textSecondary },
     td: { fontSize: 14.5, color: c.text, fontVariant: ['tabular-nums'] },
     tdStrong: { fontWeight: '600' },
-    tdSub: { fontSize: 12.5, color: c.textSecondary, marginTop: 2 },
+    tdBold: { fontWeight: '700' },
+    tdSub: { fontSize: 13, color: c.textSecondary, marginTop: 2 },
     cQty: { width: 44, textAlign: 'center' },
+    cQtyBox: { width: 44, alignItems: 'center' },
     cName: { flex: 1, minWidth: 170 },
     cSup: { width: 262, flexShrink: 0, paddingRight: 10 },
     cStack: { width: 206, paddingRight: 8 },
-    supRow: { marginTop: 2 },
+    cState: { width: 140, flexShrink: 0 },
+    supRow: { marginTop: 4 },
     // registro con el fabricante, a la vista
-    logList: { gap: 6 },
-    logTitle: { fontSize: 12.5, fontWeight: '700', color: c.textSecondary },
-    logEntry: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6 },
-    logChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingLeft: 4, paddingRight: 11, paddingVertical: 3, minHeight: 30, maxWidth: '100%' },
-    logIcon: { width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-    logText: { flexShrink: 1, minWidth: 0, fontSize: 13.5, lineHeight: 19, color: c.text },
-    logType: { fontWeight: '700' },
-    logDate: { fontWeight: '700', color: c.textSecondary, fontVariant: ['tabular-nums'] },
+    logList: { gap: 7, marginTop: 4 },
+    logTitle: { fontSize: 13, fontWeight: '600', color: c.textSecondary },
+    logEntry: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
+    logChip: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 999, paddingLeft: 4, paddingRight: 12, paddingVertical: 3, minHeight: 30, maxWidth: '100%' },
+    logIcon: { width: 24, height: 24, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+    logText: { flexShrink: 1, minWidth: 0, fontSize: 14, lineHeight: 20, color: c.text, paddingTop: 2 },
+    logType: { fontWeight: '600' },
+    logDate: { color: c.textSecondary, fontVariant: ['tabular-nums'] },
     logNote: { color: c.textSecondary },
     // en la tabla de ordenador, debajo de la fila del producto, alineado con «Equipo y referencia»
-    logSub: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingLeft: 72, paddingRight: 16, paddingBottom: 12, marginTop: -4 },
-    logSubTitle: { fontSize: 12.5, fontWeight: '700', color: c.textSecondary, marginRight: 4 },
-    nameCompact: { fontSize: 14, lineHeight: 19 },
-    supBox: { borderWidth: 1, borderRadius: 14, padding: 6, gap: 6, alignSelf: 'stretch' },
-    supHead: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 30, paddingHorizontal: 2, borderRadius: 9 },
-    supIcon: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-    supIconSm: { width: 20, height: 20, borderRadius: 6 },
+    logSub: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingLeft: 74, paddingRight: 18, paddingBottom: 14, marginTop: -6 },
+    logSubTitle: { fontSize: 13, fontWeight: '600', color: c.textSecondary, marginRight: 4 },
+    nameCompact: { fontSize: 15, lineHeight: 20 },
+    // fabricante y trámites
+    supBox: { gap: 8, alignSelf: 'stretch' },
+    supHead: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 22 },
     supNone: { alignSelf: 'flex-start', maxWidth: '100%' },
     supNoneHead: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 24 },
-    supNoneText: { fontSize: 13.5, fontWeight: '600', color: c.textSecondary, flexShrink: 1 },
-    supName: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '800', letterSpacing: -0.2, color: c.text },
-    supSteps: { flexDirection: 'row', gap: 4, borderRadius: 9 },
-    supStep: { flex: 1, minWidth: 0, minHeight: 36, paddingHorizontal: 4, paddingVertical: 3, borderRadius: 8, borderWidth: 1, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
-    supStepLabel: { fontSize: 11.5, fontWeight: '800', letterSpacing: -0.1 },
-    supStepDate: { fontSize: 11.5, fontWeight: '600', fontVariant: ['tabular-nums'], opacity: 0.92 },
+    supNoneText: { fontSize: 14, fontWeight: '500', color: c.textSecondary, flexShrink: 1 },
+    supName: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 18, fontWeight: '600', color: c.text },
+    supSteps: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    supStep: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 28, maxWidth: '100%', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 9, borderWidth: 1, borderColor: 'transparent' },
+    supStepLabel: { fontSize: 12.5, fontWeight: '600', letterSpacing: -0.1 },
+    supStepDate: { fontSize: 12.5, fontWeight: '500', fontVariant: ['tabular-nums'] },
     // Importes: ancho fijo y sin partir («912,00 €» no debe quedar en dos líneas); el concepto se estrecha
     cNum: { width: 100, flexShrink: 0, textAlign: 'right', paddingLeft: 6 },
     noWrap: (Platform.OS === 'web' ? { whiteSpace: 'nowrap' } : {}) as object,
@@ -1411,42 +1364,35 @@ function makeStyles(c: ThemeColors) {
     // importe con una línea pequeña debajo («dto. 7,5 %», «IVA 21 %») cuando no caben en columnas propias
     cNumBox: { width: 100, flexShrink: 0, paddingLeft: 6, alignItems: 'flex-end' },
     // pantallas justas: estado y fabricante debajo de la línea, alineados con «Equipo y referencia»
-    underRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 10, paddingLeft: 72, paddingRight: 16, paddingBottom: 12, marginTop: -4 },
-    underSup: { width: 252, maxWidth: '100%' },
+    underRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 10, paddingLeft: 74, paddingRight: 18, paddingBottom: 14, marginTop: -6 },
+    underSup: { flexGrow: 1, flexShrink: 1, minWidth: 220, maxWidth: 400 },
     dim: { color: c.textTertiary },
-    invoiceFoot: { flexDirection: 'row', gap: 32, padding: 16, paddingTop: 18, alignItems: 'flex-start' },
-    invoiceShip: { flex: 1, minWidth: 0, gap: 6 },
-    subHead: { fontSize: 13, fontWeight: '700', color: c.textSecondary, marginBottom: 2 },
-    subHeadRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
-    shipLine: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 },
-    totals: { width: 360, maxWidth: '45%', gap: 2 },
-    totLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: 34 },
-    totLabel: { fontSize: 15, color: c.textSecondary },
-    totValue: { fontSize: 15.5, color: c.text, fontVariant: ['tabular-nums'], fontWeight: '600' },
-    totGrand: { marginTop: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: c.primarySoft },
-    // móvil
-    item: { paddingHorizontal: 16, paddingVertical: 14, gap: 10 },
+    // pie de la tabla: gastos de envío
+    invoiceShip: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 14, gap: 2 },
+    shipHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+    shipTitle: { fontSize: 16, fontWeight: '700', color: c.text },
+    shipLine: { flexDirection: 'row', alignItems: 'baseline', gap: 24, minHeight: 30 },
+    shipText: { fontSize: 15, color: c.text, fontVariant: ['tabular-nums'] },
+    shipSub: { fontSize: 14, color: c.textSecondary, fontVariant: ['tabular-nums'] },
+    shipAmount: { minWidth: 110, textAlign: 'right' },
+    // productos en el móvil y la tableta
+    item: { paddingHorizontal: 18, paddingVertical: 16, gap: 8 },
+    itemFirst: { paddingTop: 6 },
     itemTop: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
     itemMid: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-    qtyPill: { minWidth: 34, height: 26, paddingHorizontal: 7, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primarySoft },
-    qtyPillText: { fontSize: 13.5, fontWeight: '800', color: c.reference, fontVariant: ['tabular-nums'] },
+    qtyPill: { minWidth: 36, height: 26, paddingHorizontal: 7, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fill },
+    qtyPillText: { fontSize: 13, fontWeight: '700', color: c.text, fontVariant: ['tabular-nums'] },
     metrics: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 8 },
     metric: { gap: 1, flexBasis: '20%' as unknown as number, flexGrow: 1, minWidth: 70 },
-    metricLabel: { fontSize: 11.5, fontWeight: '600', color: c.textTertiary },
-    metricValue: { fontSize: 14, fontWeight: '700', color: c.text, fontVariant: ['tabular-nums'] },
-    cState: { width: 140, flexShrink: 0 },
-    itemName: { flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: '600', color: c.text, lineHeight: 21 },
-    itemTotal: { fontSize: 17, fontWeight: '800', color: c.text, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
+    metricLabel: { fontSize: 12, color: c.textSecondary },
+    metricValue: { fontSize: 14, fontWeight: '600', color: c.text, fontVariant: ['tabular-nums'] },
+    itemName: { flex: 1, minWidth: 0, fontSize: 16, fontWeight: '600', color: c.text, lineHeight: 21, letterSpacing: -0.3, paddingTop: 2 },
+    itemTotal: { fontSize: 17, fontWeight: '700', color: c.text, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
     itemAmounts: { alignItems: 'flex-end', marginLeft: 'auto' },
-    itemTotalTag: { fontSize: 12.5, fontWeight: '600', color: c.textSecondary, letterSpacing: 0 },
-    itemWithVat: { fontSize: 12.5, fontWeight: '600', color: c.textSecondary, fontVariant: ['tabular-nums'] },
-    figs: { gap: 3 },
-    figLine: { fontSize: 13, lineHeight: 19, fontWeight: '600', color: c.textSecondary },
-    figNum: { fontWeight: '700', color: c.text, fontVariant: ['tabular-nums'] },
-    muted: { fontSize: 13, color: c.textSecondary, lineHeight: 18 },
-    profitBox: { marginTop: 18, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider, maxWidth: 420 },
-    finSection: { fontSize: 12, fontWeight: '700', color: c.textSecondary, textTransform: 'uppercase', letterSpacing: 0.4, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 6 },
-    finSectionGap: { paddingTop: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider },
-    h2: { fontSize: 20, fontWeight: '600', color: c.text, marginBottom: 6 },
+    itemTotalTag: { fontSize: 13, fontWeight: '400', color: c.textSecondary, letterSpacing: 0 },
+    itemWithVat: { fontSize: 13, color: c.textSecondary, fontVariant: ['tabular-nums'] },
+    figs: { gap: 1 },
+    figLine: { fontSize: 14, lineHeight: 20, color: c.textSecondary },
+    figNum: { fontWeight: '600', color: c.text, fontVariant: ['tabular-nums'] },
   });
 }
