@@ -26,9 +26,6 @@ export function enterAnimation(opacity: Animated.Value, translateY: Animated.Val
  * terminan al instante (las pantallas siguen funcionando igual, sin desplazamientos).
  */
 let reduceMotion = false;
-export function isReduceMotion() {
-  return reduceMotion;
-}
 
 function applyReducedMotion() {
   const A = Animated as unknown as Record<string, any>;

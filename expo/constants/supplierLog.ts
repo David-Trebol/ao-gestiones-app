@@ -82,12 +82,6 @@ export function orderSupplierNames(items: OrderItem[]): string[] {
 /** Fecha AAAA-MM-DD → DD/MM/AAAA */
 export const dmy = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso);
 
-/** Hoy en AAAA-MM-DD (hora local) */
-export function todayISO(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 /**
  * ¿Está el producto pendiente de pago? Sí, si tiene un apunte «Pendiente de pago»
  * y no hay un «Pagado» con la misma fecha o posterior.

@@ -9,8 +9,8 @@
  * «ACM-2026-1» encuentra «ACM-2026-001», «912345678» encuentra «+34 912 345 678» y «B-1234» encuentra «B1234».
  * Todo se hace en el navegador con los datos ya cargados: sin servicios externos.
  */
-import type { Manufacturer, Order, OrderStatus, Supplier } from '../types';
-import { ORDER_STATUS_LABEL, orderStatusLabel } from './orderStatus';
+import type { Manufacturer, Order, Supplier } from '../types';
+import { orderStatusLabel } from './orderStatus';
 
 // ------------------------------------------------------------------ normalizar
 
@@ -171,8 +171,6 @@ function snippetsOf(pairs: [Term, Field][], max = 2): Snippet[] {
 }
 
 // ------------------------------------------------------------------ índice
-
-export const STATUS_TEXT: Record<OrderStatus, string> = ORDER_STATUS_LABEL;
 
 const ddmmyyyy = (iso: string | null | undefined): string => {
   if (!iso) return '';

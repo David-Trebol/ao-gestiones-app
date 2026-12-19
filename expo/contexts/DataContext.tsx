@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { focusManager, useQuery, useQueryClient } from '@tanstack/react-query';
 import createContextHook from '@nkzw/create-context-hook';
 import { Order, Manufacturer, OrderFormData, Supplier } from '@/types';
-import { orderStatusLabel, statusToSave } from '@/utils/orderStatus';
+import { statusToSave } from '@/utils/orderStatus';
 import { calculateItemTotals, calculateShippingTotals, generateReferenceNumber, generateId } from '@/utils/calculations';
 import { supabase, describeError } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
@@ -808,35 +808,3 @@ export const [DataProvider, useData] = createContextHook(() => {
     getManufacturersForYear,
   };
 });
-
-export function useSearchOrders(searchTerm: string) {
-  const { orders } = useData();
-  return useMemo(() => {
-    if (!searchTerm.trim()) return [];
-    const term = searchTerm.toLowerCase();
-    return orders.filter(order => {
-      if (order.reference_number?.toLowerCase().includes(term)) return true;
-      if (order.custom_reference?.toLowerCase().includes(term)) return true;
-      const c = order.customer ?? ({} as Order['customer']);
-      if (c.nombre_empresa?.toLowerCase().includes(term)) return true;
-      if (c.contacto?.toLowerCase().includes(term)) return true;
-      if (c.email?.toLowerCase().includes(term)) return true;
-      if (c.nif?.toLowerCase().includes(term)) return true;
-      if (c.telefono_1?.toLowerCase().includes(term)) return true;
-      if (c.telefono_2?.toLowerCase().includes(term)) return true;
-      if (c.provincia?.toLowerCase().includes(term)) return true;
-      if (c.direccion_1?.toLowerCase().includes(term)) return true;
-      if (c.numero_factura?.toLowerCase().includes(term)) return true;
-      if (c.numero_recibo?.toLowerCase().includes(term)) return true;
-      if (c.oferta_proforma?.toLowerCase().includes(term)) return true;
-      if (c.numero_referencia_pedido?.toLowerCase().includes(term)) return true;
-      if (order.manufacturer_name?.toLowerCase().includes(term)) return true;
-      if (order.manufacturer_code?.toLowerCase().includes(term)) return true;
-      if (order.items?.some(item => item.product_name?.toLowerCase().includes(term))) return true;
-      if (order.shipping_items?.some(s => s.description?.toLowerCase().includes(term))) return true;
-      if (order.year?.toString().includes(term)) return true;
-      if (orderStatusLabel(order).toLowerCase().includes(term)) return true;
-      return false;
-    });
-  }, [orders, searchTerm]);
-}

@@ -639,9 +639,6 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   gridItem: { flexDirection: 'row' },
-  list: {
-    gap: 12,
-  },
   modalOverlay: {
     flex: 1,
     justifyContent: 'center',

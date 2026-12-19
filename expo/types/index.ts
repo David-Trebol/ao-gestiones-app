@@ -44,7 +44,6 @@ export const DELIVERY_KEYS = [
   'entrega_provincia',
   'entrega_pais',
 ] as const;
-export type DeliveryKey = (typeof DELIVERY_KEYS)[number];
 
 /** Tipo de documento guardado con un pedido */
 export type OrderDocKind = 'oferta' | 'proforma' | 'pedido' | 'factura' | 'albaran' | 'otro';
@@ -168,21 +167,6 @@ export interface Manufacturer {
   name: string;
   code: string;
   active_years: number[];
-  created_at: string;
-}
-
-export interface YearData {
-  year: number;
-  ordersCount: number;
-  manufacturersCount: number;
-  totalAmount: number;
-}
-
-export interface User {
-  id: string;
-  name: string;
-  email: string;
-  is_admin: boolean;
   created_at: string;
 }
 

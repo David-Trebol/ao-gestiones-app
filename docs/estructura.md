@@ -26,7 +26,7 @@ expo/
     charts/                Charts.tsx: columnas por periodo, barras ordenadas, tabla y selector segmentado (vistas normales, sin librería)
     order/                 HistoryList (historial de cambios de la ficha, con «Restaurar»)
   hooks/                   useOrderHistory (lee order_history y calcula qué cambió en cada versión), useOrderEditLock (bloqueo de edición),
-                           useDeletedOrders (papelera), useJumpTarget (llegar desde el Buscador: resaltar y enseñar un elemento), useResponsive
+                           useDeletedOrders (papelera), useJumpTarget (llegar desde el Buscador: resaltar y enseñar un elemento)
   contexts/                AuthContext (sesión, perfil, usuarios), DataContext (todas las lecturas y escrituras), ThemeContext
   constants/               colors.ts (paleta claro/oscuro), theme.ts (tipos, radios, sombras), animation.ts, navigation.ts
   utils/

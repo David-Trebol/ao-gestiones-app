@@ -539,7 +539,6 @@ const styles = StyleSheet.create({
   yearBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
   yearBadgeText: { fontSize: 13, fontWeight: '700' as const, fontVariant: ['tabular-nums'] },
   noYears: { fontSize: 13, fontStyle: 'italic' as const },
-  noResults: { borderRadius: 16, padding: 28, alignItems: 'center', gap: 6 },
   // vacío
   emptyContainer: { borderRadius: 18, padding: 32, alignItems: 'center', marginTop: 8 },
   emptyIconWrap: { width: 72, height: 72, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },

@@ -181,6 +181,13 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
 - Diferencias con la maqueta a propósito: en el móvil las cifras clave son algo más pequeñas, para seguir viendo el primer producto al abrir (decisión del 18/12/2026), y «Pedido y documentos» va en 3 columnas en tableta.
 - Codex hizo el historial en recuadros y el script de capturas, y revisó el cambio: no encontró cambios de lógica ni textos perdidos. Se arregló lo cierto: trámites que se cortaban en la tabla de ordenador, contraste de la fecha de «Pagado» y de los enlaces al pasar el ratón, importes largos en las cifras clave y nombres de empresa largos (hasta 3 líneas).
 
+## 19/12/2026 · Limpieza de código y archivos sin uso
+
+- Pidió revisar y borrar el código que no funciona y los datos de la carpeta que no se usan, «con mucho cuidado con la info sensible», y apoyarse en Codex.
+- Código quitado, sin cambiar nada de lo que se ve ni de cómo funciona: `components/FolderCard.tsx`, `hooks/useResponsive.ts`, `mocks/sampleData.ts`, el README de plantilla de `expo/`, funciones y tipos que nadie usaba, 100 estilos y 16 colores de la paleta sin uso, y 12 paquetes que no se importaban (zod, zustand, expo-auth-session, expo-crypto, expo-blur, expo-image, expo-image-picker, expo-linear-gradient, expo-location, expo-symbols y dos «polyfills»).
+- Se dejan a propósito: paquetes que Expo necesita aunque nadie los importe (expo-constants, expo-linking, expo-font, expo-web-browser, expo-system-ui, expo-status-bar, react-native-worklets, react-dom, react-native-web…), `LIMITS` de `docread/read.ts` (misma forma que la versión web), los `export` que sobran (el código sí se usa) y todos los scripts de `tools/` (siguen sirviendo).
+- Archivos: lo generado en `tools/out` (capturas, registros, compilaciones viejas, PDF de prueba y scripts sueltos; 592 MB) y la copia vieja `CLAUDE.md.bak-tokens` van a la Papelera de macOS, en la carpeta «AO Gestiones · archivos sin uso (19-12-2026)»: no se borran del todo. Se quedan el informe privado de la auditoría (en `tools/out/`, fuera de git) y la maqueta (`tools/out/maqueta`), que sirve para los pasos que quedan del rediseño.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |

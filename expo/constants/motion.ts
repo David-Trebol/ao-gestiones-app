@@ -25,7 +25,6 @@ export const MOTION_KEYFRAMES_CSS = `
   @keyframes ao-grow { from { transform: scaleX(0); } to { transform: none; } }
   @keyframes ao-slide { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
   @keyframes ao-bump { 0% { transform: scale(0.86); } 55% { transform: scale(1.08); } 100% { transform: none; } }
-  @keyframes ao-sheen { 0% { transform: translateX(-140%) skewX(-18deg); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateX(420%) skewX(-18deg); opacity: 0; } }
   @keyframes ao-pulse { 0% { box-shadow: 0 0 0 0 var(--ao-pulse, rgba(0,113,227,0.45)); } 100% { box-shadow: 0 0 0 12px rgba(0,0,0,0); } }
   @keyframes ao-tab-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   /* Levantar al pasar el ratón (solo con ratón; en el móvil no se queda «enganchado») */
@@ -54,17 +53,6 @@ export function enter(i = 0, kind: Kind = 'rise', opts: { step?: number; base?: 
     animationDelay: `${delay}ms`,
     animationFillMode: 'backwards',
     ...(kind === 'grow' ? { transformOrigin: 'left center' } : {}),
-  } as unknown as ViewStyle;
-}
-
-/** Destello que cruza una vez la tarjeta principal al abrirla (va en una capa absoluta dentro de ella) */
-export function sheen(delay = 450): ViewStyle {
-  if (Platform.OS !== 'web') return { display: 'none' };
-  return {
-    position: 'absolute', top: 0, bottom: 0, left: 0, width: '32%',
-    backgroundImage: 'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.38) 50%, rgba(255,255,255,0) 100%)',
-    animationName: 'ao-sheen', animationDuration: '1500ms', animationDelay: `${delay}ms`, animationTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)', animationFillMode: 'both',
-    pointerEvents: 'none',
   } as unknown as ViewStyle;
 }
 
