@@ -18,6 +18,14 @@ type Kind = keyof typeof NAMES;
 
 const DURATION: Record<Kind, number> = { rise: 720, pop: 680, fade: 420, grow: 1000, slide: 620, bump: 460 };
 
+/**
+ * Ritmo real: las duraciones van a 0,45 y los retrasos a 0,4 de lo que pide cada pantalla (20/12/2026).
+ * En el móvil la navegación se notaba lenta: una carpeta tardaba 1,2 s en quedarse quieta y la ficha unos 2 s.
+ * Los efectos son los mismos, solo más rápidos; con «reducir movimiento» siguen anulados.
+ */
+const DURATION_SCALE = 0.45;
+const DELAY_SCALE = 0.4;
+
 export const MOTION_KEYFRAMES_CSS = `
   @keyframes ao-rise { from { opacity: 0; transform: translateY(28px) scale(0.985); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
   @keyframes ao-pop { 0% { opacity: 0; transform: translateY(18px) scale(0.93); filter: blur(4px); } 60% { opacity: 1; filter: none; } 100% { opacity: 1; transform: none; filter: none; } }
@@ -44,10 +52,10 @@ export function enter(i = 0, kind: Kind = 'rise', opts: { step?: number; base?: 
   if (Platform.OS !== 'web') return {};
   const step = opts.step ?? 55;
   // a partir del elemento 12 no se retrasa más: una lista larga no debe tardar en verse
-  const delay = (opts.base ?? 0) + Math.min(i, 12) * step;
+  const delay = Math.round(((opts.base ?? 0) + Math.min(i, 12) * step) * DELAY_SCALE);
   return {
     animationName: NAMES[kind],
-    animationDuration: `${opts.duration ?? DURATION[kind]}ms`,
+    animationDuration: `${Math.round((opts.duration ?? DURATION[kind]) * DURATION_SCALE)}ms`,
     animationTimingFunction: kind === 'pop' || kind === 'bump' ? EASE_BACK : EASE,
     animationDelay: `${delay}ms`,
     animationFillMode: 'backwards',
@@ -58,7 +66,7 @@ export function enter(i = 0, kind: Kind = 'rise', opts: { step?: number; base?: 
 /** Anillo que late (3 veces) alrededor del paso actual o de lo que acaba de cambiar */
 export function pulse(color: string, iterations = 3): ViewStyle {
   if (Platform.OS !== 'web') return {};
-  return { ['--ao-pulse' as never]: color, animationName: 'ao-pulse', animationDuration: '1600ms', animationIterationCount: iterations, animationDelay: '700ms', animationTimingFunction: 'ease-out' } as unknown as ViewStyle;
+  return { ['--ao-pulse' as never]: color, animationName: 'ao-pulse', animationDuration: '1600ms', animationIterationCount: iterations, animationDelay: `${Math.round(700 * DELAY_SCALE)}ms`, animationTimingFunction: 'ease-out' } as unknown as ViewStyle;
 }
 
 /** Atributos web para efectos de CSS: `lift` (levantar con el ratón), `hl` (resaltar fila), `tint` (transición de color) */
@@ -85,7 +93,7 @@ export function useCountUp(value: number, ms = 800, delay = 120): number {
     let t0 = 0;
     const tick = (t: number) => {
       if (!t0) t0 = t;
-      const p = Math.min(1, Math.max(0, (t - t0 - delay) / ms));
+      const p = Math.min(1, Math.max(0, (t - t0 - delay * DELAY_SCALE) / (ms * DURATION_SCALE)));
       const eased = 1 - Math.pow(1 - p, 3);
       const v = start + (value - start) * eased;
       from.current = v;

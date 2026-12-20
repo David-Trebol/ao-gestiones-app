@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { AlertTriangle, Check, ChevronDown, ChevronUp, FileText, Info, X } from 'lucide-react-native';
+import { AlertTriangle, Check, ChevronDown, ChevronUp, FileText, Info, X } from '@/components/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/contexts/ThemeContext';
 import { ThemeColors } from '@/constants/colors';

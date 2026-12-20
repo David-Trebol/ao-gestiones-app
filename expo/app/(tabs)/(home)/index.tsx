@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { NATIVE_DRIVER, enterAnimation } from '@/constants/animation';
+import { ENTER_OFFSET, NATIVE_DRIVER, enterAnimation } from '@/constants/animation';
 import { radius, type, webInputReset , canvas } from '@/constants/theme';
 import {
   View,
@@ -17,7 +17,7 @@ import {
   Easing,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronRight, Plus } from 'lucide-react-native';
+import { ChevronRight, Plus } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import FolderTile from '@/components/home/FolderTile';
@@ -80,13 +80,13 @@ export default function HomeScreen() {
   const [yearInput, setYearInput] = useState(String(new Date().getFullYear()));
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(12)).current;
+  const slideAnim = useRef(new Animated.Value(ENTER_OFFSET)).current;
   const modalScale = useRef(new Animated.Value(0.7)).current;
   const modalOpacity = useRef(new Animated.Value(0)).current;
   const modalSlide = useRef(new Animated.Value(40)).current;
   const titleScale = useRef(new Animated.Value(0.8)).current;
 
-  // Entrada suave y corta (estilo Apple): aparece y sube 12 px
+  // Entrada suave y corta (estilo Apple): aparece y sube unos píxeles
   useEffect(() => {
     titleScale.setValue(1);
     enterAnimation(fadeAnim, slideAnim).start();
@@ -94,7 +94,7 @@ export default function HomeScreen() {
 
   const animateViewChange = useCallback(() => {
     fadeAnim.setValue(0);
-    slideAnim.setValue(12);
+    slideAnim.setValue(ENTER_OFFSET);
     enterAnimation(fadeAnim, slideAnim).start();
   }, [fadeAnim, slideAnim]);
 
@@ -543,7 +543,7 @@ export default function HomeScreen() {
 
 function AnimatedGridItem({ children, index, width }: { children: React.ReactNode; index: number; width: number }) {
   const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(12)).current;
+  const translateY = useRef(new Animated.Value(ENTER_OFFSET)).current;
 
   useEffect(() => {
     enterAnimation(opacity, translateY, index).start();

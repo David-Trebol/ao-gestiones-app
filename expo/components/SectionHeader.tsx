@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
-import { Plus } from 'lucide-react-native';
+import { Plus } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { radius } from '@/constants/theme';
 

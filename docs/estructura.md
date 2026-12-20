@@ -20,6 +20,7 @@ expo/
     (tabs)/settings/       Ajustes: perfil, tema, resumen, usuarios (admin), cambiar contraseña, Excel, copia de seguridad (admin), borrar todo;
                            papelera.tsx = Papelera de pedidos (recuperar borrados)
   components/              StatusBadge, SelectSheet, DocumentReview, DateField, WebAlertHost (Alert en web), Toast (aviso breve con botón, p. ej. «Deshacer»; `showToast({…})` desde cualquier sitio), home/OrdersDashboard…
+                           icons.ts = los iconos de la app, uno a uno (importar de 'lucide-react-native' mete sus ~1.500 iconos en la descarga); un icono nuevo se añade ahí
     editor/                piezas del editor del pedido: ItemTrackingEditor (estado, fabricante y registro de cada producto),
                            OrderFiles (archivos del pedido, visor a pantalla completa y panel al lado; FilesGrid = solo ver), ChangesReview (resumen antes de guardar),
                            EditLockScreen (pantalla de espera si otra persona está editando el pedido)

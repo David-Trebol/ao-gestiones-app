@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { ArrowRight, ClipboardCheck, X } from 'lucide-react-native';
+import { ArrowRight, ClipboardCheck, X } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { ThemeColors } from '@/constants/colors';
 import type { ChangeLine } from '@/utils/orderDiff';

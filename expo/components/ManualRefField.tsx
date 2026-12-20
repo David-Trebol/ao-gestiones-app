@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
-import { AlertTriangle, ArrowRight } from 'lucide-react-native';
+import { AlertTriangle, ArrowRight } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { webInputReset } from '@/constants/theme';
 import { manualRefSuffix } from '@/utils/references';

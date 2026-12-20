@@ -202,6 +202,14 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
 - «Duplicar pedido» y «Eliminar pedido» van al final del editor, en el bloque «Duplicar o eliminar» (solo al editar un pedido que ya existe, no en uno nuevo). Mismos avisos de antes, mismo «Deshacer» y misma Papelera. Al eliminar se vuelve a la lista de Pedidos. Si hay cambios sin guardar, el aviso lo dice: al duplicar, la copia sale del pedido tal como está guardado; al eliminar, esos cambios se pierden.
 - Revisado con Codex. «Eliminar» sigue ahora la regla del bloqueo de edición (la suya: «si uno edita, el otro no puede»), igual que «Guardar»: si otra persona tiene el pedido abierto para editarlo, avisa de quién es y no lo borra. Mientras duplica o elimina, el botón dice «Duplicando…» o «Eliminando…» y no se puede pulsar otra vez (antes, dos toques seguidos podían crear dos copias).
 
+## 20/12/2026 · Navegación en el móvil: más rápida y como un explorador de archivos
+
+- Dijo que en el móvil la navegación va «un poco lenta» y que, al entrar en Años › 2026 › ESP › ESP-633 y darle atrás, volvía a Años. Quiere navegar como en un explorador de archivos: atrás sube un nivel, y quizá una barra arriba para volver.
+- Lo medido (Chrome simulando un móvil, datos de prueba): no falta potencia (60 fotogramas por segundo aun 6 veces más lento; un pedido abre en 0,15 s). Lo lento: cada carpeta esperaba medio segundo a su animación de entrada, y el programa pesaba 4 MB, un tercio en iconos sin usar. «‹ Pedidos» sí volvía a la carpeta; lo que fallaba: el gesto atrás del móvil dentro de una carpeta salía de Pedidos, y si el iPhone recargaba la página (pasa al cambiar de app) se volvía al inicio. Causa: las carpetas no tenían dirección propia.
+- Aprobó («Sí, hazlo») hacerlo en dos pasos, publicando cada uno para que lo vea:
+  1. Más rápida (hecho el 20/12/2026): entrada de carpetas en 0,2 s y 15 ms entre elementos (antes 0,4 s y 50 ms); las animaciones del rediseño (`constants/motion.ts`) con los mismos efectos pero duraciones × 0,45 y retrasos × 0,4; el total que cuenta al abrir un pedido ya no repinta toda la ficha en cada fotograma; solo se cargan los iconos usados (`components/icons.ts`). Medido con el móvil simulado 4 veces más lento, hasta que nada se mueve: carpetas de 1,24 s a 0,56 s, referencia de 0,89 s a 0,41 s, ficha de 2,07 s a 0,92 s. El programa baja de 4,07 MB a 2,33 MB (−43 %; comprimido, de 789 KB a 485 KB). Iconos idénticos en 11 pantallas.
+  2. Explorador: cada carpeta con su dirección (Pedidos › 2026 › ESP › ESP-633), atrás sube un nivel (botón, gesto o navegador) y al recargar se sigue en el mismo sitio; barra con la ruta arriba, fija al bajar, cada tramo se puede tocar; el botón de volver dice adónde va («‹ ESP»); al abrir un pedido desde el Buscador o la Papelera, la barra enseña su carpeta y atrás vuelve a donde estaba; Pedidos recuerda Lista o Carpetas.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |

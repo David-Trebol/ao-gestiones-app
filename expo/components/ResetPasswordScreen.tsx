@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
-import { KeyRound } from 'lucide-react-native';
+import { KeyRound } from '@/components/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { canvas, panel, webInputReset } from '@/constants/theme';

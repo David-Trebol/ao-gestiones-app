@@ -1,7 +1,7 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TextStyle, View, ViewStyle } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowRight, Building2, CalendarDays, ChevronRight, Factory, FolderOpen, Package, Search, Tags, X } from 'lucide-react-native';
+import { ArrowRight, Building2, CalendarDays, ChevronRight, Factory, FolderOpen, Package, Search, Tags, X } from '@/components/icons';
 import { PageHeader, usePageLayout } from '@/components/Page';
 import { TintChip } from '@/components/AppNav';
 import { OrderStatusBadge } from '@/components/StatusBadge';

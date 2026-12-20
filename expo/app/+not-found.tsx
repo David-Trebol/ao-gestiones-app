@@ -1,6 +1,6 @@
 import { Stack, useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
-import { SearchX } from 'lucide-react-native';
+import { SearchX } from '@/components/icons';
 import Button from '@/components/Button';
 import { useTheme } from '@/contexts/ThemeContext';
 import { canvas, panel } from '@/constants/theme';

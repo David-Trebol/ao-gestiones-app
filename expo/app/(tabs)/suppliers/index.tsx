@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronDown, ChevronUp, Factory, Mail, MoreHorizontal, Phone, Plus, User, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Factory, Mail, MoreHorizontal, Phone, Plus, User, X } from '@/components/icons';
 import { PageHeader, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
 import SelectSheet from '@/components/SelectSheet';

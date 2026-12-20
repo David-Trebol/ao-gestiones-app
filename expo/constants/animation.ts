@@ -13,11 +13,18 @@ export const motion = {
   easeInOut: Easing.bezier(0.65, 0, 0.35, 1),
 } as const;
 
-/** Entrada estándar: aparece y sube 12 px. Escalonado de 50 ms por elemento (máx. 8). */
+/** Distancia que sube un elemento al entrar (px) */
+export const ENTER_OFFSET = 8;
+
+/**
+ * Entrada al cambiar de carpeta: aparece y sube 8 px en 200 ms, con 15 ms entre elementos (máx. 8).
+ * Corta a propósito: navegar no debe hacer esperar (antes, 400 ms + 50 ms por elemento).
+ */
 export function enterAnimation(opacity: Animated.Value, translateY: Animated.Value, index = 0) {
+  const delay = Math.min(index, 8) * 15;
   return Animated.parallel([
-    Animated.timing(opacity, { toValue: 1, duration: motion.slow, delay: Math.min(index, 8) * 50, easing: motion.easeOut, useNativeDriver: NATIVE_DRIVER }),
-    Animated.timing(translateY, { toValue: 0, duration: motion.slow, delay: Math.min(index, 8) * 50, easing: motion.easeOut, useNativeDriver: NATIVE_DRIVER }),
+    Animated.timing(opacity, { toValue: 1, duration: 200, delay, easing: motion.easeOut, useNativeDriver: NATIVE_DRIVER }),
+    Animated.timing(translateY, { toValue: 0, duration: 200, delay, easing: motion.easeOut, useNativeDriver: NATIVE_DRIVER }),
   ]);
 }
 

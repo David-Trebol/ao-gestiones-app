@@ -13,7 +13,7 @@ import {
   Easing,
   Platform,
 } from 'react-native';
-import { Building2, Plus, Check, MoreHorizontal, Package, Euro, Layers } from 'lucide-react-native';
+import { Building2, Plus, Check, MoreHorizontal, Package, Euro, Layers } from '@/components/icons';
 import { PageHeader, PAGE_MAX, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';

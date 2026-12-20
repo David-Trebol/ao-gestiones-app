@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { RotateCcw, Trash2 } from 'lucide-react-native';
+import { RotateCcw, Trash2 } from '@/components/icons';
 import { usePageLayout } from '@/components/Page';
 import { TintChip } from '@/components/AppNav';
 import { SystemTint } from '@/constants/colors';

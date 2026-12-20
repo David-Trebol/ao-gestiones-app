@@ -4,7 +4,7 @@ import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useRouter, usePathname } from 'expo-router';
 import { StackActions } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChartColumn, Factory, FolderOpen, Plus, Search, Settings, Tags } from 'lucide-react-native';
+import { ChartColumn, Factory, FolderOpen, Plus, Search, Settings, Tags } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { cardShadow, liquidGlass } from '@/constants/theme';

@@ -1,6 +1,6 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
-import { AlertTriangle, RotateCcw } from 'lucide-react-native';
+import { AlertTriangle, RotateCcw } from '@/components/icons';
 import { Colors } from '@/constants/colors';
 
 interface Props {

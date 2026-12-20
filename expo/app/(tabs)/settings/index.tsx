@@ -30,7 +30,7 @@ import {
   LogOut,
   RotateCcw,
   ShieldCheck,
-} from 'lucide-react-native';
+} from '@/components/icons';
 import { useRouter } from 'expo-router';
 import { CompactTitleBar, PageHeader, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import { canvas, cardShadow, webInputReset } from '@/constants/theme';

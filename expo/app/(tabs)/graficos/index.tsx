@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
-import { ChartColumn, CircleAlert, Euro, Info, Lock, Package, Truck, TrendingUp } from 'lucide-react-native';
+import { ChartColumn, CircleAlert, Euro, Info, Lock, Package, Truck, TrendingUp } from '@/components/icons';
 import { PageHeader, usePageLayout } from '@/components/Page';
 import { ColumnChart, DataTable, RankedBars, Segmented, type RankRow, type TableColumn } from '@/components/charts/Charts';
 import { canvas, heroFill, panel } from '@/constants/theme';

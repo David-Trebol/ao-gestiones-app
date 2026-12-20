@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { Clock, Loader, Truck, CheckCircle, XCircle } from 'lucide-react-native';
+import { Clock, Loader, Truck, CheckCircle, XCircle } from '@/components/icons';
 import type { Order, OrderStatus } from '@/types';
 import { useTheme } from '@/contexts/ThemeContext';
 import { orderStage } from '@/utils/orderStatus';

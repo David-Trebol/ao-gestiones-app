@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { RotateCcw } from 'lucide-react-native';
+import { RotateCcw } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { ThemeColors } from '@/constants/colors';
 import { formatDate } from '@/utils/calculations';

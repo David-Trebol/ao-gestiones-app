@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CalendarDays, Check, ChevronDown, ChevronLeft, Euro, Factory, History, Mail, MapPin, Package, Pencil, Phone, Tags, TrendingUp, Truck, XCircle } from 'lucide-react-native';
+import { CalendarDays, Check, ChevronDown, ChevronLeft, Euro, Factory, History, Mail, MapPin, Package, Pencil, Phone, Tags, TrendingUp, Truck, XCircle } from '@/components/icons';
 import { PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
 import { canvas, glass, panel } from '@/constants/theme';
@@ -79,8 +79,6 @@ export default function OrderDetailScreen() {
   const desktop = width >= 1024;
   const s = useMemo(() => makeStyles(colors), [colors]);
   const order = useMemo(() => orders.find(o => o.id === orderId), [orders, orderId]);
-  // el total cuenta hasta su valor al abrir el pedido
-  const totalShown = useCountUp(order?.total_with_vat ?? 0);
   // historial de cambios (se vuelve a leer cuando alguien guarda el pedido)
   const historyQuery = useOrderHistory(order?.id, order?.updated_at);
   const history = useMemo(() => (order && historyQuery.data ? buildHistory(historyQuery.data, order, manufacturers) : []), [order, historyQuery.data, manufacturers]);
@@ -443,7 +441,7 @@ export default function OrderDetailScreen() {
             {statusBadge}
             <Text style={[s.heroCaption, { textAlign: 'right', marginTop: 6 }]}>{noVat ? 'Total' : 'Total con IVA'}</Text>
             <Text style={[s.total, totalStyle, { textAlign: 'right' }]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Total ${formatCurrency(order.total_with_vat)}`}>
-              {formatCurrency(totalShown)}
+              <TotalCount value={order.total_with_vat} />
             </Text>
             <View style={s.vatPill} testID="vat-badge">
               <Text style={s.vatPillText} numberOfLines={2}>{vat}</Text>
@@ -460,7 +458,7 @@ export default function OrderDetailScreen() {
                 </View>
               </View>
               <Text style={[s.total, totalStyle, { maxWidth: '100%' }]} numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Total ${formatCurrency(order.total_with_vat)}`}>
-                {formatCurrency(totalShown)}
+                <TotalCount value={order.total_with_vat} />
               </Text>
             </View>
           </View>
@@ -1090,6 +1088,12 @@ export default function OrderDetailScreen() {
  * Barra fija de la ficha (20/12/2026): al bajar se queda arriba con «volver», la referencia, el cliente y «Editar».
  * Entra con un deslizamiento corto desde arriba; con «reducir movimiento», solo aparece.
  */
+/** El total contando hasta su valor. Va aparte para que, mientras cuenta, solo se repinte esta cifra y no toda la ficha. */
+function TotalCount({ value }: { value: number }) {
+  const shown = useCountUp(value);
+  return <>{formatCurrency(shown)}</>;
+}
+
 function StickyOrderBar({ shown, refLabel, client, onBack, onEdit, width, pad }: { shown: boolean; refLabel: string; client: string; onBack: () => void; onEdit: () => void; width: number; pad: number }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();

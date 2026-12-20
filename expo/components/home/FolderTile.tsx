@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { Copy } from 'lucide-react-native';
+import { Copy } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { cardShadow } from '@/constants/theme';
 import { enter, fx } from '@/constants/motion';

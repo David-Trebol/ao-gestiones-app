@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { Check, Search, X } from 'lucide-react-native';
+import { Check, Search, X } from '@/components/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { enter } from '@/constants/motion';
 import { useTheme } from '@/contexts/ThemeContext';

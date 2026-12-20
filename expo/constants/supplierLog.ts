@@ -1,4 +1,4 @@
-import { CircleDollarSign, Hourglass, PackageCheck, ShoppingCart, StickyNote } from 'lucide-react-native';
+import { CircleDollarSign, Hourglass, PackageCheck, ShoppingCart, StickyNote } from '@/components/icons';
 import type { Order, OrderItem, SupplierEvent, SupplierEventType } from '@/types';
 
 /**

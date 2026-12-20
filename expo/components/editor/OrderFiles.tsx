@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { ChevronDown, Download, Eye, FileText, Image as ImageIcon, PanelLeftClose, Paperclip, ScanLine, Trash2, X, ZoomIn } from 'lucide-react-native';
+import { ChevronDown, Download, Eye, FileText, Image as ImageIcon, PanelLeftClose, Paperclip, ScanLine, Trash2, X, ZoomIn } from '@/components/icons';
 import SelectSheet from '@/components/SelectSheet';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { ThemeColors } from '@/constants/colors';

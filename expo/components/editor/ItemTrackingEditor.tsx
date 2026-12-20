@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { ChevronDown, Factory, Plus, Trash2, X } from 'lucide-react-native';
+import { ChevronDown, Factory, Plus, Trash2, X } from '@/components/icons';
 import SelectSheet from '@/components/SelectSheet';
 import DateField from '@/components/DateField';
 import { useTheme } from '@/contexts/ThemeContext';

@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter, Stack } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Building2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Copy, Euro, Eye, FileText, History, Layers, Lock, Package, Paperclip, Plus, StickyNote, Trash2, ScanLine, Truck, X } from 'lucide-react-native';
+import { Building2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Copy, Euro, Eye, FileText, History, Layers, Lock, Package, Paperclip, Plus, StickyNote, Trash2, ScanLine, Truck, X } from '@/components/icons';
 import { useOrderActions } from '@/hooks/useOrderActions';
 import SelectSheet from '@/components/SelectSheet';
 import { LightColors as StaticColors } from '@/constants/colors';

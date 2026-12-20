@@ -2,7 +2,7 @@ import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Lock } from 'lucide-react-native';
+import { Lock } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { canvas, cardShadow } from '@/constants/theme';
 import type { EditLock } from '@/hooks/useOrderEditLock';

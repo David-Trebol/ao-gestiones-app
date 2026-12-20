@@ -15,7 +15,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Stack } from 'expo-router';
-import { Eye, EyeOff, Mail, Fingerprint, Package, Search, ScanLine } from 'lucide-react-native';
+import { Eye, EyeOff, Mail, Fingerprint, Package, Search, ScanLine } from '@/components/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { supabase } from '@/lib/supabase';

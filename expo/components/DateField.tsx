@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { X } from 'lucide-react-native';
+import { X } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { webInputReset } from '@/constants/theme';
 
