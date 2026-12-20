@@ -71,27 +71,28 @@ const check = (name, ok, extra = '') => results.push((ok ? 'OK  ' : 'FAIL') + ' 
     check(`${tag} la referencia exacta sale la primera`, (await p.getByTestId('search-top').innerText()).includes('ACM-2026-001'));
     await p.getByTestId('search-top').click(); await wait(1500);
     check(`${tag} un pedido abre su ficha`, path() === '/order-detail' && p.url().includes('orderId=o1') && (await text()).includes('Construcciones García'), p.url());
-    // (el texto de la página también lleva el de las pestañas ocultas: se mira cada pedido por su identificador)
-    const row = id => n(`[data-testid="order-row-${id}"],[data-testid="order-card-${id}"]`);
-    const inFolder = async how => {
-      const rows = await n('[data-testid^="order-row-"],[data-testid^="order-card-"]');
-      check(`${tag} con ${how}, Pedidos queda en 2026 › ACM`, path() === '/' && rows === 2 && (await row('o1')) === 1 && (await row('o2')) === 1, `${p.url()} · ${rows} pedidos`);
+    // (las pantallas de debajo siguen montadas, ocultas: se cuenta solo lo que se ve)
+    const nv = sel => p.evaluate(x => [...document.querySelectorAll(x)].filter(e => e.getBoundingClientRect().width > 0).length, sel);
+    const row = id => nv(`[data-testid="order-row-${id}"],[data-testid="order-card-${id}"]`);
+    // Desde el 20/12/2026, lo abierto desde el Buscador vuelve al Buscador tal como estaba
+    const backInSearch = async how => {
+      check(`${tag} con ${how}, se vuelve al Buscador con lo buscado`, path() === '/buscador' && (await p.getByTestId('global-search').inputValue()) === 'ACM-2026-001', p.url());
     };
+    check(`${tag} la ficha abierta desde el Buscador dice «‹ Buscador»`, (await p.getByTestId('detail-back').innerText()).trim() === 'Buscador');
     await p.getByTestId('detail-back').click(); await wait(1200);
-    await inFolder('«Volver» de la ficha');
+    await backInSearch('«‹ Buscador» de la ficha');
     // otra vez, ahora con «atrás» del navegador
-    await go(); await search('ACM-2026-001');
     await p.getByTestId('search-top').click(); await wait(1500);
     await p.goBack(); await wait(1200);
-    await inFolder('«atrás» del navegador');
+    await backInSearch('«atrás» del navegador');
 
     await go(); await search('acm 2025');
     await p.getByTestId('search-top').click(); await wait(1200);
-    check(`${tag} «acm 2025» abre esa carpeta`, path() === '/' && (await n('[data-testid^="order-row-"],[data-testid^="order-card-"]')) === 1 && (await row('o4')) === 1);
+    check(`${tag} «acm 2025» abre esa carpeta`, path() === '/pedidos/2025/ACM' && (await nv('[data-testid^="order-row-"],[data-testid^="order-card-"]')) === 1 && (await row('o4')) === 1, p.url());
 
     await go(); await search('2025');
     await p.getByTestId('search-top').click(); await wait(1200);
-    check(`${tag} un año abre ese año`, (await n('[data-testid="manufacturer-folder-ACM"]')) === 1 && (await n('[data-testid="manufacturer-folder-EUR"]')) === 1 && (await n('[data-testid="manufacturer-folder-TPG"]')) === 0);
+    check(`${tag} un año abre ese año`, path() === '/pedidos/2025' && (await nv('[data-testid="manufacturer-folder-ACM"]')) === 1 && (await nv('[data-testid="manufacturer-folder-EUR"]')) === 1 && (await nv('[data-testid="manufacturer-folder-TPG"]')) === 0, p.url());
 
     await go(); await search('TPG');
     await p.getByTestId('search-top').click(); await wait(1200);

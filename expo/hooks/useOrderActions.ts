@@ -6,6 +6,7 @@ import { useData } from '@/contexts/DataContext';
 import { showToast } from '@/components/Toast';
 import { orderRefLabel } from '@/utils/references';
 import type { Order } from '@/types';
+import { useRuta } from '@/components/home/Ruta';
 
 /**
  * «Duplicar» y «Eliminar» un pedido. Desde el 20/12/2026 están en el editor (antes, en el menú «…» de la ficha,
@@ -17,6 +18,7 @@ import type { Order } from '@/types';
  */
 export function useOrderActions({ beforeLeave, beforeDelete }: { beforeLeave?: () => void; beforeDelete?: () => Promise<boolean> } = {}) {
   const router = useRouter();
+  const { cerrarHastaCarpeta } = useRuta();
   const { deleteOrder, restoreDeletedOrder, duplicateOrder } = useData();
   const [busy, setBusy] = useState<'duplicate' | 'remove' | null>(null);
   const busyRef = useRef(false);
@@ -77,9 +79,8 @@ export function useOrderActions({ beforeLeave, beforeDelete }: { beforeLeave?: (
               await deleteOrder(deleted.id);
               void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
               beforeLeave?.();
-              // La ficha de este pedido ya no existe: se vuelve a la lista de Pedidos
-              if (router.canDismiss()) router.dismissAll();
-              else router.replace('/');
+              // La ficha de este pedido ya no existe: se vuelve a la carpeta en la que se estaba (o a Pedidos)
+              cerrarHastaCarpeta();
               // «Deshacer» durante unos segundos: lo vuelve a crear igual (mismo id, archivos e historial), sin ir a la Papelera
               showToast({
                 message: `${orderRefLabel(deleted)} eliminado`,
@@ -111,7 +112,7 @@ export function useOrderActions({ beforeLeave, beforeDelete }: { beforeLeave?: (
         },
       ]);
     },
-    [deleteOrder, restoreDeletedOrder, beforeLeave, beforeDelete, router, start, stop],
+    [deleteOrder, restoreDeletedOrder, beforeLeave, beforeDelete, cerrarHastaCarpeta, router, start, stop],
   );
 
   return { duplicate, remove, busy };

@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useAbrirDesde } from '@/components/home/Ruta';
 import { RotateCcw, Trash2 } from '@/components/icons';
 import { usePageLayout } from '@/components/Page';
 import { TintChip } from '@/components/AppNav';
@@ -19,7 +19,7 @@ import { orderRefLabel } from '@/utils/references';
  */
 export default function TrashScreen() {
   const { colors, isDark } = useTheme();
-  const router = useRouter();
+  const abrirDesdePapelera = useAbrirDesde('papelera');
   const { orders, restoreDeletedOrder } = useData();
   const { content, bottomSpace, pad } = usePageLayout();
   const liveIds = useMemo(() => new Set(orders.map(o => o.id)), [orders]);
@@ -41,7 +41,7 @@ export default function TrashScreen() {
               : 'Ya está otra vez en la lista de pedidos.';
             Alert.alert('Pedido recuperado', note, [
               { text: 'Seguir aquí', style: 'cancel' },
-              { text: 'Ver el pedido', onPress: () => router.push(`/order-detail?orderId=${order.id}` as never) },
+              { text: 'Ver el pedido', onPress: () => abrirDesdePapelera(`/order-detail?orderId=${encodeURIComponent(order.id)}`) },
             ]);
           } catch (e) {
             Alert.alert('No se pudo recuperar', (e as Error).message);
@@ -51,7 +51,7 @@ export default function TrashScreen() {
         },
       },
     ]);
-  }, [restoreDeletedOrder, router]);
+  }, [restoreDeletedOrder, abrirDesdePapelera]);
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: canvas(colors) }} contentContainerStyle={[content, { paddingTop: pad, paddingBottom: bottomSpace }]}>

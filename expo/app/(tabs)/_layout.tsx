@@ -40,6 +40,9 @@ export default function TabLayout() {
   return (
     <Tabs
       tabBar={props => <AppNav {...props} />}
+      // Cada cambio de pestaña es un paso más del historial (antes algunos lo sustituían): así «atrás» del navegador
+      // y «‹ Buscador» de un pedido abierto desde el Buscador vuelven a la pestaña de antes (20/12/2026)
+      backBehavior="fullHistory"
       screenOptions={{
         headerShown: false,
         tabBarPosition: side ? 'left' : 'bottom',

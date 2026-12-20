@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useAbrirDesde } from '@/components/home/Ruta';
 import { ChevronDown, ChevronUp, Factory, Mail, MoreHorizontal, Phone, Plus, User, X } from '@/components/icons';
 import { PageHeader, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
@@ -25,7 +25,7 @@ const EMPTY: Form = { name: '', contact: '', phone: '', email: '', notes: '' };
  * del pedido se elige uno y se lleva su registro (pedido, recibido, pagado).
  */
 export default function SuppliersScreen() {
-  const router = useRouter();
+  const abrirDesdeFabricantes = useAbrirDesde('fabricantes');
   const { suppliers, orders, addSupplier, updateSupplier, deleteSupplier, suppliersLoaded } = useData();
   const { colors, isDark } = useTheme();
   const { width, content, bottomSpace } = usePageLayout();
@@ -150,7 +150,7 @@ export default function SuppliersScreen() {
             {ls.map((l, k) => {
               const st = steps[k]!;
               return (
-                <Pressable key={k} onPress={() => router.push(`/order-detail?orderId=${l.orderId}`)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.lineRow, k > 0 && s.sep, hovered && { backgroundColor: colors.fill }]} accessibilityRole="link" {...fx('tint')}>
+                <Pressable key={k} onPress={() => abrirDesdeFabricantes(`/order-detail?orderId=${encodeURIComponent(l.orderId)}`)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.lineRow, k > 0 && s.sep, hovered && { backgroundColor: colors.fill }]} accessibilityRole="link" {...fx('tint')}>
                   <Text style={s.lineTitle} numberOfLines={1}>{`${l.item.quantity}× ${l.item.product_name || 'Sin nombre'}`}</Text>
                   <Text style={s.lineSub} numberOfLines={1}>{`${l.ref} · ${l.client}`}</Text>
                   <View style={s.steps}>

@@ -196,7 +196,7 @@ const scrollTop = () => [...document.querySelectorAll('*')]
     await wt(500);
     const fBefore = await p.evaluate(scrollTop); const nBefore = await p.locator(rows).count();
     await pick(); await p.getByTestId('detail-back').click(); await wt(1500);
-    check(`[${tag}] carpetas: vuelve al mismo año, referencia y posición`, (await p.getByTestId('crumb-year').count()) > 0 && Math.abs((await p.evaluate(scrollTop)) - fBefore) <= 2 && (await p.locator(rows).count()) === nBefore, `${fBefore} · ${nBefore}`);
+    check(`[${tag}] carpetas: vuelve al mismo año, referencia y posición`, new URL(p.url()).pathname.startsWith('/pedidos/2026/') && Math.abs((await p.evaluate(scrollTop)) - fBefore) <= 2 && (await p.locator(rows).count()) === nBefore, `${fBefore} · ${nBefore}`);
 
     check(`[${tag}] sin errores de la página`, errs.length === 0, errs.join(' | ').slice(0, 300));
     await ctx.close();

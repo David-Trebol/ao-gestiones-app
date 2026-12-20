@@ -1,6 +1,7 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TextStyle, View, ViewStyle } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { hrefDe, useAbrirDesde } from '@/components/home/Ruta';
 import { ArrowRight, Building2, CalendarDays, ChevronRight, Factory, FolderOpen, Package, Search, Tags, X } from '@/components/icons';
 import { PageHeader, usePageLayout } from '@/components/Page';
 import { TintChip } from '@/components/AppNav';
@@ -57,6 +58,7 @@ function Marked({ value, ranges, mark }: { value: string; ranges: [number, numbe
  */
 export default function SearchScreen() {
   const router = useRouter();
+  const abrirDesdeBuscador = useAbrirDesde('buscador');
   const params = useLocalSearchParams<{ q?: string }>();
   const { colors, isDark } = useTheme();
   const { orders, manufacturers, suppliers, years, isLoading } = useData();
@@ -115,9 +117,10 @@ export default function SearchScreen() {
 
   // ---- a dónde lleva cada resultado
   const t = () => String(Date.now());
-  const openOrder = (o: Order) => router.navigate(`/?year=${o.year}&ref=${encodeURIComponent(o.manufacturer_id)}&order=${encodeURIComponent(o.id)}&t=${t()}` as never);
-  const openYear = (y: number) => router.navigate(`/?year=${y}&t=${t()}` as never);
-  const openFolder = (y: number, m: Manufacturer) => router.navigate(`/?year=${y}&ref=${encodeURIComponent(m.id)}&t=${t()}` as never);
+  // pedidos y carpetas se abren en Pedidos con «‹ Buscador»: al volver, el Buscador sigue como estaba (20/12/2026)
+  const openOrder = (o: Order) => abrirDesdeBuscador(`/order-detail?orderId=${encodeURIComponent(o.id)}`);
+  const openYear = (y: number) => abrirDesdeBuscador(hrefDe({ year: y }));
+  const openFolder = (y: number, m: Manufacturer) => abrirDesdeBuscador(hrefDe({ year: y, code: m.code, id: m.id }));
   const openReference = (m: Manufacturer) => router.navigate(`/manufacturers?id=${encodeURIComponent(m.id)}&t=${t()}` as never);
   const openSupplier = (x: Supplier) => router.navigate(`/suppliers?id=${encodeURIComponent(x.id)}&t=${t()}` as never);
   const refine = (text: string) => {

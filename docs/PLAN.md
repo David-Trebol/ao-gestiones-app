@@ -122,7 +122,7 @@ Decidido con el propietario: pestaña nueva «Gráficos» junto a Pedidos, Refer
 Pedido del propietario: quitar los buscadores de cada pantalla y dejar una sola pestaña «Buscador» que encuentre todo (año, referencia, correo del cliente, nº de pedido, producto, población, CP, persona…) y lleve a la pestaña de cada cosa.
 
 - [x] Pestaña «Buscador» (todos los usuarios, la última del menú): busca en todos los datos del pedido y del cliente, productos, fabricantes, referencias de pedido y años; da igual acentos, mayúsculas y espacios en teléfonos y referencias; resalta lo encontrado y enseña el campo donde está si no se ve. Motor en `utils/search.ts`.
-- [x] A dónde lleva: un pedido abre Pedidos en su año y su referencia con la ficha encima; «ESP 2026», esa carpeta; un año, ese año; una referencia, Referencias (resaltada); un fabricante, Fabricantes (desplegado y resaltado); un cliente o un producto, sus pedidos.
+- [x] A dónde lleva: un pedido abre su ficha (desde el 20/12/2026 con «‹ Buscador», que vuelve al Buscador tal como estaba; antes, Pedidos en su año y su referencia con la ficha encima); «ESP 2026», esa carpeta; un año, ese año; una referencia, Referencias (resaltada); un fabricante, Fabricantes (desplegado y resaltado); un cliente o un producto, sus pedidos.
 - [x] Quitados los 6 buscadores antiguos (Resumen y lista, todos los años, un año, una referencia, Referencias y Fabricantes); los filtros de Pedidos se quedan.
 - [x] Menú con 6 pestañas: en el móvil, solo iconos por debajo de 375 px de ancho; la barra lateral, si no cabe a lo alto, quita el bloque del usuario, el logo y, por último, los nombres.
 - [ ] Por decidir con él: posición de la pestaña (hoy la última), atajo de teclado (Ctrl+K) y búsquedas recientes.

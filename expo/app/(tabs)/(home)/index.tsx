@@ -16,39 +16,34 @@ import {
   Animated,
   Easing,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronRight, Plus } from '@/components/icons';
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Plus } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import FolderTile from '@/components/home/FolderTile';
 import EmptyState from '@/components/EmptyState';
 import SectionHeader from '@/components/SectionHeader';
-import { NavigationView, Manufacturer, Order } from '@/types';
 import * as Haptics from 'expo-haptics';
-import OrdersDashboard, { OrderCards, OrderTable } from '@/components/home/OrdersDashboard';
-import { CompactTitleBar, PageHeader, PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
+import OrdersDashboard from '@/components/home/OrdersDashboard';
+import { CompactTitleBar, PageHeader, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
-import { sortByReferenceDesc } from '@/utils/references';
 import { plural } from '@/utils/text';
-import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
+import { AnimatedGridItem, CarpetasGrid, useCarpetasGrid } from '@/components/home/Carpetas';
+import { hrefDe } from '@/components/home/Ruta';
+import { setPedidosVista, usePedidosVista, type PedidosVista } from '@/hooks/usePedidosVista';
 
-// Vista elegida (se conserva al volver de un pedido)
-let savedMode: 'lista' | 'carpetas' = 'lista';
-
+/**
+ * Pedidos: «Resumen y lista» o «Por año y referencia». En la segunda, aquí solo se ven los años;
+ * cada año y cada referencia es una página propia (/pedidos/2026, /pedidos/2026/ESP), como carpetas de un explorador.
+ */
 export default function HomeScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
-  const { width, pad, content, mobile, bottomSpace } = usePageLayout();
+  const { width, content, mobile, bottomSpace } = usePageLayout();
   // ancho del control segmentado (para la pastilla que se desliza)
   const [segW, setSegW] = useState(0);
   const { shown: compactShown, scrollProps } = useCollapsingTitle();
-  // Ancho útil real: ventana menos la barra lateral, con el máximo común y sin márgenes
-  const navWidth = width >= NAV_FULL_MIN ? NAV_WIDTH_FULL : width >= NAV_SIDE_MIN ? NAV_WIDTH_COMPACT : 0;
-  const innerWidth = Math.min(width - navWidth, PAGE_MAX) - pad * 2;
-  // Tantas columnas como quepan con un mínimo de 240 px por tarjeta (máx. 6)
-  const gridColumns = Math.max(1, Math.min(5, Math.floor((innerWidth + 14) / 304)));
-  const useTable = width >= 1100; // igual que la lista del inicio
-  const twoCols = width >= 700 && !useTable;
+  const { itemWidth } = useCarpetasGrid();
 
   const {
     orders,
@@ -59,22 +54,13 @@ export default function HomeScreen() {
     refresh,
     getOrdersByYear,
     getManufacturersForYear,
-    getOrdersByManufacturerAndYear,
     addYear,
     duplicateOrders,
   } = useData();
 
-  const [mode, setModeState] = useState<'lista' | 'carpetas'>(savedMode);
-  const setMode = (m: 'lista' | 'carpetas') => {
-    savedMode = m;
-    setModeState(m);
-  };
-  const [currentView, setCurrentView] = useState<NavigationView>('years');
-  const [selectedYear, setSelectedYear] = useState<number | null>(null);
-  const [selectedManufacturer, setSelectedManufacturer] = useState<Manufacturer | null>(null);
-  // Una carpeta puede tener cientos de pedidos: se pintan de 50 en 50 para que la pantalla vaya fluida
-  const [folderShown, setFolderShown] = useState(50);
-  useEffect(() => setFolderShown(50), [selectedManufacturer?.id, selectedYear]);
+  // Vista elegida: se recuerda también al recargar
+  const mode = usePedidosVista();
+  const setMode = (m: PedidosVista) => setPedidosVista(m);
   const [refreshing, setRefreshing] = useState(false);
   const [yearModalOpen, setYearModalOpen] = useState(false);
   const [yearInput, setYearInput] = useState(String(new Date().getFullYear()));
@@ -84,17 +70,9 @@ export default function HomeScreen() {
   const modalScale = useRef(new Animated.Value(0.7)).current;
   const modalOpacity = useRef(new Animated.Value(0)).current;
   const modalSlide = useRef(new Animated.Value(40)).current;
-  const titleScale = useRef(new Animated.Value(0.8)).current;
 
   // Entrada suave y corta (estilo Apple): aparece y sube unos píxeles
   useEffect(() => {
-    titleScale.setValue(1);
-    enterAnimation(fadeAnim, slideAnim).start();
-  }, [fadeAnim, slideAnim, titleScale]);
-
-  const animateViewChange = useCallback(() => {
-    fadeAnim.setValue(0);
-    slideAnim.setValue(ENTER_OFFSET);
     enterAnimation(fadeAnim, slideAnim).start();
   }, [fadeAnim, slideAnim]);
 
@@ -122,50 +100,47 @@ export default function HomeScreen() {
 
   const navigateToYear = useCallback((year: number) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedYear(year);
-    setSelectedManufacturer(null);
-    setCurrentView('manufacturers');
-    animateViewChange();
-  }, [animateViewChange]);
-
-  const navigateToManufacturer = useCallback((manufacturer: Manufacturer) => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedManufacturer(manufacturer);
-    setCurrentView('orders');
-    animateViewChange();
-  }, [animateViewChange]);
-
-  // Desde el Buscador: «/?year=2026&ref=<referencia>&order=<pedido>&t=…» abre «Por año y referencia» en ese año y
-  // esa referencia y, si viene un pedido, su ficha encima (al volver, queda la lista de esa referencia en ese año).
-  const params = useLocalSearchParams<{ year?: string; ref?: string; order?: string; t?: string }>();
-  const handledJump = useRef<string | null>(null);
-  useEffect(() => {
-    const key = params.t ?? null;
-    if (!key || !params.year || handledJump.current === key) return;
-    const y = Number(params.year);
-    if (!Number.isFinite(y)) return;
-    const m = params.ref ? manufacturers.find(x => x.id === params.ref) ?? null : null;
-    // la referencia aún no ha cargado: se espera a tenerla
-    if (params.ref && !m && !manufacturers.length) return;
-    handledJump.current = key;
-    setMode('carpetas');
-    setSelectedYear(y);
-    setSelectedManufacturer(m);
-    setCurrentView(m ? 'orders' : 'manufacturers');
-    animateViewChange();
-    const orderId = params.order;
-    // Se espera un momento: al llegar desde otra pestaña, el navegador aún está moviendo su historial y, si la ficha
-    // se abre a la vez, «atrás» del navegador se salía de Pedidos. Primero se limpia la dirección y después la ficha.
-    setTimeout(() => {
-      router.setParams({ year: undefined, ref: undefined, order: undefined, t: undefined });
-      if (orderId) setTimeout(() => router.push(`/order-detail?orderId=${encodeURIComponent(orderId)}` as never), 0);
-    }, 150);
-  }, [params.t, params.year, params.ref, params.order, manufacturers, router, animateViewChange]);
-
-  const navigateToOrder = useCallback((order: Order) => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push(`/order-detail?orderId=${encodeURIComponent(order.id)}` as any);
+    router.push(hrefDe({ year }) as never);
   }, [router]);
+
+  // Enlaces de antes del 20/12/2026 («/?year=2026&ref=<id>&order=<id>&t=…», los del Buscador): llevan a la carpeta
+  // o al pedido de ahora. Solo los que traen «t»: al recargar dentro de una carpeta, Pedidos (que queda debajo)
+  // recibe también «year» y «ref», y eso no es un enlace antiguo.
+  const navigation = useNavigation();
+  const params = useLocalSearchParams<{ year?: string; ref?: string; order?: string; t?: string }>();
+  // el último enlace atendido (por su «t»), y el salto pendiente, que se anula si Pedidos se cierra antes
+  const oldLinkDone = useRef<string | null>(null);
+  const oldLinkTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(oldLinkTimer.current), []);
+  useEffect(() => {
+    if (!params.t || oldLinkDone.current === params.t || (!params.year && !params.order)) return;
+    // la referencia aún no ha cargado: se espera a tenerla
+    if (params.ref && !params.order && !manufacturers.length) return;
+    oldLinkDone.current = params.t;
+    const y = Number(params.year);
+    const code = params.ref ? manufacturers.find(x => x.id === params.ref)?.code : undefined;
+    const target = params.order
+      ? `/order-detail?orderId=${encodeURIComponent(params.order)}`
+      : Number.isInteger(y)
+        ? hrefDe({ year: y, code, id: params.ref })
+        : null;
+    navigation.setParams({ year: undefined, ref: undefined, order: undefined, t: undefined } as never);
+    if (!target) return;
+    if (!params.order) setPedidosVista('carpetas');
+    clearTimeout(oldLinkTimer.current);
+    oldLinkTimer.current = setTimeout(() => router.push(target as never), 0);
+  }, [params.t, params.year, params.ref, params.order, manufacturers, router, navigation]);
+
+  // Esos parámetros heredados se quitan al volver a Pedidos, para que la dirección quede en «/»
+  const paramsRef = useRef<Record<string, unknown>>(params);
+  paramsRef.current = params;
+  useFocusEffect(
+    useCallback(() => {
+      const extra = Object.keys(paramsRef.current).filter(k => paramsRef.current[k] != null);
+      if (paramsRef.current.t || !extra.length) return;
+      navigation.setParams(Object.fromEntries(extra.map(k => [k, undefined])) as never);
+    }, [navigation]),
+  );
 
   const handleAddYear = useCallback(() => {
     setYearInput(String(new Date().getFullYear()));
@@ -271,47 +246,6 @@ export default function HomeScreen() {
   ]);
   const allYears = Array.from(allYearSet).sort((a, b) => b - a);
 
-  const gridGap = 14;
-  const totalGapWidth = gridGap * (gridColumns - 1);
-  const gridItemWidth = Math.max(140, Math.floor((innerWidth - totalGapWidth) / gridColumns));
-
-  const renderBreadcrumbs = () => {
-    if (currentView === 'years') return null;
-
-    return (
-      <View style={styles.breadcrumbs} accessibilityLabel="Ruta">
-        <Pressable onPress={() => { setCurrentView('years'); setSelectedYear(null); setSelectedManufacturer(null); animateViewChange(); }} style={styles.breadcrumbItem} accessibilityRole="link" testID="crumb-years">
-          <Text style={[styles.breadcrumbText, { color: colors.primary }]}>Años</Text>
-        </Pressable>
-
-        {selectedYear !== null && (
-          <>
-            <ChevronRight size={15} color={colors.textSecondary} />
-            <Pressable
-              onPress={() => { setCurrentView('manufacturers'); setSelectedManufacturer(null); animateViewChange(); }}
-              style={styles.breadcrumbItem}
-              accessibilityRole="link"
-              testID="crumb-year"
-            >
-              <Text style={[styles.breadcrumbText, { color: currentView === 'manufacturers' ? colors.text : colors.primary }, currentView === 'manufacturers' && styles.breadcrumbActiveFW]}>
-                {selectedYear}
-              </Text>
-            </Pressable>
-          </>
-        )}
-
-        {selectedManufacturer && (
-          <>
-            <ChevronRight size={15} color={colors.textSecondary} />
-            <Text style={[styles.breadcrumbText, styles.breadcrumbActiveFW, { color: colors.text }]} numberOfLines={1}>
-              {selectedManufacturer.name}
-            </Text>
-          </>
-        )}
-      </View>
-    );
-  };
-
   const renderYearsView = () => {
     if (allYears.length === 0) {
       return (
@@ -326,22 +260,20 @@ export default function HomeScreen() {
 
     return (
       <>
-        <Animated.View style={{ transform: [{ scale: titleScale }] }}>
-          <SectionHeader
-            title="Años"
-            subtitle="Elige un año para ver sus referencias y pedidos"
-            actionLabel="Añadir año"
-            onAction={handleAddYear}
-            secondary
-          />
-        </Animated.View>
-        <View style={styles.grid}>
+        <SectionHeader
+          title="Años"
+          subtitle="Elige un año para ver sus referencias y pedidos"
+          actionLabel="Añadir año"
+          onAction={handleAddYear}
+          secondary
+        />
+        <CarpetasGrid>
           {allYears.map((year, index) => {
             const yearOrders = getOrdersByYear(year);
             const manufacturersForYear = getManufacturersForYear(year);
 
             return (
-              <AnimatedGridItem key={year} index={index} width={gridItemWidth}>
+              <AnimatedGridItem key={year} index={index} width={itemWidth}>
                 <FolderTile
                   kind="year"
                   title={String(year)}
@@ -355,88 +287,7 @@ export default function HomeScreen() {
               </AnimatedGridItem>
             );
           })}
-        </View>
-      </>
-    );
-  };
-
-  const renderManufacturersView = () => {
-    if (selectedYear === null) return null;
-    const manufacturersForYear = getManufacturersForYear(selectedYear);
-    const yearOrders = getOrdersByYear(selectedYear);
-
-    if (manufacturersForYear.length === 0) {
-      return (
-        <EmptyState
-          title={`No hay referencias de pedido en ${selectedYear}`}
-          description="Añade una referencia a este año desde «Referencias de pedido»"
-        />
-      );
-    }
-
-    return (
-      <>
-        <SectionHeader
-          title={String(selectedYear)}
-          subtitle="Elige una referencia para ver sus pedidos"
-        />
-        <View style={styles.grid}>
-          {manufacturersForYear.map((manufacturer, index) => {
-            const mfOrders = yearOrders.filter(o => o.manufacturer_id === manufacturer.id);
-
-            return (
-              <AnimatedGridItem key={manufacturer.id} index={index} width={gridItemWidth}>
-                <FolderTile
-                  kind="manufacturer"
-                  title={manufacturer.name}
-                  code={manufacturer.code}
-                  orders={mfOrders}
-                  onPress={() => navigateToManufacturer(manufacturer)}
-                  testID={`manufacturer-folder-${manufacturer.code}`}
-                />
-              </AnimatedGridItem>
-            );
-          })}
-        </View>
-      </>
-    );
-  };
-
-  const renderOrdersView = () => {
-    if (selectedYear === null || selectedManufacturer === null) return null;
-    const filteredOrders = sortByReferenceDesc(getOrdersByManufacturerAndYear(selectedManufacturer.id, selectedYear));
-
-    if (filteredOrders.length === 0) {
-      return (
-        <EmptyState
-          title="No hay pedidos"
-          description="No se encontraron pedidos con esta referencia"
-          actionLabel="Nuevo Pedido"
-          onAction={() => router.push(`/order-form?manufacturerId=${encodeURIComponent(selectedManufacturer.id)}&year=${selectedYear}` as any)}
-        />
-      );
-    }
-
-    return (
-      <>
-        <SectionHeader
-          title={selectedManufacturer.name}
-          subtitle={`${filteredOrders.length} ${filteredOrders.length === 1 ? 'pedido' : 'pedidos'} en ${selectedYear}`}
-          actionLabel="Nuevo"
-          onAction={() => router.push(`/order-form?manufacturerId=${encodeURIComponent(selectedManufacturer.id)}&year=${selectedYear}` as any)}
-        />
-        {useTable ? (
-          <OrderTable orders={filteredOrders.slice(0, folderShown)} onOpen={navigateToOrder} />
-        ) : (
-          <OrderCards orders={filteredOrders.slice(0, folderShown)} onOpen={navigateToOrder} twoCols={twoCols} />
-        )}
-        {filteredOrders.length > folderShown && (
-          <Pressable onPress={() => setFolderShown(n => n + 50)} style={({ pressed }) => [styles.moreBtn, { opacity: pressed ? 0.7 : 1 }]} accessibilityRole="button" testID="folder-more">
-            <Text style={[styles.moreText, { color: colors.primaryOnTint }]}>
-              Mostrar más ({folderShown} de {filteredOrders.length})
-            </Text>
-          </Pressable>
-        )}
+        </CarpetasGrid>
       </>
     );
   };
@@ -456,7 +307,7 @@ export default function HomeScreen() {
         <PageHeader
           title="Pedidos"
           actions={
-            mobile && !(mode === 'carpetas' && currentView === 'orders') ? (
+            mobile ? (
               <Button
                 label="Nuevo"
                 icon={Plus}
@@ -484,10 +335,7 @@ export default function HomeScreen() {
             {(['lista', 'carpetas'] as const).map(m => (
               <Pressable
                 key={m}
-                onPress={() => {
-                  setMode(m);
-                  if (m === 'lista') { setCurrentView('years'); setSelectedYear(null); setSelectedManufacturer(null); }
-                }}
+                onPress={() => setMode(m)}
                 style={[styles.segBtn, width < 360 && { paddingHorizontal: 6 }, segW === 0 && mode === m && [styles.segOn, { backgroundColor: isDark ? '#636366' : colors.surface }]]}
                 accessibilityRole="tab"
                 aria-selected={mode === m}
@@ -498,12 +346,8 @@ export default function HomeScreen() {
             ))}
           </View>
         </View>
-        {mode === 'carpetas' && renderBreadcrumbs()}
         <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-          {currentView === 'years' && mode === 'lista' && <OrdersDashboard />}
-          {currentView === 'years' && mode === 'carpetas' && renderYearsView()}
-          {mode === 'carpetas' && currentView === 'manufacturers' && renderManufacturersView()}
-          {mode === 'carpetas' && currentView === 'orders' && renderOrdersView()}
+          {mode === 'lista' ? <OrdersDashboard /> : renderYearsView()}
         </Animated.View>
       </ScrollView>
 
@@ -541,24 +385,7 @@ export default function HomeScreen() {
   );
 }
 
-function AnimatedGridItem({ children, index, width }: { children: React.ReactNode; index: number; width: number }) {
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(ENTER_OFFSET)).current;
-
-  useEffect(() => {
-    enterAnimation(opacity, translateY, index).start();
-  }, [opacity, translateY, index]);
-
-  return (
-    <Animated.View style={[styles.gridItem, { width, opacity, transform: [{ translateY }] }]}>
-      {children}
-    </Animated.View>
-  );
-}
-
 const styles = StyleSheet.create({
-  moreBtn: { alignSelf: 'center', marginTop: 12, minHeight: 44, paddingHorizontal: 18, justifyContent: 'center' },
-  moreText: { fontSize: 14, fontWeight: '600' },
   container: {
     flex: 1,
   },
@@ -570,27 +397,6 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 12,
     ...type.callout,
-  },
-  breadcrumbs: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    marginTop: 4,
-    marginBottom: 2,
-    flexWrap: 'wrap',
-  },
-  breadcrumbItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 44,
-    paddingHorizontal: 4,
-  },
-  breadcrumbText: {
-    fontSize: 15,
-    letterSpacing: -0.2,
-  },
-  breadcrumbActiveFW: {
-    fontWeight: '500' as const,
   },
   scrollView: {
     flex: 1,
@@ -634,12 +440,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 48,
   },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 14,
-  },
-  gridItem: { flexDirection: 'row' },
   modalOverlay: {
     flex: 1,
     justifyContent: 'center',

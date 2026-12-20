@@ -2,13 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, Platform, Pressable, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useRouter, usePathname } from 'expo-router';
-import { StackActions } from '@react-navigation/native';
+import { CommonActions, StackActions } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChartColumn, Factory, FolderOpen, Plus, Search, Settings, Tags } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { cardShadow, liquidGlass } from '@/constants/theme';
 import { enter } from '@/constants/motion';
+import { lugarDeRuta } from '@/utils/ruta';
 
 const LOGO = require('@/assets/images/logo.png');
 
@@ -107,11 +108,22 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
     const focused = state.routes[state.index]?.key === route.key;
     const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
     if (event.defaultPrevented) return;
-    // «Pedidos» siempre lleva a la lista: si dentro quedó abierto un pedido o el formulario, se cierran
-    // (antes, al volver desde otra sección o pulsar «Pedidos» con un pedido abierto, seguía el pedido).
-    const nested = route.state as { key?: string; index?: number } | undefined;
-    if (name === '(home)' && nested?.key && (nested.index ?? 0) > 0) {
-      navigation.dispatch({ ...StackActions.popToTop(), target: nested.key });
+    // «Pedidos»: si dentro quedó abierto un pedido o el formulario, se cierran y se ve la carpeta en la que se estaba
+    // (Pedidos › 2026 › ESP). Pulsarlo otra vez, ya en una carpeta, sube al principio de Pedidos (lo hace la propia pila).
+    const nested = route.state as { key?: string; index?: number; routes?: { name: string; params?: object }[] } | undefined;
+    if (name === '(home)' && nested?.key && nested.routes?.length) {
+      const top = nested.index ?? nested.routes.length - 1;
+      let i = top;
+      while (i >= 0 && !lugarDeRuta(nested.routes[i]!)) i--;
+      if (i < 0) {
+        // sin ninguna carpeta debajo (p. ej. «Nuevo» sin haber pasado antes por Pedidos): al principio de Pedidos
+        event.preventDefault();
+        navigation.dispatch({ ...CommonActions.reset({ index: 0, routes: [{ name: 'index' }] }), target: nested.key });
+      } else if (i < top) {
+        // que la pila no suba además al principio: solo se cierran el pedido o el formulario
+        event.preventDefault();
+        navigation.dispatch({ ...StackActions.pop(top - i), target: nested.key });
+      }
       if (!focused) navigation.navigate(route.name);
       return;
     }

@@ -10,7 +10,8 @@ expo/
     _layout.tsx            proveedores, puerta de acceso (login / recuperar contraseña)
     login.tsx              pantalla de entrada (también alta del primer administrador)
     (tabs)/_layout.tsx     navegación principal (ver docs/PLAN.md, fase 1)
-    (tabs)/(home)/         Pedidos: index (resumen + lista o carpetas año→fabricante), order-detail, order-form*
+    (tabs)/(home)/         Pedidos: index (resumen + lista, o los años), pedidos/[year]/index (un año: sus referencias, /pedidos/2026),
+                           pedidos/[year]/[ref] (una referencia de un año: sus pedidos, /pedidos/2026/ESP), order-detail, order-form*
     (tabs)/manufacturers/  Referencias de pedido (tabla manufacturers)
     (tabs)/suppliers/      Fabricantes reales (tabla suppliers); el fabricante y el registro de cada producto se editan en editor/ItemTrackingEditor
     (tabs)/graficos/       Gráficos (solo administradores): lo facturado (entregados) por mes, referencia, fabricante y producto
@@ -20,6 +21,7 @@ expo/
     (tabs)/settings/       Ajustes: perfil, tema, resumen, usuarios (admin), cambiar contraseña, Excel, copia de seguridad (admin), borrar todo;
                            papelera.tsx = Papelera de pedidos (recuperar borrados)
   components/              StatusBadge, SelectSheet, DocumentReview, DateField, WebAlertHost (Alert en web), Toast (aviso breve con botón, p. ej. «Deshacer»; `showToast({…})` desde cualquier sitio), home/OrdersDashboard…
+                           home/Ruta.tsx = navegación de Pedidos como un explorador (botón «‹ adónde vuelve», ruta «Pedidos › 2026 › ESP», barra fija); home/Carpetas.tsx = página y cuadrícula de las carpetas; utils/ruta.ts = direcciones y tramos; hooks/usePedidosVista = Lista o Carpetas, recordado
                            icons.ts = los iconos de la app, uno a uno (importar de 'lucide-react-native' mete sus ~1.500 iconos en la descarga); un icono nuevo se añade ahí
     editor/                piezas del editor del pedido: ItemTrackingEditor (estado, fabricante y registro de cada producto),
                            OrderFiles (archivos del pedido, visor a pantalla completa y panel al lado; FilesGrid = solo ver), ChangesReview (resumen antes de guardar),

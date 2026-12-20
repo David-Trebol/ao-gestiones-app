@@ -24,6 +24,8 @@ import { mailtoUrl, telUrl } from '@/utils/contact';
 import { addressLine, formatISODate, itemsSummary, overdueDays } from '@/utils/orderFilters';
 import type { EditSection } from '@/utils/orderForm';
 import { buildHistory, historyDate, useOrderHistory, type HistoryItem } from '@/hooks/useOrderHistory';
+import { BotonVolver, DESDE, RutaLinea, esDesde, lugarDeRuta, nombreDe, tramosDe, useRuta, type Lugar, type Volver } from '@/components/home/Ruta';
+import { usePedidosVista } from '@/hooks/usePedidosVista';
 
 const pctFmt = new Intl.NumberFormat('es-ES', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -69,7 +71,7 @@ function deliveryLines(c: Customer): string[] {
  * para que nada se modifique ni se pierda sin querer. Cada bloque tiene «Editar», que abre el editor en esa parte.
  */
 export default function OrderDetailScreen() {
-  const { orderId } = useLocalSearchParams<{ orderId: string }>();
+  const { orderId, desde: desdeParam } = useLocalSearchParams<{ orderId: string; desde?: string }>();
   const router = useRouter();
   const { orders, manufacturers, isLoading, loadError } = useData();
   const { colors, isDark } = useTheme();
@@ -90,7 +92,38 @@ export default function OrderDetailScreen() {
   // Ancho real de la tabla de productos en ordenador: con él se eligen sus columnas
   const [invW, setInvW] = useState(0);
 
-  const goBack = useCallback(() => (router.canGoBack() ? router.back() : router.replace('/')), [router]);
+  // «Atrás» sube un nivel, como en un explorador de archivos (20/12/2026): a la carpeta de debajo (Pedidos › 2026 › ESP),
+  // a la lista si se vino de ella, o a la pestaña de la que se vino (Buscador, Papelera, Fabricantes).
+  const vista = usePedidosVista();
+  const { irA, anterior, volverDesde, atras } = useRuta();
+  const desde = esDesde(desdeParam) ? desdeParam : undefined;
+  // la carpeta del pedido: su año y su referencia
+  const carpeta = useMemo<Lugar | null>(() => {
+    if (!order) return null;
+    const code = manufacturers.find(m => m.id === order.manufacturer_id)?.code || order.manufacturer_code || undefined;
+    return { year: order.year, code, id: order.manufacturer_id };
+  }, [order, manufacturers]);
+  // nombre de la carpeta de debajo: su código (aunque su dirección lleve el identificador, por un código raro)
+  const nombreCarpeta = useCallback(
+    (l: Lugar) => {
+      const c = l.code;
+      if (!c || manufacturers.some(m => m.code.toUpperCase() === c.toUpperCase())) return nombreDe(l);
+      const m = manufacturers.find(x => x.id === c);
+      return nombreDe(m ? { ...l, code: m.code } : l);
+    },
+    [manufacturers],
+  );
+  const volver = useMemo<Volver>(() => {
+    if (desde) return { label: DESDE[desde].label, run: () => volverDesde(desde) };
+    const prev = anterior();
+    const debajo = prev ? lugarDeRuta(prev) : null;
+    if (debajo && debajo.year != null) return { label: nombreCarpeta(debajo), run: atras };
+    if (debajo && vista === 'lista') return { label: 'Pedidos', run: atras };
+    // al recargar o al llegar por un enlace: a su carpeta
+    if (carpeta) return { label: nombreDe(carpeta), run: () => irA(carpeta) };
+    return { label: 'Pedidos', run: atras };
+  }, [desde, anterior, vista, carpeta, irA, atras, volverDesde, nombreCarpeta]);
+  const goBack = volver.run;
 
   /** Abre el editor; con `section`, directamente en esa parte */
   const goEdit = useCallback(
@@ -361,10 +394,7 @@ export default function OrderDetailScreen() {
   const header = (
     <View style={s.top}>
       <View style={s.topBar}>
-        <Pressable onPress={goBack} style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [s.backBtn, hovered && { backgroundColor: colors.fill }, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityLabel="Volver a Pedidos" testID="detail-back">
-          <ChevronLeft size={26} color={colors.primary} strokeWidth={2.2} />
-          <Text style={s.backText}>Pedidos</Text>
-        </Pressable>
+        <BotonVolver volver={volver} testID="detail-back" />
         <View style={s.topActions}>{editOrderBtn}</View>
       </View>
 
@@ -373,7 +403,8 @@ export default function OrderDetailScreen() {
           Móvil y tablet: el total con su IVA va debajo en su tarjeta. «Editar» está arriba, en la barra. */}
       <View style={[s.hero, desktop && s.heroWide]} testID="hero-card">
         <View style={[s.heroMain, enter(0, 'rise', { base: 40 })]}>
-          <Text style={s.heroCaption}>Referencia</Text>
+          {/* ruta de su carpeta: Pedidos › 2026 › ESP › (cada parte lleva allí) */}
+          {carpeta ? <RutaLinea tramos={tramosDe(carpeta)} onIr={irA} /> : <Text style={s.heroCaption}>Referencia</Text>}
           <View style={s.refLine}>
             <Text style={[s.ref, { flexShrink: 1 }]} selectable accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit testID="hero-ref">
               {orderRef(order).ref}
@@ -1045,6 +1076,7 @@ export default function OrderDetailScreen() {
         refLabel={orderRefLabel(order)}
         client={order.customer?.nombre_empresa?.trim() || order.customer?.contacto?.trim() || ''}
         onBack={goBack}
+        backLabel={volver.label}
         onEdit={() => goEdit()}
         width={width}
         pad={pad}
@@ -1094,7 +1126,7 @@ function TotalCount({ value }: { value: number }) {
   return <>{formatCurrency(shown)}</>;
 }
 
-function StickyOrderBar({ shown, refLabel, client, onBack, onEdit, width, pad }: { shown: boolean; refLabel: string; client: string; onBack: () => void; onEdit: () => void; width: number; pad: number }) {
+function StickyOrderBar({ shown, refLabel, client, onBack, backLabel, onEdit, width, pad }: { shown: boolean; refLabel: string; client: string; onBack: () => void; backLabel: string; onEdit: () => void; width: number; pad: number }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const web = Platform.OS === 'web';
@@ -1121,11 +1153,16 @@ function StickyOrderBar({ shown, refLabel, client, onBack, onEdit, width, pad }:
           disabled={!shown}
           style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [sb.back, hovered && { backgroundColor: colors.fill }, pressed && { opacity: 0.6 }]}
           accessibilityRole="button"
-          accessibilityLabel="Volver a Pedidos"
+          accessibilityLabel={`Volver a ${backLabel}`}
           testID="sticky-back"
         >
           <ChevronLeft size={26} color={colors.primary} strokeWidth={2.2} />
-          {wide && <Text style={[sb.backText, { color: colors.primary }]}>Pedidos</Text>}
+          {/* adónde vuelve (ESP, Buscador…); en móviles estrechos, solo si es corto: la referencia tiene que verse entera */}
+          {(wide || (width >= 375 && backLabel.length <= 8)) && (
+            <Text style={[sb.backText, { color: colors.primary, maxWidth: 200 }]} numberOfLines={1}>
+              {backLabel}
+            </Text>
+          )}
         </Pressable>
         <View style={sb.titles}>
           <Text style={[sb.title, { color: colors.text }]} numberOfLines={1} testID="sticky-ref">{refLabel}</Text>
@@ -1199,8 +1236,6 @@ function makeStyles(c: ThemeColors) {
     // cabecera
     top: { gap: 12 },
     topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, marginLeft: -8 },
-    backBtn: { flexDirection: 'row', alignItems: 'center', gap: 1, minHeight: 44, paddingRight: 12, paddingLeft: 4, borderRadius: 12, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'opacity', transitionDuration: '200ms' } as object) : {}) },
-    backText: { fontSize: 17, color: c.primary, letterSpacing: -0.4 },
     topActions: { flexDirection: 'row', gap: 8 },
     // sin tarjeta: sobre el fondo (en ordenador, datos a la izquierda y total a la derecha, alineados abajo)
     hero: { gap: 18, paddingTop: 2, paddingBottom: 10 },
