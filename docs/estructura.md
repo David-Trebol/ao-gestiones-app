@@ -34,7 +34,7 @@ expo/
     orderFilters.ts        filtros, orden, reglas de «requieren atención» y retrasos
     orderForm.ts           pedido → datos del editor (orderToFormData) y secciones a las que salta «Editar» (EDIT_SECTIONS)
     docread/               lectura local de documentos (ver abajo)
-    exportExcel.ts         exportar a .xlsx (rama fase-1-estructura)
+    exportExcel.ts         exportar a .xlsx
     orderDocuments.ts      subir, descargar y preparar los archivos del pedido (Storage, cubo order-documents)
     orderDiff.ts           lista de cambios «antes → ahora» que se enseña antes de guardar
     numbers.ts             lectura de importes escritos a mano (coma decimal, punto de miles)
@@ -49,7 +49,7 @@ tools/copias/              copia-drive.js: copia semanal a Google Drive (Google 
 docs/PLAN.md               plan por fases, estado y decisiones pendientes
 ```
 
-*En `main` el detalle y el formulario siguen en `expo/app/order-detail.tsx` y `expo/app/order-form.tsx`; en la rama `fase-1-estructura` se movieron dentro de `(tabs)/(home)/` para que la barra lateral no desaparezca al abrir un pedido. Las URL no cambian (`/order-detail?orderId=…`, `/order-form?editOrderId=…`).
+*El detalle y el formulario están dentro de `(tabs)/(home)/` para que la barra lateral no desaparezca al abrir un pedido. Las URL no cambian (`/order-detail?orderId=…`, `/order-form?editOrderId=…`).
 
 Vercel: raíz `expo`, `bun install`, `buildCommand` de `expo/vercel.json` (`npx expo export --platform web` con `EXPO_PUBLIC_BUILD_TIME` y `EXPO_PUBLIC_BUILD_SHA`, que son la versión de Ajustes), salida `dist`, reescrituras SPA en `expo/vercel.json`. Cada push a `main` despliega a producción; comprobar el estado del despliegue y abrir la web.
 
