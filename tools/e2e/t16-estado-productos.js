@@ -109,10 +109,10 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} $
     await p.getByTestId('step-pending').evaluate(e => e.scrollIntoView({ block: 'center' })); await wt(400);
     await p.getByTestId('step-pending').click({ force: true }); await wt(800);
     check(`[${tag}] pulsar un paso de la ficha no cambia el estado`, tgt().status === 'shipped', tgt().status);
-    // copia sin estados (Duplicar está en el menú «…»)
+    // copia sin estados (Duplicar está en el editor desde el 20/12/2026)
     const n0 = mock.db.orders.length;
-    await p.getByTestId('more-actions-btn').click(); await wt(600);
-    await p.getByText('Duplicar pedido…', { exact: true }).last().click(); await wt(700);
+    await p.getByTestId('edit-order-btn').click(); await wt(2500);
+    await p.getByTestId('duplicate-order-btn').click(); await wt(700);
     await p.getByTestId('web-alert-btn-Duplicar').click(); await wt(2500);
     await p.getByTestId('web-alert-btn-Seguir aquí').click().catch(() => {}); await wt(500);
     const copy = mock.db.orders.length === n0 + 1 ? mock.db.orders[mock.db.orders.length - 1] : null;

@@ -49,8 +49,8 @@ const scrollTop = () => [...document.querySelectorAll('*')]
     // ───────── 1. «Deshacer» al eliminar un pedido
     const openFirst = async () => { await p.locator(rows).first().click(); await wt(1500); };
     const deleteOpened = async () => {
-      await p.getByTestId('more-actions-btn').click(); await wt(500);
-      await p.getByText('Eliminar pedido…', { exact: true }).last().click(); await wt(700);
+      await p.getByTestId('edit-order-btn').click(); await wt(2500);
+      await p.getByTestId('delete-order-btn').click(); await wt(700);
       await p.getByTestId('web-alert-btn-Eliminar').click(); await wt(1500);
     };
     await openFirst();
@@ -130,10 +130,10 @@ const scrollTop = () => [...document.querySelectorAll('*')]
       check(`[${tag}] el Buscador explica el atajo`, /Atajo: pulsa (Ctrl \+ K|⌘ K)/.test(await p.getByTestId('search-shortcut-hint').innerText()));
       // con un aviso abierto no se cambia de pantalla por debajo
       await p.goto(base + '/order-detail?orderId=o1', { waitUntil: 'networkidle' }); await wt(2000);
-      await p.getByTestId('more-actions-btn').click(); await wt(500);
-      await p.getByText('Eliminar pedido…', { exact: true }).last().click(); await wt(700);
+      await p.getByTestId('edit-order-btn').click(); await wt(2500);
+      await p.getByTestId('delete-order-btn').click(); await wt(700);
       await p.keyboard.press('Control+k'); await wt(700);
-      check(`[${tag}] con un aviso abierto, Ctrl + K no cambia de pantalla`, path() === '/order-detail' && (await p.getByTestId('web-alert').count()) === 1, p.url());
+      check(`[${tag}] con un aviso abierto, Ctrl + K no cambia de pantalla`, path() === '/order-form' && (await p.getByTestId('web-alert').count()) === 1, p.url());
       await p.keyboard.press('Escape'); await wt(500);
     } else {
       await p.goto(base + '/buscador', { waitUntil: 'networkidle' }); await wt(1500);

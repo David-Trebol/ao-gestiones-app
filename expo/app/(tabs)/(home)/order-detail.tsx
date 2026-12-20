@@ -1,20 +1,18 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { CalendarDays, Check, ChevronDown, ChevronLeft, Euro, Factory, History, Mail, MapPin, MoreHorizontal, Package, Pencil, Phone, Tags, TrendingUp, Truck, XCircle } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
-import { CompactTitleBar, PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CalendarDays, Check, ChevronDown, ChevronLeft, Euro, Factory, History, Mail, MapPin, Package, Pencil, Phone, Tags, TrendingUp, Truck, XCircle } from 'lucide-react-native';
+import { PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
-import { canvas, panel } from '@/constants/theme';
-import { enter, fx, pulse, useCountUp } from '@/constants/motion';
+import { canvas, glass, panel } from '@/constants/theme';
+import { enter, fx, pulse, reducedMotion, useCountUp } from '@/constants/motion';
 import { ITEM_STATUS_COUNT, ITEM_STATUS_LABEL, itemCountText, itemProgress, itemTone } from '@/constants/itemStatus';
 import { ITEM_OF_ORDER, effectiveItemStatus, lowestStageIndex, orderStage, stageCountText, stageLabel } from '@/utils/orderStatus';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { ThemeColors } from '@/constants/colors';
 import StatusBadge, { STATUS_ICONS, statusConfig } from '@/components/StatusBadge';
-import SelectSheet from '@/components/SelectSheet';
-import { showToast } from '@/components/Toast';
 import { FileViewerModal, FilesGrid, fileKey, type FileEntry } from '@/components/editor/OrderFiles';
 import HistoryList from '@/components/order/HistoryList';
 import { SUPPLIER_EVENT_ICON, SUPPLIER_EVENT_LABEL, SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_PENDING_TINT, SUPPLIER_STEPS, dmy, isPaymentPending, nextSupplierStep, orderSupplierNames, sortedLog, supplierSteps } from '@/constants/supplierLog';
@@ -73,10 +71,11 @@ function deliveryLines(c: Customer): string[] {
 export default function OrderDetailScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const router = useRouter();
-  const { orders, manufacturers, deleteOrder, restoreDeletedOrder, duplicateOrder, isLoading, loadError } = useData();
+  const { orders, manufacturers, isLoading, loadError } = useData();
   const { colors, isDark } = useTheme();
   const { width, pad, content, bottomSpace } = usePageLayout();
-  const { shown: compactShown, scrollProps } = useCollapsingTitle(90);
+  // La barra fija (volver, referencia, cliente y «Editar») aparece en cuanto «Editar» de arriba se va con el desplazamiento
+  const { shown: compactShown, scrollProps } = useCollapsingTitle(44);
   const desktop = width >= 1024;
   const s = useMemo(() => makeStyles(colors), [colors]);
   const order = useMemo(() => orders.find(o => o.id === orderId), [orders, orderId]);
@@ -86,7 +85,6 @@ export default function OrderDetailScreen() {
   const historyQuery = useOrderHistory(order?.id, order?.updated_at);
   const history = useMemo(() => (order && historyQuery.data ? buildHistory(historyQuery.data, order, manufacturers) : []), [order, historyQuery.data, manufacturers]);
 
-  const [menuOpen, setMenuOpen] = useState(false);
   const [tilesW, setTilesW] = useState(0);
   const [viewKey, setViewKey] = useState<string | null>(null);
   // Historial de cambios: plegado al abrir la ficha, para que no ocupe tanto (pedido por el propietario el 17/12/2026)
@@ -111,71 +109,6 @@ export default function OrderDetailScreen() {
     },
     [order, router],
   );
-
-  const handleDuplicate = useCallback(() => {
-    if (!order) return;
-    Alert.alert('Duplicar pedido', `Se creará una copia de ${orderRefLabel(order)} como pedido pendiente, sin nº de factura ni de recibo.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Duplicar',
-        onPress: async () => {
-          try {
-            const copy = await duplicateOrder(order.id);
-            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            Alert.alert('Pedido duplicado', `Se ha creado ${orderRefLabel(copy)}.`, [
-              { text: 'Seguir aquí', style: 'cancel' },
-              { text: 'Abrir la copia', onPress: () => router.replace(`/order-detail?orderId=${encodeURIComponent(copy.id)}` as never) },
-            ]);
-          } catch (e) {
-            Alert.alert('No se pudo duplicar', (e as Error).message);
-          }
-        },
-      },
-    ]);
-  }, [order, duplicateOrder, router]);
-
-  const handleDelete = useCallback(() => {
-    if (!order) return;
-    Alert.alert('Eliminar pedido', `Se eliminará ${orderRefLabel(order)} y pasará a la papelera. Podrás recuperarlo cuando quieras desde Ajustes › Papelera de pedidos.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Eliminar',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            const deleted = order; // el pedido tal como estaba, para poder deshacerlo
-            await deleteOrder(deleted.id);
-            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-            goBack();
-            // «Deshacer» durante unos segundos: lo vuelve a crear igual (mismo id, archivos e historial), sin ir a la Papelera
-            showToast({
-              message: `${orderRefLabel(deleted)} eliminado`,
-              actionLabel: 'Deshacer',
-              busyLabel: 'Recuperando…',
-              duration: 10000,
-              testID: 'undo-toast',
-              onAction: async () => {
-                try {
-                  const { order: back, newReference } = await restoreDeletedOrder(deleted);
-                  showToast({
-                    message: newReference ? `Recuperado como ${orderRefLabel(back)} (su referencia ya la usaba otro pedido)` : `${orderRefLabel(back)} recuperado`,
-                    actionLabel: 'Abrir',
-                    duration: 6000,
-                    testID: 'undo-done-toast',
-                    onAction: () => router.push(`/order-detail?orderId=${encodeURIComponent(back.id)}` as never),
-                  });
-                } catch (e) {
-                  Alert.alert('No se pudo deshacer', `${(e as Error).message} Puedes recuperarlo desde Ajustes › Papelera de pedidos.`);
-                }
-              },
-            });
-          } catch (e) {
-            Alert.alert('No se pudo eliminar', (e as Error).message);
-          }
-        },
-      },
-    ]);
-  }, [order, deleteOrder, restoreDeletedOrder, goBack, router]);
 
   if (!order) {
     // Al abrir la ficha desde un enlace o al recargar, los pedidos tardan un momento en llegar:
@@ -290,11 +223,11 @@ export default function OrderDetailScreen() {
     </View>
   );
 
-  /** «Editar pedido» de la cabecera (en móvil, a la derecha del total; baja a su línea si no cabe) */
+  /** «Editar pedido», arriba a la derecha (20/12/2026: sustituye al menú «…»; duplicar y eliminar están en el editor) */
   const editOrderBtn = (
     <Pressable
       onPress={() => goEdit()}
-      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.btn, !desktop && { marginLeft: 'auto' }, width < 380 && { paddingHorizontal: 16 }, { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill }, pressed && { transform: [{ scale: 0.96 }] }]}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.btn, { minHeight: 44 }, width < 380 && { paddingHorizontal: 16 }, { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill }, pressed && { transform: [{ scale: 0.96 }] }]}
       accessibilityRole="button"
       testID="edit-order-btn"
     >
@@ -427,7 +360,6 @@ export default function OrderDetailScreen() {
   const clientFs = Math.min(56, Math.max(30, Math.round(width * 0.043)));
   const totalFs = desktop ? Math.min(54, Math.max(34, Math.round(width * 0.038))) : width < 380 ? 28 : 34;
   const totalStyle = { fontSize: totalFs, lineHeight: Math.round(totalFs * 1.12), letterSpacing: -0.034 * totalFs };
-  const hoverFill = isDark ? 'rgba(118,118,128,0.32)' : 'rgba(118,118,128,0.18)';
   const header = (
     <View style={s.top}>
       <View style={s.topBar}>
@@ -435,16 +367,12 @@ export default function OrderDetailScreen() {
           <ChevronLeft size={26} color={colors.primary} strokeWidth={2.2} />
           <Text style={s.backText}>Pedidos</Text>
         </Pressable>
-        <View style={s.topActions}>
-          <Pressable onPress={() => setMenuOpen(true)} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.roundBtn, (hovered || pressed) && { backgroundColor: hoverFill }, pressed && { transform: [{ scale: 0.92 }] }]} accessibilityRole="button" accessibilityLabel="Más acciones: editar, duplicar o eliminar" testID="more-actions-btn">
-            <MoreHorizontal size={20} color={colors.text} />
-          </Pressable>
-        </View>
+        <View style={s.topActions}>{editOrderBtn}</View>
       </View>
 
       {/* Cabecera protagonista, sobre el fondo y sin tarjeta: lo primero que se busca de un pedido, como en el Excel.
-          Ordenador: los datos a la izquierda; estado, total, IVA, productos y «Editar» a la derecha.
-          Móvil y tablet: el total con su IVA y «Editar» van debajo en su tarjeta (si no caben juntos, «Editar» baja a su línea y el total nunca se corta). */}
+          Ordenador: los datos a la izquierda; estado, total, IVA y productos a la derecha.
+          Móvil y tablet: el total con su IVA va debajo en su tarjeta. «Editar» está arriba, en la barra. */}
       <View style={[s.hero, desktop && s.heroWide]} testID="hero-card">
         <View style={[s.heroMain, enter(0, 'rise', { base: 40 })]}>
           <Text style={s.heroCaption}>Referencia</Text>
@@ -521,7 +449,6 @@ export default function OrderDetailScreen() {
               <Text style={s.vatPillText} numberOfLines={2}>{vat}</Text>
             </View>
             <Text style={[s.heroLine, { marginTop: 0, fontSize: 15, textAlign: 'right' }]}>{it.label}</Text>
-            <View style={{ marginTop: 8 }}>{editOrderBtn}</View>
           </View>
         ) : (
           <View style={[s.totalCard, panel(colors, isDark), width < 380 && s.totalCardNarrow, enter(1, 'rise', { base: 40, step: 80 })]}>
@@ -536,7 +463,6 @@ export default function OrderDetailScreen() {
                 {formatCurrency(totalShown)}
               </Text>
             </View>
-            {editOrderBtn}
           </View>
         )}
       </View>
@@ -1116,7 +1042,15 @@ export default function OrderDetailScreen() {
   return (
     <View style={s.root}>
       <Stack.Screen options={{ title: orderRefLabel(order), headerShown: false }} />
-      <CompactTitleBar title={orderRefLabel(order)} shown={compactShown} />
+      <StickyOrderBar
+        shown={compactShown}
+        refLabel={orderRefLabel(order)}
+        client={order.customer?.nombre_empresa?.trim() || order.customer?.contacto?.trim() || ''}
+        onBack={goBack}
+        onEdit={() => goEdit()}
+        width={width}
+        pad={pad}
+      />
       <ScrollView {...scrollProps} contentContainerStyle={[s.content, content, { paddingBottom: bottomSpace, gap: gapY }]}>
         {header}
         {desktop ? (
@@ -1147,25 +1081,78 @@ export default function OrderDetailScreen() {
         )}
       </ScrollView>
 
-      <SelectSheet
-        visible={menuOpen}
-        title={orderRefLabel(order)}
-        options={[
-          { value: 'edit', label: 'Editar pedido' },
-          { value: 'duplicate', label: 'Duplicar pedido…', hint: 'Crea una copia como pedido pendiente' },
-          { value: 'delete', label: 'Eliminar pedido…', destructive: true },
-        ]}
-        onSelect={v => {
-          if (v === 'edit') goEdit();
-          else if (v === 'duplicate') handleDuplicate();
-          else if (v === 'delete') handleDelete();
-        }}
-        onClose={() => setMenuOpen(false)}
-      />
       <FileViewerModal entry={viewEntry} onClose={() => setViewKey(null)} />
     </View>
   );
 }
+
+/**
+ * Barra fija de la ficha (20/12/2026): al bajar se queda arriba con «volver», la referencia, el cliente y «Editar».
+ * Entra con un deslizamiento corto desde arriba; con «reducir movimiento», solo aparece.
+ */
+function StickyOrderBar({ shown, refLabel, client, onBack, onEdit, width, pad }: { shown: boolean; refLabel: string; client: string; onBack: () => void; onEdit: () => void; width: number; pad: number }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const web = Platform.OS === 'web';
+  const slide = web && !reducedMotion();
+  const wide = width >= 600;
+  return (
+    <View
+      pointerEvents={shown ? 'box-none' : 'none'}
+      aria-hidden={!shown}
+      testID="sticky-order-bar"
+      style={[
+        sb.bar,
+        { paddingTop: insets.top, borderBottomColor: colors.divider, opacity: shown ? 1 : 0 },
+        // El desenfoque solo mientras se ve (oculto seguiría costando en cada fotograma del desplazamiento)
+        shown ? glass(colors.headerBackground, 24) : { backgroundColor: 'transparent' },
+        slide && { transform: [{ translateY: shown ? 0 : -14 }] },
+        web && ({ transitionProperty: slide ? 'opacity, transform' : 'opacity', transitionDuration: slide ? '320ms' : '160ms', transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)' } as ViewStyle),
+      ]}
+    >
+      <View style={[sb.inner, { maxWidth: PAGE_MAX, paddingLeft: Math.max(4, pad - 8), paddingRight: pad }]}>
+        <Pressable
+          onPress={onBack}
+          // oculta: fuera del orden del tabulador (aria-hidden y pointerEvents no lo quitan en la web)
+          disabled={!shown}
+          style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [sb.back, hovered && { backgroundColor: colors.fill }, pressed && { opacity: 0.6 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Volver a Pedidos"
+          testID="sticky-back"
+        >
+          <ChevronLeft size={26} color={colors.primary} strokeWidth={2.2} />
+          {wide && <Text style={[sb.backText, { color: colors.primary }]}>Pedidos</Text>}
+        </Pressable>
+        <View style={sb.titles}>
+          <Text style={[sb.title, { color: colors.text }]} numberOfLines={1} testID="sticky-ref">{refLabel}</Text>
+          {!!client && <Text style={[sb.client, { color: colors.textSecondary }]} numberOfLines={1} testID="sticky-client">{client}</Text>}
+        </View>
+        <Pressable
+          onPress={onEdit}
+          disabled={!shown}
+          style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [sb.edit, { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill }, pressed && { transform: [{ scale: 0.96 }] }]}
+          accessibilityRole="button"
+          testID="sticky-edit-btn"
+        >
+          <Pencil size={15} color="#FFFFFF" strokeWidth={2.2} />
+          <Text style={sb.editText}>{wide ? 'Editar pedido' : 'Editar'}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const sb = StyleSheet.create({
+  bar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, borderBottomWidth: StyleSheet.hairlineWidth },
+  inner: { width: '100%', alignSelf: 'center', height: 58, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 1, minHeight: 44, minWidth: 44, paddingLeft: 4, paddingRight: 8, borderRadius: 12, flexShrink: 0, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'opacity', transitionDuration: '200ms' } as object) : {}) },
+  backText: { fontSize: 17, letterSpacing: -0.4 },
+  titles: { flex: 1, minWidth: 0, justifyContent: 'center' },
+  title: { fontSize: 16, lineHeight: 20, fontWeight: '700', letterSpacing: -0.3 },
+  client: { fontSize: 13, lineHeight: 17, marginTop: 1 },
+  edit: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 16, borderRadius: 999, flexShrink: 0, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'transform, background-color', transitionDuration: '160ms' } as object) : {}) },
+  editText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+});
 
 /** Dato de una rejilla: etiqueta pequeña encima y valor (o hijos, p. ej. enlaces) */
 function Cell({ s, cols, label, value, children, full, strong, testID }: { s: Styles; cols: number; label: string; value?: string; children?: React.ReactNode; full?: boolean; strong?: boolean; testID?: string }) {
@@ -1211,7 +1198,6 @@ function makeStyles(c: ThemeColors) {
     backBtn: { flexDirection: 'row', alignItems: 'center', gap: 1, minHeight: 44, paddingRight: 12, paddingLeft: 4, borderRadius: 12, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'opacity', transitionDuration: '200ms' } as object) : {}) },
     backText: { fontSize: 17, color: c.primary, letterSpacing: -0.4 },
     topActions: { flexDirection: 'row', gap: 8 },
-    roundBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fill, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'transform, background-color', transitionDuration: '250ms' } as object) : {}) },
     // sin tarjeta: sobre el fondo (en ordenador, datos a la izquierda y total a la derecha, alineados abajo)
     hero: { gap: 18, paddingTop: 2, paddingBottom: 10 },
     heroWide: { flexDirection: 'row', alignItems: 'flex-end', gap: 48, paddingTop: 10, paddingBottom: 22 },

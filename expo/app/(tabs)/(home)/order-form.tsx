@@ -16,7 +16,8 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter, Stack } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Building2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Euro, Eye, FileText, History, Lock, Package, Paperclip, Plus, StickyNote, Trash2, ScanLine, Truck, X } from 'lucide-react-native';
+import { Building2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Copy, Euro, Eye, FileText, History, Layers, Lock, Package, Paperclip, Plus, StickyNote, Trash2, ScanLine, Truck, X } from 'lucide-react-native';
+import { useOrderActions } from '@/hooks/useOrderActions';
 import SelectSheet from '@/components/SelectSheet';
 import { LightColors as StaticColors } from '@/constants/colors';
 import { PAGE_MAX, usePageLayout } from '@/components/Page';
@@ -331,6 +332,18 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
     });
     return unsubscribe;
   }, [navigation]);
+  // «Duplicar» y «Eliminar» (antes en el menú «…» de la ficha). Tras eliminar se sale sin preguntar por los cambios.
+  const markLeaving = useCallback(() => {
+    leavingRef.current = true;
+  }, []);
+  // Eliminar respeta el bloqueo de edición igual que «Guardar»: si otra persona lo está editando ahora, no se borra
+  const lockAllowsDelete = useCallback(async () => {
+    const st = await recheckLock();
+    if (st.status !== 'taken') return true;
+    Alert.alert('Ahora no se puede eliminar', `${st.holder} está editando este pedido en este momento. Podrás eliminarlo cuando termine.`);
+    return false;
+  }, [recheckLock]);
+  const { duplicate: duplicateThis, remove: removeThis, busy: actionBusy } = useOrderActions({ beforeLeave: markLeaving, beforeDelete: lockAllowsDelete });
   // En la web, también al cerrar la pestaña o recargar
   useEffect(() => {
     if (Platform.OS !== 'web' || !dirty) return;
@@ -892,6 +905,36 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
     </Pressable>
   );
 
+  // Duplicar y eliminar, al final del editor (20/12/2026: la ficha ya no tiene el menú «…»). Solo en un pedido que ya existe.
+  const orderActions = editingOrder ? (
+    <FormSection title="Duplicar o eliminar" subtitle="«Duplicar» crea una copia como pedido pendiente. «Eliminar» lo manda a la papelera: se recupera desde Ajustes › Papelera de pedidos." icon={Layers}>
+      <View style={styles.orderActionsRow} testID="order-actions">
+        <Pressable
+          onPress={() => duplicateThis(editingOrder, { unsaved: dirty })}
+          disabled={saving || !!actionBusy}
+          style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [styles.orderActionBtn, { backgroundColor: colors.fill, opacity: saving || actionBusy === 'remove' ? 0.5 : hovered && !actionBusy ? 0.85 : 1 }, pressed && { transform: [{ scale: 0.97 }] }]}
+          accessibilityRole="button"
+          accessibilityState={{ busy: actionBusy === 'duplicate', disabled: saving || !!actionBusy }}
+          testID="duplicate-order-btn"
+        >
+          <Copy size={17} color={colors.text} />
+          <Text style={[styles.orderActionText, { color: colors.text }]}>{actionBusy === 'duplicate' ? 'Duplicando…' : 'Duplicar pedido'}</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => removeThis(editingOrder, { unsaved: dirty })}
+          disabled={saving || !!actionBusy}
+          style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [styles.orderActionBtn, { backgroundColor: colors.errorBg, opacity: saving || actionBusy === 'duplicate' ? 0.5 : hovered && !actionBusy ? 0.85 : 1 }, pressed && { transform: [{ scale: 0.97 }] }]}
+          accessibilityRole="button"
+          accessibilityState={{ busy: actionBusy === 'remove', disabled: saving || !!actionBusy }}
+          testID="delete-order-btn"
+        >
+          <Trash2 size={17} color={colors.error} />
+          <Text style={[styles.orderActionText, { color: colors.error }]}>{actionBusy === 'remove' ? 'Eliminando…' : 'Eliminar pedido'}</Text>
+        </Pressable>
+      </View>
+    </FormSection>
+  ) : null;
+
   return (
     <View style={[styles.container, { backgroundColor: canvas(colors) }]}>
       <Stack.Screen options={{ title: editingOrder ? 'Editar pedido' : 'Nuevo pedido', headerShown: false }} />
@@ -1445,6 +1488,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                     )}
                     <FormField label="Siguiente acción" value={formData.next_action} onChangeText={v => setFormData(prev => ({ ...prev, next_action: v }))} placeholder="Ej.: confirmar fecha de envío con el fabricante" multiline={formData.next_action.length > 50} />
                   </FormSection>
+                  {orderActions}
                 </View>
                 <View style={[styles.formSide, Platform.OS === 'web' && ({ position: 'sticky', top: 12 } as object)]}>
                   {pedidoSection}
@@ -1540,6 +1584,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                 {documentsSection}
                 {notesSection}
                 {resumenCard}
+                {orderActions}
               </>
             );
           })()}
@@ -2159,6 +2204,10 @@ const styles = StyleSheet.create({
   },
   submitBtnText: { color: StaticColors.white, fontSize: 17, fontWeight: '600' as const, letterSpacing: -0.2,
   },
+  // «Duplicar pedido» y «Eliminar pedido»: uno al lado del otro; en pantallas estrechas, uno debajo del otro
+  orderActionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  orderActionBtn: { flexGrow: 1, flexBasis: 200, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, paddingHorizontal: 18, borderRadius: 999, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'opacity, transform', transitionDuration: '160ms' } as object) : {}) },
+  orderActionText: { fontSize: 16, fontWeight: '600' as const, letterSpacing: -0.2 },
   selectField: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 10, borderWidth: 1.5, paddingHorizontal: 12, marginBottom: 14 },
   selectText: { flex: 1, minWidth: 0, fontSize: 16, letterSpacing: -0.2 },
   formCols: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },

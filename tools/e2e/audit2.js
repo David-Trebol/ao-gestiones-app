@@ -48,7 +48,8 @@ const tag = `${W}-${data}${theme === 'dark' ? '-dark' : ''}`;
   if (data !== 'empty') {
     const id = data === 'big' ? 'b0' : 'o1';
     await p.goto(base + '/order-detail?orderId=' + id, { waitUntil: 'networkidle' }); await w(1800); await shot('08-detalle'); await full('08-detalle'); await measure('detalle');
-    await p.getByTestId('more-actions-btn').click(); await w(600); await shot('08b-mas-acciones'); await p.getByText('Cancelar', { exact: true }).last().click(); await w(300);
+    // barra fija al bajar (20/12/2026: sustituye al menú «…»)
+    await p.mouse.move(200, 400); await p.mouse.wheel(0, 700); await w(800); await shot('08b-barra-fija'); await p.mouse.wheel(0, -700); await w(300);
     await p.goto(base + '/order-form?editOrderId=' + id, { waitUntil: 'networkidle' }); await w(1800); await shot('09-editar'); await full('09-editar'); await measure('editar');
   }
   await p.goto(base + '/order-form', { waitUntil: 'networkidle' }); await w(1800); await shot('10-nuevo');

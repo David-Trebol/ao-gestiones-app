@@ -33,8 +33,8 @@ const check = (name, ok, extra = '') => {
     await p.getByTestId('login-password').fill(PASSWORD);
     await p.getByTestId('login-submit').click(); await wt(3000);
     await p.goto(base + '/order-detail?orderId=o1', { waitUntil: 'networkidle' }); await wt(1800);
-    await p.getByTestId('more-actions-btn').click(); await wt(500);
-    await p.getByText('Eliminar pedido…', { exact: true }).last().click(); await wt(700);
+    await p.getByTestId('edit-order-btn').click(); await wt(2500);
+    await p.getByTestId('delete-order-btn').click(); await wt(700);
     await p.getByTestId('web-alert-btn-Eliminar').click(); await wt(1400);
     await p.screenshot({ path: `${OUT}/${tag}-1-eliminado${dark ? '-oscuro' : ''}.png` });
     const t = p.getByTestId('undo-toast');

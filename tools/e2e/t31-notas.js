@@ -62,9 +62,9 @@ const one = s => String(s).replace(/\s+/g, ' ').trim();
     // 5. Una copia del pedido lleva las mismas notas (decisión del propietario, 17/12/2026)
     await p.goto(base() + '/order-detail?orderId=o1', { waitUntil: 'networkidle' }); await wait(2400);
     const before = mock.db.orders.length;
-    await p.getByTestId('more-actions-btn').click(); await wait(600);
-    await p.getByText('Duplicar pedido…', { exact: true }).last().click(); await wait(900);
-    await p.getByText('Duplicar', { exact: true }).last().click(); await wait(2200);
+    await p.getByTestId('edit-order-btn').click(); await wait(2500);
+    await p.getByTestId('duplicate-order-btn').click(); await wait(900);
+    await p.getByTestId('web-alert-btn-Duplicar').click(); await wait(2200);
     const copy = mock.db.orders.length === before + 1 ? mock.db.orders[mock.db.orders.length - 1] : null;
     check(`[${tag}] la copia del pedido lleva las mismas notas`, !!copy && copy.id !== 'o1' && copy.notes === NOTA && o1().notes === NOTA, copy ? JSON.stringify(copy.notes) : 'sin copia');
 

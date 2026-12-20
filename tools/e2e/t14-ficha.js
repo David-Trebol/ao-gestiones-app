@@ -78,14 +78,15 @@ const inView = loc => loc.evaluate(e => { const r = e.getBoundingClientRect(); r
     const hist = await p.getByTestId('history-card').innerText();
     check(`[${tag}] historial: aún sin cambios y con la fecha de creación`, /Aún no hay cambios guardados/.test(hist) && /Pedido creado el/.test(hist));
 
-    // 3. Menú «…»: editar, duplicar y eliminar (con confirmación)
-    await p.getByTestId('more-actions-btn').click(); await wt(700);
-    const menu = await Promise.all(['Editar pedido', 'Duplicar pedido…', 'Eliminar pedido…'].map(l => p.getByText(l, { exact: true }).last().isVisible()));
-    check(`[${tag}] el menú «…» tiene Editar, Duplicar y Eliminar`, menu.every(Boolean), menu.join(','));
-    await p.getByText('Eliminar pedido…', { exact: true }).last().click(); await wt(800);
+    // 3. Sin menú «…» (20/12/2026): «Editar pedido» arriba; duplicar y eliminar están en el editor (eliminar pide confirmación)
+    check(`[${tag}] la ficha no tiene menú «…»`, (await p.getByTestId('more-actions-btn').count()) === 0);
+    await p.getByTestId('edit-order-btn').click(); await wt(2500);
+    check(`[${tag}] el editor tiene Duplicar y Eliminar`, (await p.getByTestId('duplicate-order-btn').count()) === 1 && (await p.getByTestId('delete-order-btn').count()) === 1);
+    await p.getByTestId('delete-order-btn').click(); await wt(800);
     check(`[${tag}] eliminar pide confirmación`, await p.getByTestId('web-alert').isVisible());
     await p.getByTestId('web-alert-btn-Cancelar').click(); await wt(600);
     check(`[${tag}] al cancelar no se borra`, !!o1());
+    await p.getByTestId('form-cancel').click(); await wt(2000);
 
     // 4. «Editar» de cada bloque abre el editor en esa parte
     await p.getByTestId('edit-block-cliente').click(); await wt(2800);

@@ -23,7 +23,7 @@ const check = (n, ok, x = '') => results.push((ok ? 'OK  ' : 'FAIL') + ' ' + n +
     await ctx.route('wss://**', r => r.abort());
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
     const w = ms => p.waitForTimeout(ms);
-    await p.goto(`http://localhost:${process.env.PORT}`, { waitUntil: 'networkidle' }); await w(1200);
+    await p.goto(process.env.BASE || `http://localhost:${process.env.PORT || 8780}`, { waitUntil: 'networkidle' }); await w(1200);
     await p.getByTestId('login-username').fill('admin@ao-gestiones.test'); await p.getByTestId('login-password').fill(PASSWORD);
     await p.getByTestId('login-submit').click(); await w(2500);
     await p.getByTestId('home-mode-carpetas').click(); await w(1000);

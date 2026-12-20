@@ -25,7 +25,7 @@ expo/
                            EditLockScreen (pantalla de espera si otra persona está editando el pedido)
     charts/                Charts.tsx: columnas por periodo, barras ordenadas, tabla y selector segmentado (vistas normales, sin librería)
     order/                 HistoryList (historial de cambios de la ficha, con «Restaurar»)
-  hooks/                   useOrderHistory (lee order_history y calcula qué cambió en cada versión), useOrderEditLock (bloqueo de edición),
+  hooks/                   useOrderHistory (lee order_history y calcula qué cambió en cada versión), useOrderEditLock (bloqueo de edición), useOrderActions (duplicar y eliminar un pedido, con «Deshacer»; lo usa el editor),
                            useDeletedOrders (papelera), useJumpTarget (llegar desde el Buscador: resaltar y enseñar un elemento)
   contexts/                AuthContext (sesión, perfil, usuarios), DataContext (todas las lecturas y escrituras), ThemeContext
   constants/               colors.ts (paleta claro/oscuro), theme.ts (tipos, radios, sombras), animation.ts, navigation.ts

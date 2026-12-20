@@ -67,7 +67,7 @@ export function fx(...names: ('lift' | 'hl' | 'tint')[]): object {
   return { dataSet: Object.fromEntries(names.map(n => [n, '1'])) };
 }
 
-function reducedMotion(): boolean {
+export function reducedMotion(): boolean {
   return Platform.OS === 'web' && typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 

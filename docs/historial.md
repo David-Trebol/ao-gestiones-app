@@ -195,6 +195,13 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
 - Regla (`sortByReferenceDesc` en `utils/references.ts`): manda el número de la referencia propia (ESP-633, también si se escribió «633»); los pedidos sin número propio van detrás, por su referencia automática (ESP-2026-005, -003…) de mayor a menor; si dos números coinciden, primero el creado más tarde. Antes salían por fecha de creación, el más antiguo arriba.
 - La lista general de Pedidos (vista «Lista») no cambia: sigue el menú «Ordenar», que por defecto pone los más recientes arriba.
 
+## 20/12/2026 · Ficha: «Editar» arriba y barra fija; duplicar y eliminar, en el editor
+
+- Pidió subir «Editar pedido» arriba, donde estaban los tres puntos; que al bajar se quede arriba, con animación, junto con la referencia y el nombre, «que entre todo»; y pasar duplicar y borrar al editor, para que los tres puntos no se vean.
+- Hecho así: en la ficha, arriba, «‹ Pedidos» a la izquierda y «Editar pedido» a la derecha (en móviles estrechos, «Editar»); ya no está junto al total. Al bajar aparece una barra de vidrio fija con volver, la referencia, el cliente debajo y «Editar»; entra deslizándose desde arriba y, con «reducir movimiento», solo aparece. En 320 px el nombre del cliente se corta con «…» si no cabe; la referencia se ve entera.
+- «Duplicar pedido» y «Eliminar pedido» van al final del editor, en el bloque «Duplicar o eliminar» (solo al editar un pedido que ya existe, no en uno nuevo). Mismos avisos de antes, mismo «Deshacer» y misma Papelera. Al eliminar se vuelve a la lista de Pedidos. Si hay cambios sin guardar, el aviso lo dice: al duplicar, la copia sale del pedido tal como está guardado; al eliminar, esos cambios se pierden.
+- Revisado con Codex. «Eliminar» sigue ahora la regla del bloqueo de edición (la suya: «si uno edita, el otro no puede»), igual que «Guardar»: si otra persona tiene el pedido abierto para editarlo, avisa de quién es y no lo borra. Mientras duplica o elimina, el botón dice «Duplicando…» o «Eliminando…» y no se puede pulsar otra vez (antes, dos toques seguidos podían crear dos copias).
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |

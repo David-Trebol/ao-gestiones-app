@@ -64,9 +64,9 @@ const one = s => String(s).replace(/\s*\n\s*/g, ' | ');
 
     // 4. Papelera: un pedido borrado se recupera tal y como estaba
     await p.goto(base + '/order-detail?orderId=o3', { waitUntil: 'networkidle' }); await wt(2000);
-    await p.getByTestId('more-actions-btn').click(); await wt(600);
-    await p.getByText('Eliminar pedido…', { exact: true }).last().click(); await wt(800);
-    await p.getByText('Eliminar', { exact: true }).last().click(); await wt(2200);
+    await p.getByTestId('edit-order-btn').click(); await wt(2500);
+    await p.getByTestId('delete-order-btn').click(); await wt(800);
+    await p.getByTestId('web-alert-btn-Eliminar').click(); await wt(2200);
     check(`[${tag}] pedido borrado`, !o('o3'));
     await p.goto(base + '/settings', { waitUntil: 'networkidle' }); await wt(2200);
     const trashRow = await p.getByTestId('trash-btn').innerText().catch(() => '');

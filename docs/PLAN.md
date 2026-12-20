@@ -210,6 +210,7 @@ Cambia la colocación, los tamaños, la letra y los colores; los textos, los dat
 - [x] 2. Visto bueno de la maqueta («Sí, empieza», 18/12/2026).
 - [x] 3a. Base y lista: letra, colores y fondo nuevos en toda la app; navegación (barra de pestañas, carril de tableta y barra lateral), píldoras de estado y la lista de pedidos (resumen, incidencias, atención, filtros, tarjetas, tabla y carpetas por año y referencia) como en la maqueta. Skill `estilo-vidrio-ao` actualizada. Las demás pantallas solo cambian de color.
 - [x] 3b. Ficha del pedido como en la maqueta: cabecera sin tarjeta (cliente grande, y el total a la derecha en ordenador o en su tarjeta en el móvil), cifras clave con icono gris, «Editar» como enlace azul, bloques en el orden de la maqueta, «Lo que nos cuesta y lo que ganamos» y «Lo que paga el cliente» en dos tarjetas, trámites del fabricante como etiquetas de color e historial en recuadros. Revisado con Codex (19/12/2026).
+- [x] Ficha, cambio pedido el 20/12/2026: «Editar pedido» arriba a la derecha en lugar del menú «…»; al bajar, barra fija con volver, referencia, cliente y «Editar» (entra deslizándose); «Duplicar» y «Eliminar» pasan al final del editor (mismos avisos y mismo «Deshacer»).
 - [ ] 3c. Formulario/editor.
 - [ ] 3d. Resto (Referencias, Fabricantes, Gráficos, Ajustes, Buscador, entrada); quitar los cuadros naranjas que quedan (iconos de la ficha y grupos del Buscador).
 

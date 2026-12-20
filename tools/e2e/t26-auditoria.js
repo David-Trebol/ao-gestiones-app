@@ -44,7 +44,7 @@ const check = (name, ok, extra = '') => {
     let sawMissing = false;
     for (let i = 0; i < 20; i++) { if (await p.getByText('Pedido no encontrado').count()) sawMissing = true; await wt(150); }
     check(`[${tag}] ficha por enlace: no dice «no encontrado» mientras carga`, !sawMissing);
-    check(`[${tag}] … y muestra el pedido`, (await p.getByTestId('more-actions-btn').count()) > 0);
+    check(`[${tag}] … y muestra el pedido`, (await p.getByTestId('edit-order-btn').count()) > 0);
     await p.goto(base + '/order-detail?orderId=no-existe', { waitUntil: 'networkidle' }); await wt(2000);
     check(`[${tag}] ficha de un pedido que no existe: lo dice y explica la papelera`,
       (await p.getByText('Pedido no encontrado').count()) > 0 && (await p.getByText(/Papelera de pedidos/).count()) > 0);
@@ -66,8 +66,8 @@ const check = (name, ok, extra = '') => {
 
     // 4. Eliminar explica que va a la papelera; Escape cierra el aviso sin borrar
     await p.goto(base + '/order-detail?orderId=o1', { waitUntil: 'networkidle' }); await wt(2000);
-    await p.getByTestId('more-actions-btn').click(); await wt(600);
-    await p.getByText('Eliminar pedido…', { exact: true }).last().click(); await wt(800);
+    await p.getByTestId('edit-order-btn').click(); await wt(2500);
+    await p.getByTestId('delete-order-btn').click(); await wt(800);
     const del = await alertText();
     check(`[${tag}] eliminar explica que va a la papelera`, /papelera/i.test(del) && !/permanente/i.test(del), del.slice(0, 140));
     await p.keyboard.press('Escape'); await wt(700);
