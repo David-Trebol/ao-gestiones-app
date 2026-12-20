@@ -189,6 +189,12 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
 - Archivos: lo generado en `tools/out` (capturas, registros, compilaciones viejas, PDF de prueba y scripts sueltos; 592 MB) y la copia vieja `CLAUDE.md.bak-tokens` van a la Papelera de macOS, en la carpeta «AO Gestiones · archivos sin uso (19-12-2026)»: no se borran del todo. Se quedan el informe privado de la auditoría (en `tools/out/`, fuera de git) y la maqueta (`tools/out/maqueta`), que sirve para los pasos que quedan del rediseño.
 - 20/12/2026, con su «Sí, bórralo todo»: también a la Papelera las capturas que dejaron las pruebas de ese día y dos scripts de accesibilidad que otra sesión no llegó a guardar, y borradas las 19 ramas viejas, todas ya incluidas en `main` (aquí y en GitHub). Solo queda la rama `main`.
 
+## 20/12/2026 · Orden de los pedidos dentro de cada referencia
+
+- Pidió que, dentro de cada referencia (carpeta ESP 2026, WALZ 2026…), los pedidos salgan por su referencia con la más alta arriba, «lo que concluye que el último añadido sale primero, así con todos». Ante la duda de su ejemplo, eligió «La más alta arriba»: ESP-634 encima de ESP-633.
+- Regla (`sortByReferenceDesc` en `utils/references.ts`): manda el número de la referencia propia (ESP-633, también si se escribió «633»); los pedidos sin número propio van detrás, por su referencia automática (ESP-2026-005, -003…) de mayor a menor; si dos números coinciden, primero el creado más tarde. Antes salían por fecha de creación, el más antiguo arriba.
+- La lista general de Pedidos (vista «Lista») no cambia: sigue el menú «Ordenar», que por defecto pone los más recientes arriba.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |

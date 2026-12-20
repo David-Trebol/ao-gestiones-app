@@ -28,6 +28,7 @@ import * as Haptics from 'expo-haptics';
 import OrdersDashboard, { OrderCards, OrderTable } from '@/components/home/OrdersDashboard';
 import { CompactTitleBar, PageHeader, PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
+import { sortByReferenceDesc } from '@/utils/references';
 import { plural } from '@/utils/text';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
 
@@ -403,7 +404,7 @@ export default function HomeScreen() {
 
   const renderOrdersView = () => {
     if (selectedYear === null || selectedManufacturer === null) return null;
-    const filteredOrders = getOrdersByManufacturerAndYear(selectedManufacturer.id, selectedYear);
+    const filteredOrders = sortByReferenceDesc(getOrdersByManufacturerAndYear(selectedManufacturer.id, selectedYear));
 
     if (filteredOrders.length === 0) {
       return (

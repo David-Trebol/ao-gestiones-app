@@ -44,6 +44,25 @@ export function nextManualRef(orders: Pick<Order, 'id' | 'manufacturer_code' | '
   return max ? { number: max + 1, last: `${code.toUpperCase()}-${max}` } : null;
 }
 
+/**
+ * Orden dentro de una referencia (carpeta CÓDIGO · año): la referencia propia más alta arriba (ESP-634 antes
+ * que ESP-633), así el último añadido sale primero. Los pedidos sin número propio van detrás, por su referencia
+ * automática (CÓDIGO-AÑO-NNN) de mayor a menor. Si el número coincide, primero el creado más tarde.
+ */
+export function sortByReferenceDesc<T extends Pick<Order, 'reference_number' | 'custom_reference' | 'manufacturer_code' | 'created_at'>>(list: T[]): T[] {
+  const autoNumber = (ref: string) => {
+    const m = (ref || '').match(/(\d+)\s*$/);
+    return m ? parseInt(m[1], 10) : -1;
+  };
+  return list
+    .map(o => ({ o, manual: manualRefNumber(o.custom_reference, o.manufacturer_code || ''), auto: autoNumber(o.reference_number), t: Date.parse(o.created_at) || 0 }))
+    .sort((a, b) =>
+      (a.manual === null ? 1 : 0) - (b.manual === null ? 1 : 0) ||
+      (a.manual !== null && b.manual !== null ? b.manual - a.manual : b.auto - a.auto) ||
+      b.t - a.t)
+    .map(k => k.o);
+}
+
 /** Referencia principal que se enseña: la propia (ESP-620) o, si no hay, la automática. */
 export function orderRef(o: Pick<Order, 'reference_number' | 'custom_reference' | 'manufacturer_code'>): { ref: string; manual: boolean } {
   const c = (o.custom_reference || '').trim();
