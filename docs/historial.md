@@ -213,6 +213,14 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
      - Revisado también por Codex (solo lectura); corregido lo que encontró: «‹ Buscador» lleva siempre al Buscador aunque luego se pase por otra pestaña; lo abierto desde el Buscador recién cargado tiene Pedidos debajo; una dirección de un año que no existe o de una referencia que no está en ese año dice «Carpeta no encontrada» (sin «Nuevo»); si algo no carga, aviso con «Reintentar» en vez de una carpeta vacía; al volver de un pedido, la carpeta sigue en la misma posición (Chrome la mandaba al final).
      - Detalle técnico: cada cambio de pestaña es ahora un paso del historial (`backBehavior="fullHistory"`); sin eso, abrir un pedido desde el Buscador borraba el paso del Buscador y «atrás» no volvía a él. Prueba nueva: `tools/e2e/t38-explorador.js`.
 
+## 20/12/2026 · Rediseño del editor del pedido (paso 3c)
+
+- Aprobó seguir («Si, sigue»). Solo cambia el aspecto: mismos textos, campos, botones, avisos e importes.
+- Cada apartado (Pedido, Cliente, Productos, Envío, Seguimiento, Documentos y condiciones, Notas, Archivos, Duplicar o eliminar) es una tarjeta como los bloques de la ficha: título dentro (20/700), el número en gris al lado («Productos 2», antes «Productos · 2»), la explicación debajo y a lo ancho (antes se estrujaba junto a «Añadir gasto») y los botones a la derecha del título, o debajo si no caben. Fuera los cuadros azules de icono. En el móvil se siguen plegando igual.
+- «Resumen» con la misma cabecera, sin el cuadro azul del euro; la fila del total, sobre gris en vez de azul.
+- En los productos del móvil, las etiquetas largas («Precio venta unit. (sin IVA)») partían en dos líneas y descolocaban las casillas: ahora las casillas de cada fila quedan a la misma altura, y un aviso bajo una casilla (por ejemplo el del email) no mueve a la de al lado.
+- Icono del fabricante, prefijo de la referencia («ACM-») y los iconos de «Revisa los cambios» y del aviso de pedido abierto por otra persona, en gris; el botón «Añadir» de fabricante nuevo, en el azul de los botones. Los colores de los estados y de los trámites del fabricante (Pedido, Recibido, Pagado) se quedan: son estados, no adorno.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |

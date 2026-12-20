@@ -35,8 +35,8 @@ export default function EditLockScreen({ lock, onRetry }: { lock: EditLock; onRe
       <Stack.Screen options={{ title: 'Editar pedido', headerShown: false }} />
       {lock.status === 'taken' ? (
         <View style={[styles.card, { backgroundColor: colors.surface }, cardShadow(isDark)]} accessibilityLiveRegion="polite" testID="edit-locked">
-          <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
-            <Lock size={22} color={colors.primary} />
+          <View style={[styles.icon, { backgroundColor: colors.fill }]}>
+            <Lock size={22} color={colors.text} />
           </View>
           <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
             {lock.holder} está editando este pedido

@@ -15,7 +15,6 @@ import {
   SUPPLIER_EVENT_TINT,
   SUPPLIER_PENDING_TINT,
   SUPPLIER_STEPS,
-  SUPPLIER_TINT,
   dmy,
   isPaymentPending,
   sortedLog,
@@ -171,8 +170,8 @@ export default function ItemTrackingEditor({ item, index, onChange, wide }: Prop
             accessibilityLabel="Nombre del fabricante nuevo"
             testID={`edit-item-newsupplier-input-${index}`}
           />
-          <Pressable style={[s.smallBtn, { backgroundColor: SUPPLIER_TINT, opacity: busy ? 0.6 : 1 }]} onPress={() => void createSupplier()} disabled={busy} accessibilityRole="button" testID={`edit-item-newsupplier-save-${index}`}>
-            <Text style={[s.smallBtnText, { color: '#FFFFFF' }]}>Añadir</Text>
+          <Pressable style={[s.smallBtn, { backgroundColor: colors.primaryFill, opacity: busy ? 0.6 : 1 }]} onPress={() => void createSupplier()} disabled={busy} accessibilityRole="button" testID={`edit-item-newsupplier-save-${index}`}>
+            <Text style={[s.smallBtnText, { color: colors.onPrimary }]}>Añadir</Text>
           </Pressable>
           <Pressable style={[s.smallBtn, { backgroundColor: colors.fill }]} onPress={() => setNewName(null)} accessibilityRole="button">
             <Text style={[s.smallBtnText, { color: colors.text }]}>Cancelar</Text>
@@ -181,13 +180,14 @@ export default function ItemTrackingEditor({ item, index, onChange, wide }: Prop
       ) : (
         <Pressable
           onPress={() => setSheet(true)}
-          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.select, { borderColor: hovered ? SUPPLIER_TINT : colors.border }]}
+          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.select, { borderColor: hovered ? colors.textTertiary : colors.border }]}
           accessibilityRole="button"
           accessibilityLabel={item.supplier_name ? `Fabricante: ${item.supplier_name}. Cambiar` : 'Elegir fabricante'}
           testID={`edit-item-supplier-${index}`}
         >
-          <View style={[s.selIcon, { backgroundColor: item.supplier_name ? SUPPLIER_TINT : colors.border }]}>
-            <Factory size={14} color="#FFFFFF" />
+          {/* icono gris, como en la ficha (rediseño): el color queda para los estados y los botones */}
+          <View style={[s.selIcon, { backgroundColor: colors.surface }]}>
+            <Factory size={15} color={item.supplier_name ? colors.text : colors.textSecondary} />
           </View>
           <Text style={[s.selText, { color: item.supplier_name ? colors.text : colors.textSecondary }]} numberOfLines={1}>
             {item.supplier_name || 'Sin fabricante · elegir'}

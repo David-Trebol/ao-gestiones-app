@@ -40,8 +40,8 @@ export default function ManualRefField({ code, year, value, onChange, suggestion
       {!!label && <Text style={[st.label, { color: colors.textSecondary }]}>{label}</Text>}
       <View style={[st.box, { backgroundColor: colors.fill, borderColor: duplicateOf ? colors.error : focused ? colors.primary : 'transparent' }]}>
         {!!prefix && (
-          <View style={[st.prefix, { backgroundColor: colors.primarySoft }]}>
-            <Text style={[st.prefixText, { color: colors.primaryOnTint }]} testID={`${testID}-prefix`}>{prefix}</Text>
+          <View style={[st.prefix, { backgroundColor: colors.surface }]}>
+            <Text style={[st.prefixText, { color: colors.textSecondary }]} testID={`${testID}-prefix`}>{prefix}</Text>
           </View>
         )}
         <TextInput

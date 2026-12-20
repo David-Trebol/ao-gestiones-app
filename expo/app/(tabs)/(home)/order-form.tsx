@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, useId } from 'react';
 import { NATIVE_DRIVER } from '@/constants/animation';
 import {
   View,
@@ -13,15 +13,17 @@ import {
   ActivityIndicator,
   Animated,
   useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter, Stack } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Building2, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, ClipboardList, Copy, Euro, Eye, FileText, History, Layers, Lock, Package, Paperclip, Plus, StickyNote, Trash2, ScanLine, Truck, X } from '@/components/icons';
+import { Check, ChevronDown, ChevronRight, ChevronUp, Copy, Eye, History, Lock, Plus, Trash2, ScanLine, Truck, X } from '@/components/icons';
 import { useOrderActions } from '@/hooks/useOrderActions';
 import SelectSheet from '@/components/SelectSheet';
 import { LightColors as StaticColors } from '@/constants/colors';
 import { PAGE_MAX, usePageLayout } from '@/components/Page';
-import { canvas, cardShadow, glass, webInputReset } from '@/constants/theme';
+import { canvas, glass, panel, webInputReset } from '@/constants/theme';
 import { useTheme } from '@/contexts/ThemeContext';
 import { OrderConflictError, useData } from '@/contexts/DataContext';
 import { useOrderEditLock, type EditLock } from '@/hooks/useOrderEditLock';
@@ -57,6 +59,50 @@ import type { ParsedDoc, ReadResult } from '@/utils/docread/types';
 
 /** Parte del editor a la que se llega desde un «Editar» de la ficha (se abre, se enseña y se resalta un momento) */
 const SectionFocus = createContext<string | null>(null);
+
+/** Separación entre la etiqueta y su casilla (`formFieldStyles.label`) */
+const LABEL_GAP = 6;
+type LabelCell = { y: number; h: number };
+const LabelAlign = createContext<{ minFor: (id: string) => number; report: (id: string, cell: LabelCell | null) => void } | null>(null);
+
+/**
+ * Rejilla de casillas: en cada fila, todas las etiquetas ocupan lo que la más alta, así las casillas quedan a la misma
+ * altura aunque una etiqueta parta en dos líneas. Los avisos que salen bajo una casilla no mueven a las de al lado.
+ */
+function FieldGrid({ style, children }: { style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
+  const [cells, setCells] = useState<Record<string, LabelCell>>({});
+  const report = useCallback((id: string, cell: LabelCell | null) => {
+    setCells((prev) => {
+      const old = prev[id];
+      if (!cell) {
+        if (!old) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      }
+      if (old && Math.abs(old.y - cell.y) < 1 && Math.abs(old.h - cell.h) < 1) return prev;
+      return { ...prev, [id]: cell };
+    });
+  }, []);
+  const value = useMemo(
+    () => ({
+      report,
+      minFor: (id: string) => {
+        const me = cells[id];
+        if (!me) return 0;
+        let max = 0;
+        for (const c of Object.values(cells)) if (Math.abs(c.y - me.y) < 2) max = Math.max(max, c.h);
+        return max;
+      },
+    }),
+    [cells, report],
+  );
+  return (
+    <LabelAlign.Provider value={value}>
+      <View style={style}>{children}</View>
+    </LabelAlign.Provider>
+  );
+}
 
 const emptyCustomer: Customer = {
   nombre_empresa: '',
@@ -829,16 +875,15 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
       anchor="documentos"
       title="Documentos y condiciones"
       subtitle="Opcional"
-      icon={FileText}
       collapsible
       startOpen={docsHaveData}
       summary={docsSummary}
     >
       <FormField label="Oferta / proforma" value={formData.customer.oferta_proforma} onChangeText={(v) => updateCustomer('oferta_proforma', v)} />
-      <View style={styles.fieldRow}>
+      <FieldGrid style={styles.fieldRow}>
         <FormField label="Nº factura" value={formData.customer.numero_factura} onChangeText={(v) => updateCustomer('numero_factura', v)} half />
         <FormField label="Nº recibo / albarán" value={formData.customer.numero_recibo} onChangeText={(v) => updateCustomer('numero_recibo', v)} half />
-      </View>
+      </FieldGrid>
       <FormField label="Condiciones de entrega" value={formData.customer.condiciones_entrega} onChangeText={(v) => updateCustomer('condiciones_entrega', v)} multiline placeholder="Ej.: 3-4 semanas, portes pagados" />
       <FormField label="Condiciones de pago" value={formData.customer.condiciones_pago} onChangeText={(v) => updateCustomer('condiciones_pago', v)} multiline placeholder="Ej.: transferencia a 30 días" />
     </FormSection>
@@ -846,7 +891,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
 
   // Notas: texto libre del pedido; el Buscador también busca aquí (p. ej. la referencia de otro pedido relacionado)
   const notesSection = (
-    <FormSection anchor="notas" title="Notas" subtitle="Opcional · lo que haga falta saber del pedido. El Buscador también busca aquí: si apuntas la referencia de otro pedido, al buscarla salen los dos." icon={StickyNote}>
+    <FormSection anchor="notas" title="Notas" subtitle="Opcional · lo que haga falta saber del pedido. El Buscador también busca aquí: si apuntas la referencia de otro pedido, al buscarla salen los dos.">
       <FormField label="Notas del pedido" value={formData.notes ?? ''} onChangeText={v => setFormData(prev => ({ ...prev, notes: v }))} placeholder="Ej.: se sirve junto con el pedido ESP-2026-0012" multiline lines={5} testID="notes-input" />
     </FormSection>
   );
@@ -867,9 +912,9 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
   const filesSection = (
     <FormSection
       anchor="archivos"
-      title={fileEntries.length ? `Archivos del pedido · ${fileEntries.length}` : 'Archivos del pedido'}
+      title="Archivos del pedido"
+      count={fileEntries.length || undefined}
       subtitle="Oferta, proforma, factura o albarán. Se guardan con el pedido al pulsar «Guardar»."
-      icon={Paperclip}
       action={
         canSplit && panelHidden && fileEntries.length > 0 ? (
           <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.addBtn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft }]} onPress={() => setPanelHidden(false)} accessibilityRole="button" testID="files-panel-show">
@@ -907,7 +952,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
 
   // Duplicar y eliminar, al final del editor (20/12/2026: la ficha ya no tiene el menú «…»). Solo en un pedido que ya existe.
   const orderActions = editingOrder ? (
-    <FormSection title="Duplicar o eliminar" subtitle="«Duplicar» crea una copia como pedido pendiente. «Eliminar» lo manda a la papelera: se recupera desde Ajustes › Papelera de pedidos." icon={Layers}>
+    <FormSection title="Duplicar o eliminar" subtitle="«Duplicar» crea una copia como pedido pendiente. «Eliminar» lo manda a la papelera: se recupera desde Ajustes › Papelera de pedidos.">
       <View style={styles.orderActionsRow} testID="order-actions">
         <Pressable
           onPress={() => duplicateThis(editingOrder, { unsaved: dirty })}
@@ -1093,7 +1138,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
           {(() => {
             // ---------- Pedido: fabricante, año, ref. manual y estado
             const pedidoSection = (
-              <FormSection anchor="pedido" title="Pedido" subtitle="Referencia, año y estado" icon={ClipboardList}>
+              <FormSection anchor="pedido" title="Pedido" subtitle="Referencia, año y estado">
                 <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
                   Referencia de pedido <Text style={{ color: colors.error }}>*</Text>
                 </Text>
@@ -1144,7 +1189,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
 
             // ---------- Cliente, en el mismo orden que la hoja de Excel del propietario
             const clienteSection = (
-              <FormSection anchor="cliente" title="Cliente" subtitle="Escribe el nombre para reutilizar un cliente de pedidos anteriores" icon={Building2}>
+              <FormSection anchor="cliente" title="Cliente" subtitle="Escribe el nombre para reutilizar un cliente de pedidos anteriores">
                 <View style={{ zIndex: 10 }}>
                   <FormField
                     label="Empresa"
@@ -1179,7 +1224,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                   )}
                 </View>
                 {!!autofillNote && <Text style={[styles.note, { color: colors.success, backgroundColor: colors.successBg }]}>{autofillNote}</Text>}
-                <View style={styles.fieldGrid}>
+                <FieldGrid style={styles.fieldGrid}>
                   <FormField label="Contacto" value={formData.customer.contacto} onChangeText={(v) => updateCustomer('contacto', v)} grid autoComplete="name" />
                   <FormField label="Departamento" value={formData.customer.departamento} onChangeText={(v) => updateCustomer('departamento', v)} grid />
                   <FormField label="Nº pedido del cliente" value={formData.customer.numero_referencia_pedido} onChangeText={(v) => updateCustomer('numero_referencia_pedido', v)} grid />
@@ -1192,7 +1237,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                   <FormField label="Teléfono" value={formData.customer.telefono_1} onChangeText={(v) => updateCustomer('telefono_1', v)} keyboardType="phone-pad" autoComplete="tel" grid />
                   <FormField label="Teléfono 2" value={formData.customer.telefono_2} onChangeText={(v) => updateCustomer('telefono_2', v)} keyboardType="phone-pad" grid />
                   <FormField label="Email" value={formData.customer.email} onChangeText={(v) => updateCustomer('email', v.trim())} keyboardType="email-address" autoCapitalize="none" autoComplete="email" hint={warnings.email} grid />
-                </View>
+                </FieldGrid>
                 {/* Dirección de entrega: solo si es distinta de la de facturación */}
                 <Pressable
                   onPress={toggleDelivery}
@@ -1217,7 +1262,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                       <Truck size={16} color={colors.textSecondary} />
                       <Text style={[styles.checkTitle, { color: colors.text }]}>Dirección de entrega</Text>
                     </View>
-                    <View style={styles.fieldGrid}>
+                    <FieldGrid style={styles.fieldGrid}>
                       <FormField label="Empresa o destinatario" value={formData.customer.entrega_nombre ?? ''} onChangeText={(v) => updateCustomer('entrega_nombre', v)} placeholder={formData.customer.nombre_empresa || 'Quién recibe'} grid testID="delivery-name" />
                       <FormField label="Persona que recibe" value={formData.customer.entrega_contacto ?? ''} onChangeText={(v) => updateCustomer('entrega_contacto', v)} grid />
                       <FormField label="Teléfono de entrega" value={formData.customer.entrega_telefono ?? ''} onChangeText={(v) => updateCustomer('entrega_telefono', v)} keyboardType="phone-pad" grid />
@@ -1226,7 +1271,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                       <FormField label="Código postal" value={formData.customer.entrega_codigo_postal ?? ''} onChangeText={(v) => updateCustomer('entrega_codigo_postal', v)} keyboardType="number-pad" grid />
                       <FormField label="Provincia" value={formData.customer.entrega_provincia ?? ''} onChangeText={(v) => updateCustomer('entrega_provincia', v)} grid />
                       <FormField label="País" value={formData.customer.entrega_pais ?? ''} onChangeText={(v) => updateCustomer('entrega_pais', v)} grid />
-                    </View>
+                    </FieldGrid>
                   </View>
                 )}
               </FormSection>
@@ -1236,9 +1281,9 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
             const productosSection = (
               <FormSection
                 anchor="productos"
-                title={`Productos · ${formData.items.length}`}
+                title="Productos"
+                count={formData.items.length}
                 subtitle="Pon el precio de venta unitario o el importe de la línea. Si rellenas los dos, se usa el importe de la línea."
-                icon={Package}
                 flush={productTable}
                 action={
                   <View style={styles.actionsRow}>
@@ -1329,14 +1374,14 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                             )}
                           </View>
                           <FormField label="Producto" required value={item.product_name} onChangeText={(v) => updateItem(index, 'product_name', v)} testID={`product-name-${index}`} error={err(`item_name_${index}`)} multiline={item.product_name.length > 60} />
-                          <View style={styles.fieldGrid}>
+                          <FieldGrid style={styles.fieldGrid}>
                             <NumberFormField label="Cantidad" required value={item.quantity} onChangeValue={(n) => updateItem(index, 'quantity', n)} integer emptyValue={1} grid error={err(`item_qty_${index}`)} />
                             <NumberFormField label="Precio venta unit. (sin IVA)" value={item.tpv_unitario} onChangeValue={(n) => updateItem(index, 'tpv_unitario', n)} grid />
                             <NumberFormField label="Importe línea antes de dto." value={item.total_sin_iva} onChangeValue={(n) => updateItem(index, 'total_sin_iva', n)} grid />
                             <NumberFormField label="Descuento %" value={item.descuento_porcentaje} onChangeValue={(n) => updateItem(index, 'descuento_porcentaje', Math.min(100, Math.max(0, n)))} grid />
                             <NumberFormField label="IVA %" value={item.vat_percentage} onChangeValue={(n) => updateItem(index, 'vat_percentage', n)} grid />
                             <NumberFormField label="Coste unitario (fabricante)" value={item.costo_unitario} onChangeValue={(n) => updateItem(index, 'costo_unitario', n)} grid />
-                          </View>
+                          </FieldGrid>
                           <View style={[styles.calcRow, { borderTopColor: colors.divider }]} accessibilityLabel={`Calculado: ${formatCurrency(calc.valor_sin_iva)} sin IVA`}>
                             <Text style={[styles.calcTag, { color: colors.textSecondary, backgroundColor: colors.fill }]}>Calculado</Text>
                             <Text style={[styles.calcText, { color: colors.textSecondary }]}>Neto sin IVA <Text style={{ color: colors.text, fontWeight: '600' }}>{formatCurrency(calc.valor_sin_iva)}</Text></Text>
@@ -1358,11 +1403,8 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
 
             // ---------- Resumen: total y guardar (en ordenador, fijo a la derecha mientras te desplazas)
             const resumenCard = (
-              <View style={[styles.totalsCard, { backgroundColor: colors.surface }, cardShadow(isDark)]}>
+              <View style={[styles.totalsCard, panel(colors, isDark)]}>
                 <View style={styles.totalsHead}>
-                  <View style={[formFieldStyles.sectionIcon, { backgroundColor: colors.primaryFill }]}>
-                    <Euro size={16} color={colors.onPrimary} strokeWidth={2.3} />
-                  </View>
                   <Text style={[formFieldStyles.sectionTitle, { color: colors.text, flex: 1 }]} accessibilityRole="header">Resumen</Text>
                   <Text style={[styles.calcTag, { color: colors.textSecondary, backgroundColor: colors.fill }]}>Calculado</Text>
                 </View>
@@ -1382,7 +1424,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                   <Text style={[styles.totalsLabel, { color: colors.textSecondary }]}>Envío extra</Text>
                   <Text style={[styles.totalsValue, { color: colors.text }]}>{formatCurrency(formData.shipping_cost)}</Text>
                 </View>
-                <View style={[styles.grandRow, { backgroundColor: colors.primarySoft }]}>
+                <View style={[styles.grandRow, { backgroundColor: colors.fill }]}>
                   <Text style={[styles.grandTotalLabel, { color: colors.text }]}>Total</Text>
                   <Text style={[styles.grandTotalValue, { color: colors.text }]}>{formatCurrency(totals.grandTotal)}</Text>
                 </View>
@@ -1411,7 +1453,6 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                   <FormSection
                     anchor="envio"
                     title="Envío"
-                    icon={Truck}
                     subtitle="«Gastos de envío» son líneas de portes con su IVA. «Envío extra» es un importe fijo que se suma tal cual al total, sin añadirle IVA."
                     action={
                       <Pressable style={[styles.addBtn, { backgroundColor: colors.primarySoft }]} onPress={addShippingItem} accessibilityRole="button" accessibilityLabel="Añadir gasto de envío">
@@ -1432,11 +1473,11 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                             </Pressable>
                           </View>
                           <FormField label="Descripción" value={sh.description} onChangeText={(v) => updateShippingItem(index, 'description', v)} placeholder="Ej.: Transporte urgente" />
-                          <View style={styles.fieldGrid}>
+                          <FieldGrid style={styles.fieldGrid}>
                             <NumberFormField label="Cantidad" value={sh.quantity} onChangeValue={(n) => updateShippingItem(index, 'quantity', n)} integer emptyValue={1} grid />
                             <NumberFormField label="Coste unit. (sin IVA)" value={sh.costo_unitario} onChangeValue={(n) => updateShippingItem(index, 'costo_unitario', n)} grid />
                             <NumberFormField label="IVA %" value={sh.vat_percentage} onChangeValue={(n) => updateShippingItem(index, 'vat_percentage', n)} grid />
-                          </View>
+                          </FieldGrid>
                           <View style={[styles.calcRow, { borderTopColor: colors.divider }]}>
                             <Text style={[styles.calcTag, { color: colors.textSecondary, backgroundColor: colors.fill }]}>Calculado</Text>
                             <Text style={[styles.calcText, { color: colors.textSecondary }]}>Con IVA <Text style={{ color: colors.text, fontWeight: '600' }}>{formatCurrency(st.valor_con_iva)}</Text></Text>
@@ -1452,7 +1493,6 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                   <FormSection
                     anchor="seguimiento"
                     title="Seguimiento"
-                    icon={CalendarClock}
                     subtitle="Opcional · sirve para avisar de pedidos retrasados en el inicio"
                     collapsible
                     startOpen={followList.length > 0}
@@ -1504,7 +1544,6 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                 <FormSection
                   anchor="envio"
                   title="Envío"
-                  icon={Truck}
                   subtitle="«Gastos de envío» son líneas de portes con su IVA. «Envío extra» es un importe fijo que se suma tal cual al total, sin añadirle IVA."
                   action={
                     <Pressable style={[styles.addBtn, { backgroundColor: colors.primarySoft }]} onPress={addShippingItem} accessibilityRole="button" accessibilityLabel="Añadir gasto de envío">
@@ -1525,11 +1564,11 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                           </Pressable>
                         </View>
                         <FormField label="Descripción" value={sh.description} onChangeText={(v) => updateShippingItem(index, 'description', v)} placeholder="Ej.: Transporte urgente" />
-                        <View style={styles.fieldGrid}>
+                        <FieldGrid style={styles.fieldGrid}>
                           <NumberFormField label="Cantidad" value={sh.quantity} onChangeValue={(n) => updateShippingItem(index, 'quantity', n)} integer emptyValue={1} grid />
                           <NumberFormField label="Coste unit. (sin IVA)" value={sh.costo_unitario} onChangeValue={(n) => updateShippingItem(index, 'costo_unitario', n)} grid />
                           <NumberFormField label="IVA %" value={sh.vat_percentage} onChangeValue={(n) => updateShippingItem(index, 'vat_percentage', n)} grid />
-                        </View>
+                        </FieldGrid>
                         <View style={[styles.calcRow, { borderTopColor: colors.divider }]}>
                           <Text style={[styles.calcTag, { color: colors.textSecondary, backgroundColor: colors.fill }]}>Calculado</Text>
                           <Text style={[styles.calcText, { color: colors.textSecondary }]}>Con IVA <Text style={{ color: colors.text, fontWeight: '600' }}>{formatCurrency(st.valor_con_iva)}</Text></Text>
@@ -1545,7 +1584,6 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                 <FormSection
                   anchor="seguimiento"
                   title="Seguimiento"
-                  icon={CalendarClock}
                   subtitle="Opcional · sirve para avisar de pedidos retrasados en el inicio"
                   collapsible
                   startOpen={followList.length > 0}
@@ -1684,13 +1722,47 @@ function FormField({ label, value, onChangeText, placeholder, keyboardType, mult
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   const borderColor = error ? colors.error : focused ? colors.primary : 'transparent';
+  // dentro de una rejilla (FieldGrid): la etiqueta ocupa lo que la más alta de su fila
+  const labelGrid = useContext(LabelAlign);
+  const report = labelGrid?.report;
+  const alignId = useId();
+  const joins = !!labelGrid && !bare && !!(half || third || grid);
+  const cell = useRef<LabelCell>({ y: -1, h: -1 });
+  const send = () => {
+    if (joins && cell.current.y >= 0 && cell.current.h >= 0) report?.(alignId, { ...cell.current });
+  };
+  useEffect(() => () => report?.(alignId, null), [report, alignId]);
+  // en la web se mide también antes de pintar: onLayout llega un fotograma tarde y las casillas saltarían al aparecer
+  const boxRef = useRef<View>(null);
+  const labelRef = useRef<Text>(null);
+  useLayoutEffect(() => {
+    if (!joins || Platform.OS !== 'web') return;
+    const box = boxRef.current as unknown as HTMLElement | null;
+    const lab = labelRef.current as unknown as HTMLElement | null;
+    if (!box || !lab || typeof box.offsetTop !== 'number' || typeof lab.offsetHeight !== 'number') return;
+    cell.current = { y: box.offsetTop, h: lab.offsetHeight };
+    send();
+    // solo al aparecer o si cambia la etiqueta; lo demás llega por onLayout
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [joins, label]);
+  const labelMin = joins && labelGrid ? labelGrid.minFor(alignId) : 0;
   return (
-    <View style={[formFieldStyles.container, half && formFieldStyles.halfContainer, third && formFieldStyles.thirdContainer, grid && formFieldStyles.gridContainer, bare && formFieldStyles.bareContainer]}>
+    <View
+      ref={boxRef}
+      style={[formFieldStyles.container, half && formFieldStyles.halfContainer, third && formFieldStyles.thirdContainer, grid && formFieldStyles.gridContainer, bare && formFieldStyles.bareContainer]}
+      onLayout={joins ? (e) => { cell.current.y = e.nativeEvent.layout.y; send(); } : undefined}
+    >
       {!bare && (
-        <Text style={[formFieldStyles.label, { color: error ? colors.error : colors.textSecondary }]}>
-          {label}
-          {required ? <Text style={{ color: colors.error }}> *</Text> : null}
-        </Text>
+        <View style={labelMin > 0 ? { minHeight: labelMin + LABEL_GAP, justifyContent: 'flex-end' } : undefined}>
+          <Text
+            ref={labelRef}
+            style={[formFieldStyles.label, { color: error ? colors.error : colors.textSecondary }]}
+            onLayout={joins ? (e) => { cell.current.h = e.nativeEvent.layout.height; send(); } : undefined}
+          >
+            {label}
+            {required ? <Text style={{ color: colors.error }}> *</Text> : null}
+          </Text>
+        </View>
       )}
       <TextInput
         style={[formFieldStyles.input, { backgroundColor: colors.fill, borderColor, color: colors.text }, multiline && formFieldStyles.multiline, multiline && !!lines && { minHeight: lines * 22 + 22 }, bare && formFieldStyles.bareInput, align && { textAlign: align }]}
@@ -1728,7 +1800,7 @@ function FormField({ label, value, onChangeText, placeholder, keyboardType, mult
  * Sección agrupada del formulario. Con `collapsible`, en móvil se puede plegar (empieza plegada salvo `startOpen`)
  * y muestra `summary` mientras está cerrada; en tablet y ordenador siempre está abierta.
  */
-function FormSection({ title, subtitle, action, children, collapsible, startOpen, summary, icon: Icon, flush, anchor }: { anchor?: EditSection; title: string; subtitle?: string; action?: React.ReactNode; children: React.ReactNode; collapsible?: boolean; startOpen?: boolean; summary?: string; icon?: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>; flush?: boolean }) {
+function FormSection({ title, count, subtitle, action, children, collapsible, startOpen, summary, flush, anchor }: { anchor?: EditSection; title: string; count?: number; subtitle?: string; action?: React.ReactNode; children: React.ReactNode; collapsible?: boolean; startOpen?: boolean; summary?: string; flush?: boolean }) {
   const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const canCollapse = !!collapsible && width < 768;
@@ -1759,36 +1831,33 @@ function FormSection({ title, subtitle, action, children, collapsible, startOpen
     };
   }, [focus]);
   const isOpen = !canCollapse || open;
+  // Como los bloques de la ficha (rediseño): el título va dentro de la tarjeta, con su número en gris; la explicación,
+  // debajo y a lo ancho; los botones de la sección, a la derecha del título (debajo si no caben)
   return (
-    <View ref={wrapRef} style={formFieldStyles.sectionWrap} testID={anchor ? `section-${anchor}` : undefined}>
+    <View
+      ref={wrapRef}
+      style={[
+        formFieldStyles.sectionCard,
+        panel(colors, isDark),
+        glow && (Platform.OS === 'web' ? ({ boxShadow: `0 0 0 3px ${colors.primary}`, transition: 'box-shadow 0.4s ease' } as object) : { borderWidth: 2, borderColor: colors.primary }),
+      ]}
+      testID={anchor ? `section-${anchor}` : undefined}
+    >
       <View style={formFieldStyles.sectionHead}>
-        {!!Icon && (
-          <View style={[formFieldStyles.sectionIcon, { backgroundColor: colors.primaryFill }]}>
-            <Icon size={16} color={colors.onPrimary} strokeWidth={2.3} />
-          </View>
-        )}
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={formFieldStyles.sectionTitleRow}>
           <Text style={[formFieldStyles.sectionTitle, { color: colors.text }]} accessibilityRole="header">
             {title}
+            {count !== undefined && <Text style={[formFieldStyles.sectionCount, { color: colors.textSecondary }]}>{`\u2002${count}`}</Text>}
           </Text>
-          {!!subtitle && isOpen && <Text style={[formFieldStyles.sectionSub, { color: colors.textSecondary }]}>{subtitle}</Text>}
         </View>
         {isOpen && action}
       </View>
-      <View
-        style={[
-          formFieldStyles.section,
-          { backgroundColor: colors.surface },
-          cardShadow(isDark),
-          (!isOpen || flush) && { padding: 0, paddingBottom: 0 },
-          glow && (Platform.OS === 'web' ? ({ boxShadow: `0 0 0 3px ${colors.primary}`, transition: 'box-shadow 0.4s ease' } as object) : { borderWidth: 2, borderColor: colors.primary }),
-        ]}
-        testID={glow ? 'section-focused' : undefined}
-      >
+      {!!subtitle && isOpen && <Text style={[formFieldStyles.sectionSub, { color: colors.textSecondary }]}>{subtitle}</Text>}
+      <View style={[formFieldStyles.sectionBody, flush && isOpen && formFieldStyles.sectionBodyFlush, !isOpen && { paddingTop: 0 }]} testID={glow ? 'section-focused' : undefined}>
         {canCollapse && (
           <Pressable
             onPress={() => { touched.current = true; setOpen(!open); }}
-            style={({ pressed }) => [formFieldStyles.collapseRow, !isOpen && { paddingHorizontal: 16 }, pressed && { opacity: 0.7 }]}
+            style={({ pressed }) => [formFieldStyles.collapseRow, flush && isOpen && { paddingHorizontal: 18 }, pressed && { opacity: 0.7 }]}
             accessibilityRole="button"
             aria-expanded={isOpen}
             accessibilityLabel={`${isOpen ? 'Plegar' : 'Desplegar'} ${title.toLowerCase()}`}
@@ -1887,7 +1956,6 @@ function NumberFormField({ label, value, onChangeValue, integer, emptyValue = 0,
 const formFieldStyles = StyleSheet.create({
   bareContainer: { marginBottom: 0 },
   bareInput: { paddingVertical: 8, paddingHorizontal: 10, fontSize: 15, minHeight: 40 },
-  sectionIcon: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
   collapseRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, marginBottom: 4 },
   collapseText: { flex: 1, minWidth: 0, fontSize: 16, letterSpacing: -0.2 },
   container: {
@@ -1900,18 +1968,22 @@ const formFieldStyles = StyleSheet.create({
     marginBottom: 0,
   },
   message: { fontSize: 12, lineHeight: 16, marginTop: 4 },
-  sectionWrap: { marginBottom: 24 },
-  section: { borderRadius: 14, padding: 16, paddingBottom: 4 },
-  sectionHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginBottom: 8, paddingHorizontal: 4, flexWrap: 'wrap' },
-  sectionTitle: { fontSize: 20, fontWeight: '700' as const, letterSpacing: -0.4 },
-  sectionSub: { fontSize: 13, lineHeight: 18, marginTop: 2 },
+  // tarjeta de sección, como los bloques de la ficha: radio 22, título 20/700 dentro y 18 px a los lados
+  sectionCard: { borderRadius: 22, marginBottom: 16 },
+  sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 10, minHeight: 44, paddingHorizontal: 18, paddingTop: 14 },
+  sectionTitleRow: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 },
+  sectionTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700' as const, letterSpacing: -0.44, flexShrink: 1 },
+  sectionCount: { fontSize: 17, fontWeight: '600' as const, fontVariant: ['tabular-nums'] },
+  sectionSub: { fontSize: 13, lineHeight: 18, marginTop: 4, paddingHorizontal: 18 },
+  sectionBody: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6 },
+  sectionBodyFlush: { paddingHorizontal: 0, paddingBottom: 0 },
   halfContainer: {
     flex: 1,
   },
   thirdContainer: {
     flex: 1,
   },
-  label: { fontSize: 13, fontWeight: '500' as const, color: StaticColors.textSecondary, marginBottom: 6,
+  label: { fontSize: 13, fontWeight: '500' as const, color: StaticColors.textSecondary, marginBottom: LABEL_GAP,
   },
   input: { backgroundColor: StaticColors.background, borderWidth: 1.5, borderColor: 'transparent', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, letterSpacing: -0.2, ...webInputReset,
     color: StaticColors.text,
@@ -2112,7 +2184,7 @@ const styles = StyleSheet.create({
   },
   itemCard: {
     backgroundColor: StaticColors.background,
-    borderRadius: 16,
+    borderRadius: 14,
     padding: 16,
     borderWidth: 0,
     borderColor: StaticColors.border,
@@ -2151,9 +2223,10 @@ const styles = StyleSheet.create({
   },
   totalsCard: {
     backgroundColor: StaticColors.surface,
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 18,
+    borderRadius: 22,
+    padding: 18,
+    paddingTop: 14,
+    marginBottom: 16,
     borderWidth: 0,
     borderColor: StaticColors.borderLight,
     shadowColor: StaticColors.cardShadow,
@@ -2221,8 +2294,8 @@ const styles = StyleSheet.create({
   deliveryHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
   formMain: { flex: 1.9, minWidth: 0 },
   formSide: { flex: 1, minWidth: 320, maxWidth: 440 },
-  totalsHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
-  grandRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, marginTop: 6 },
+  totalsHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 30, marginBottom: 6 },
+  grandRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, marginTop: 6 },
   tRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
   tHead: { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: 'flex-end' },
   tTh: { fontSize: 12, fontWeight: '600' as const },

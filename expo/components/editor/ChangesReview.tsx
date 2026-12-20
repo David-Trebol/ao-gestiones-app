@@ -31,7 +31,7 @@ export default function ChangesReview({ visible, changes, saving, onCancel, onCo
       <View style={[s.overlay, { backgroundColor: colors.overlay }, Platform.OS === 'web' && s.blur, !wide && { justifyContent: 'flex-end' }]}>
         <View style={[s.sheet, { backgroundColor: colors.surface, borderColor: colors.border, maxHeight: height * (wide ? 0.86 : 0.92) }, wide ? s.sheetWide : s.sheetMobile]} accessibilityViewIsModal testID="changes-review">
           <View style={s.head}>
-            <View style={[s.icon, { backgroundColor: colors.primaryFill }]}><ClipboardCheck size={18} color={colors.onPrimary} /></View>
+            <View style={[s.icon, { backgroundColor: colors.fill }]}><ClipboardCheck size={18} color={colors.text} /></View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={s.title} accessibilityRole="header">{none ? 'No hay cambios' : 'Revisa los cambios'}</Text>
               <Text style={s.sub}>
