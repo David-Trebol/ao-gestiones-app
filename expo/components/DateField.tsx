@@ -76,7 +76,7 @@ export default function DateField({ label, value, onChange, hint, tone = 'normal
       <View style={[styles.box, { backgroundColor: colors.fill, borderColor: border }]}>
         {input}
         {!!value && (
-          <Pressable onPress={() => onChange(null)} hitSlop={8} style={styles.clear} accessibilityRole="button" accessibilityLabel={`Quitar ${label.toLowerCase()}`}>
+          <Pressable onPress={() => onChange(null)} style={styles.clear} accessibilityRole="button" accessibilityLabel={`Quitar ${label.toLowerCase()}`}>
             <X size={16} color={colors.textSecondary} />
           </Pressable>
         )}
@@ -91,6 +91,6 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '500', marginBottom: 6 },
   box: { flexDirection: 'row', alignItems: 'center', borderRadius: 10, borderWidth: 1.5, paddingHorizontal: 12, minHeight: 46 },
   native: { flex: 1, fontSize: 16, height: 44 },
-  clear: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  clear: { width: 44, height: 44, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
   hint: { fontSize: 12, marginTop: 4, lineHeight: 16 },
 });

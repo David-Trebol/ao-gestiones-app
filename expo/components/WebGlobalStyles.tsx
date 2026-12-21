@@ -40,6 +40,11 @@ export default function WebGlobalStyles() {
       [role="button"]:focus-visible, [role="link"]:focus-visible, button:focus-visible, [tabindex]:not(input):not(textarea):focus-visible {
         outline: 2px solid ${colors.primary}; outline-offset: 2px; border-radius: 10px;
       }
+      /* Zonas de toque de 44 px alrededor de los botones pequeños (zona(), en constants/theme.ts): detrás del dibujo y sin moverlo */
+      [data-zy]::after { content: ''; position: absolute; z-index: -1; top: 0; right: 0; bottom: 0; left: 0; }
+      ${Array.from({ length: 12 }, (_, i) => `[data-zy="${i + 1}"]::after { top: -${i + 1}px; bottom: -${i + 1}px; } [data-zx="${i + 1}"]::after { left: -${i + 1}px; right: -${i + 1}px; }`).join(' ')}
+      /* Interruptores: se ven de 20 px de alto y se pulsan en 44 */
+      input[role="switch"] { top: -12px !important; bottom: auto !important; left: -6px !important; right: auto !important; width: calc(100% + 12px) !important; height: calc(100% + 24px) !important; }
       ${MOTION_KEYFRAMES_CSS}
       /* Respuesta al pulsar: los botones se hunden un poco; filas y tarjetas apenas */
       [role="button"], [role="link"], [role="tab"] { transition: transform .18s cubic-bezier(.2,.8,.2,1), background-color .18s ease, box-shadow .2s ease, opacity .18s ease; }

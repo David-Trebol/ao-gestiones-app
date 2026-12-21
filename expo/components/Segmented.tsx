@@ -1,5 +1,6 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { pastilla, zona } from '@/constants/theme';
 import { useTheme } from '@/contexts/ThemeContext';
 
 const web = Platform.OS === 'web';
@@ -25,7 +26,8 @@ export default function Segmented<K extends string | number>({
           <Pressable
             key={String(o.key)}
             onPress={() => onChange(o.key)}
-            style={[styles.btn, on && [styles.on, { backgroundColor: isDark ? '#636366' : '#FFFFFF' }]]}
+            style={[styles.btn, on && pastilla(isDark)]}
+            {...zona(3)}
             accessibilityRole="tab"
             aria-selected={on}
             testID={testID ? `${testID}-${o.key}` : undefined}
@@ -51,6 +53,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...(web ? ({ cursor: 'pointer', transitionProperty: 'background-color', transitionDuration: '200ms' } as ViewStyle) : {}),
   },
-  on: { ...(web ? ({ boxShadow: '0 3px 8px rgba(0,0,0,0.12), 0 1px 1px rgba(0,0,0,0.04)' } as object) : { elevation: 1 }) },
   text: { fontSize: 14, fontWeight: '500', letterSpacing: -0.15 },
 });

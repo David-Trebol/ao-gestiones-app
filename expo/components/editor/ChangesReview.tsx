@@ -87,7 +87,7 @@ function makeStyles(c: ThemeColors) {
     icon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
     title: { fontSize: 20, fontWeight: '700', color: c.text, letterSpacing: -0.3 },
     sub: { fontSize: 13.5, color: c.textSecondary, lineHeight: 18, marginTop: 2 },
-    close: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+    close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
     section: { fontSize: 13, fontWeight: '700', color: c.textSecondary, textTransform: 'uppercase', letterSpacing: 0.4 },
     line: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, gap: 3 },
     label: { fontSize: 13, fontWeight: '700', color: c.text },

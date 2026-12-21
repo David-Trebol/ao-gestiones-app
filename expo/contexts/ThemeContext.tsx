@@ -6,7 +6,7 @@ import { LightColors, DarkColors, ThemeColors } from '@/constants/colors';
 
 export type ThemeMode = 'light' | 'dark';
 
-const THEME_STORAGE_KEY = '@ao_theme_mode';
+export const THEME_STORAGE_KEY = '@ao_theme_mode';
 
 async function loadThemeMode(): Promise<ThemeMode> {
   try {

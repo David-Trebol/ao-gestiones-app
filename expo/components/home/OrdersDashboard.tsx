@@ -203,10 +203,11 @@ export default function OrdersDashboard() {
     <View style={{ gap: phone ? 10 : 14 }}>
       {/* Contadores por estado: abren la lista filtrada. En el móvil, los cinco dentro de una sola tarjeta */}
       {(() => {
-        // < 360 px: tres y dos por fila. Por encima, los cinco en fila con la letra que quepa («Procesando» es el más
-        // largo: 67,5 px a 12 px; 64,4 a 11,5; 61,8 a 11)
+        // < 360 px: tres y dos por fila. Por encima, los cinco en fila a 12 px: «Procesando» ocupa 67,5 px y en un móvil
+        // de 360 cada quinta parte mide 65, así que hasta 379 px cada casilla mide lo que su contenido y los importes
+        // de 10.000 € o más van sin céntimos (enteros en la lista y en el nombre accesible)
         const tiny = width < 360;
-        const lbFs = tiny || width >= 380 ? 12 : width >= 370 ? 11.5 : 11;
+        const tight = !tiny && width < 380;
         const tiles = STATUS_ORDER.map((st, i) => {
           const sel = filters.status === st;
           const cfg = statusConfig[st];
@@ -220,7 +221,7 @@ export default function OrdersDashboard() {
               key={st}
               onPress={() => setFilters({ status: sel ? 'all' : st })}
               style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [
-                phone ? (tiny ? s.tileTiny : s.tileSm) : [s.tile, panel(colors, isDark), enter(i, 'pop', { step: 55 })],
+                phone ? (tiny ? s.tileTiny : [s.tileSm, tight && s.tileTight]) : [s.tile, panel(colors, isDark), enter(i, 'pop', { step: 55 })],
                 // elegido: en el móvil, tinte y anillo en la casilla; en tableta y ordenador van en una capa sobre la
                 // tarjeta blanca (sobre el fondo gris el texto no llegaba a 4,5:1)
                 sel && phone ? [{ backgroundColor: colors[cfg.bgKey] }, ring(dot)] : null,
@@ -247,11 +248,11 @@ export default function OrdersDashboard() {
                     </View>
                     <CountText style={[s.tileCntSm, sel && { color: tone }]} value={counts[st].n} />
                   </View>
-                  <Text style={[s.tileLbSm, { fontSize: lbFs, letterSpacing: lbFs < 12 ? -0.3 : -0.25 }, sel && { color: tone }]} numberOfLines={1}>
+                  <Text style={[s.tileLbSm, sel && { color: tone }]} numberOfLines={1}>
                     {cfg.label}
                   </Text>
-                  <Text style={[s.tileAmSm, lbFs < 12 && { fontSize: 10.5 }, sel && { color: colors.text }]} numberOfLines={1}>
-                    {phoneAmount(counts[st].total)}
+                  <Text style={[s.tileAmSm, sel && { color: colors.text }]} numberOfLines={1}>
+                    {phoneAmount(counts[st].total, tight ? 10000 : 100000)}
                   </Text>
                 </>
               ) : (
@@ -460,17 +461,17 @@ function ring(color: string): object {
   return Platform.OS === 'web' ? { boxShadow: `inset 0 0 0 2px ${color}` } : { borderWidth: 2, borderColor: color };
 }
 
-/** Número que cuenta hasta su valor (contadores de estado) */
 const eurosSinCentimos = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
-/** Importe del resumen en el móvil: exacto hasta 99.999,99 €; por encima, sin céntimos o en millones, para que quepa sin cortarse (el exacto lo lee el lector de pantalla) */
-function phoneAmount(v: number): string {
+/** Importe del resumen en el móvil: exacto por debajo de `whole`; desde ahí, sin céntimos o en millones, para que quepa sin cortarse (el exacto lo lee el lector de pantalla) */
+function phoneAmount(v: number, whole: number): string {
   const a = Math.abs(v);
-  if (a < 100000) return formatCurrency(v);
+  if (a < whole) return formatCurrency(v);
   if (a < 1e6) return eurosSinCentimos.format(v);
   return `${(v / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 2 })} M€`;
 }
 
+/** Número que cuenta hasta su valor (contadores de estado) */
 function CountText({ value, style }: { value: number; style: React.ComponentProps<typeof Text>['style'] }) {
   const v = useCountUp(value, 1100, 200);
   return <Text style={style}>{Math.round(v)}</Text>;
@@ -790,12 +791,13 @@ function makeStyles(c: ThemeColors) {
     // Contadores (móvil): una tarjeta con los cinco en fila (tres y dos por debajo de 360 px)
     sumCard: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 20, paddingVertical: 8, paddingHorizontal: 2, rowGap: 6 },
     tileSm: { flex: 1, minWidth: 0, alignItems: 'center', borderRadius: 14, paddingTop: 6, paddingBottom: 5 },
+    tileTight: { flexBasis: 'auto', flexShrink: 1 },
     tileTiny: { width: '33.333%', alignItems: 'center', borderRadius: 14, paddingTop: 6, paddingBottom: 5 },
     tileSmTop: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     tileIcSm: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
     tileCntSm: { fontSize: 19, fontWeight: '700', color: c.text, letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
     tileLbSm: { marginTop: 3, fontSize: 12, fontWeight: '600', color: c.text, letterSpacing: -0.25 },
-    tileAmSm: { fontSize: 11.5, color: c.textSecondary, letterSpacing: -0.2, fontVariant: ['tabular-nums'] },
+    tileAmSm: { fontSize: 12, color: c.textSecondary, letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
     // Tarjetas de aviso (incidencias y atención)
     card: { borderRadius: 22, paddingVertical: 16, paddingHorizontal: 18 },
     ib: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

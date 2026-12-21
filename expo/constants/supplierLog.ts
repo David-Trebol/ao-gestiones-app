@@ -29,9 +29,21 @@ export const SUPPLIER_EVENT_TINT: Record<SupplierEventType, string> = {
   ordered: '#2F6FED',
   received: '#22A447',
   payment_pending: '#EF5468',
-  paid: '#F27A0F',
+  paid: '#E56A00',
   other: '#8E8E93',
 };
+/** Mezcla dos colores «#RRGGBB» (`t`: cuánto del segundo) */
+const mix = (a: string, b: string, t: number) => {
+  const ch = (x: string, k: number) => parseInt(x.slice(1 + k * 2, 3 + k * 2), 16);
+  return `#${[0, 1, 2].map(k => Math.round(ch(a, k) * (1 - t) + ch(b, k) * t).toString(16).padStart(2, '0')).join('')}`;
+};
+/**
+ * Texto e icono de un trámite encima de su color suave: el mismo color, más oscuro (más claro en modo oscuro).
+ * El blanco sobre el color entero se quedaba en 2,8–3,4:1 (verde, rojo y naranja); así pasa de 4,5:1.
+ */
+export const supplierInk = (type: SupplierEventType, isDark: boolean): string =>
+  mix(SUPPLIER_EVENT_TINT[type], isDark ? '#FFFFFF' : '#000000', isDark ? 0.45 : 0.42);
+
 /** Trámite pendiente (el siguiente que toca hacer) */
 export const SUPPLIER_PENDING_TINT = '#E0A800';
 

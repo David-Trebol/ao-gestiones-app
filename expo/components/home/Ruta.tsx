@@ -5,7 +5,7 @@ import { StackActions, type NavigationState } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, ChevronRight } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
-import { glass } from '@/constants/theme';
+import { glass, zona } from '@/constants/theme';
 import { reducedMotion } from '@/constants/motion';
 import { PAGE_MAX, usePageLayout } from '@/components/Page';
 import { DESDE, hrefDe, lugarDeRuta, mismoLugar, type Desde, type Lugar, type Tramo } from '@/utils/ruta';
@@ -182,7 +182,7 @@ export function RutaLinea({
           <Pressable
             onPress={() => onIr(t.lugar)}
             disabled={disabled}
-            hitSlop={{ top: 4, bottom: 4 }}
+            {...zona(4, 2)}
             style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [st.tramo, hovered && { backgroundColor: colors.fill }, pressed && { opacity: 0.6 }]}
             accessibilityRole="link"
             accessibilityLabel={`Ir a ${t.label}`}
@@ -253,7 +253,7 @@ const st = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'opacity', transitionDuration: '200ms' } as object) : {}),
   },
   backText: { fontSize: 17, letterSpacing: -0.4, flexShrink: 1 },
-  linea: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 2, marginLeft: -6 },
+  linea: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 2, rowGap: 8, marginLeft: -6 },
   lineaUna: { flexWrap: 'nowrap', flex: 1, minWidth: 0, marginLeft: 0 },
   tramo: {
     minHeight: 36,

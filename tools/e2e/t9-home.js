@@ -35,8 +35,8 @@ const check = (n, ok, x = '') => results.push((ok ? 'OK  ' : 'FAIL') + ' ' + n +
     check(`${tag} filtro fabricante`, /Todos los pedidos\W+1/i.test(t) && /Quitar filtros \(1\)/.test(t));
     // abrir un pedido y volver: se conservan filtros
     await p.getByText('TPG-2026-001').first().click(); await w(1500); t = await txt();
-    // en el móvil la cabecera corta pone «Total» y al lado «Con IVA 21 %» (18/12/2026)
-    check(`${tag} detalle: referencia, estado y total arriba`, /Referencia \| TPG-2026-001/.test(t) && /Total con IVA|Total \| Con IVA/.test(t) && /Enviado/.test(t));
+    // en el móvil la cabecera corta pone «Total» y al lado «Con IVA 21 %» (18/12/2026); la referencia, sin etiqueta (19/12/2026)
+    check(`${tag} detalle: referencia, estado y total arriba`, /TPG-2026-001/.test(t) && /Total con IVA|Total \| Con IVA/.test(t) && /Enviado/.test(t));
     // el estado se cambia en el editor (la ficha es de solo lectura): lo dicen sus productos; al guardar vuelve a la ficha
     await p.getByTestId('edit-order-btn').click(); await w(2500);
     for (const i of [0, 1]) await p.getByTestId(`edit-item-status-${i}-delivered`).click();

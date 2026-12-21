@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AlertTriangle, ArrowRight } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
-import { webInputReset } from '@/constants/theme';
+import { webInputReset, zona } from '@/constants/theme';
 import { manualRefSuffix } from '@/utils/references';
 
 type Props = {
@@ -69,12 +69,13 @@ export default function ManualRefField({ code, year, value, onChange, suggestion
       {offer ? (
         <Pressable
           onPress={() => onChange(String(offer.number))}
+          {...zona(5)}
           style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [st.suggest, { backgroundColor: hovered || pressed ? colors.primarySoftAlt : colors.primarySoft }]}
           accessibilityRole="button"
           accessibilityLabel={`Continuar con ${prefix}${offer.number}`}
           testID={`${testID}-next`}
         >
-          <Text style={[st.suggestText, { color: colors.primary }]} numberOfLines={1}>
+          <Text style={[st.suggestText, { color: colors.primaryOnTint }]} numberOfLines={1}>
             Continuar con <Text style={st.suggestStrong}>{prefix}{offer.number}</Text>
           </Text>
           <ArrowRight size={14} color={colors.primary} />
@@ -90,9 +91,9 @@ const st = StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: 10, minHeight: 44, paddingLeft: 6, paddingRight: 10, gap: 6 },
   prefix: { borderRadius: 7, paddingHorizontal: 8, paddingVertical: 4 },
   prefixText: { fontSize: 15, fontWeight: '700', letterSpacing: 0.2, fontVariant: ['tabular-nums'] },
-  input: { flex: 1, minWidth: 40, fontSize: 16, paddingVertical: 9, letterSpacing: -0.2, fontVariant: ['tabular-nums'], ...webInputReset, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
+  input: { flex: 1, minWidth: 40, minHeight: 44, marginVertical: -1.5, fontSize: 16, paddingVertical: 9, letterSpacing: -0.2, fontVariant: ['tabular-nums'], ...webInputReset, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   year: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  suggest: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', flexWrap: 'wrap', gap: 6, marginTop: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, maxWidth: '100%' },
+  suggest: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', flexWrap: 'wrap', gap: 6, marginTop: 6, borderRadius: 999, minHeight: 34, paddingHorizontal: 12, paddingVertical: 7, maxWidth: '100%' },
   suggestText: { fontSize: 13, fontWeight: '600' },
   suggestStrong: { fontWeight: '700' },
   suggestLast: { fontSize: 12 },

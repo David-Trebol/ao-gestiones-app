@@ -110,5 +110,25 @@ export function heroFill(colors: ThemeColors): ViewStyle {
   return { backgroundColor: colors.surface, boxShadow: CARD_SHADOW_WEB } as unknown as ViewStyle;
 }
 
+/**
+ * Opción elegida de un selector (Resumen/Carpetas, periodos, rol): pastilla clara con un filo gris que se distingue 3:1
+ * del fondo del selector; solo con la sombra apenas se notaba cuál estaba elegida.
+ */
+export function pastilla(isDark: boolean): ViewStyle {
+  const backgroundColor = isDark ? '#636366' : '#FFFFFF';
+  const filo = isDark ? '#8E8E93' : '#808085';
+  if (Platform.OS !== 'web') return { backgroundColor, borderWidth: 1, borderColor: filo };
+  return { backgroundColor, boxShadow: `0 0 0 1px ${filo}, 0 3px 8px rgba(0,0,0,0.12)` } as unknown as ViewStyle;
+}
+
+/**
+ * Zona de toque más grande que el dibujo, para llegar a 44 px: `y` px por arriba y por abajo, `x` por los lados.
+ * Se cuenta desde dentro del borde: un botón de 36 px con borde de 1 necesita `zona(5)`.
+ * En la web `hitSlop` no hace nada (react-native-web lo ignora): se amplía con una capa invisible (`WebGlobalStyles`).
+ */
+export function zona(y: number, x = 0): object {
+  return Platform.OS === 'web' ? { dataSet: { zy: String(y), zx: String(x) } } : { hitSlop: { top: y, bottom: y, left: x, right: x } };
+}
+
 /** Quita el contorno del navegador en campos de texto (el foco se marca con el borde del propio campo) */
 export const webInputReset: TextStyle = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : {};

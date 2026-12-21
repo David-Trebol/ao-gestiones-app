@@ -68,7 +68,7 @@ export default function TrashScreen() {
           <Text style={[styles.title, { color: colors.text }]}>No se pudo abrir la papelera</Text>
           <Text style={[styles.detail, { color: colors.textSecondary }]}>{(error as Error)?.message}</Text>
           <Pressable onPress={() => void refetch()} style={[styles.btn, { backgroundColor: colors.primarySoft, alignSelf: 'flex-start', marginTop: 12 }]} accessibilityRole="button">
-            <Text style={[styles.btnText, { color: colors.primary }]}>Reintentar</Text>
+            <Text style={[styles.btnText, { color: colors.primaryOnTint }]}>Reintentar</Text>
           </Pressable>
         </View>
       ) : items.length === 0 ? (
@@ -105,8 +105,8 @@ export default function TrashScreen() {
                   accessibilityLabel={`Recuperar el pedido ${orderRefLabel(o)}`}
                   testID={`trash-restore-${o.id}`}
                 >
-                  {working ? <ActivityIndicator size="small" color={colors.primary} /> : <RotateCcw size={16} color={colors.primary} />}
-                  <Text style={[styles.btnText, { color: colors.primary }]}>{working ? 'Recuperando…' : 'Recuperar'}</Text>
+                  {working ? <ActivityIndicator size="small" color={colors.primaryOnTint} /> : <RotateCcw size={16} color={colors.primaryOnTint} />}
+                  <Text style={[styles.btnText, { color: colors.primaryOnTint }]}>{working ? 'Recuperando…' : 'Recuperar'}</Text>
                 </Pressable>
               </View>
             );

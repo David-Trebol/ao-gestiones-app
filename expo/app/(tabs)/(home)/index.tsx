@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { ENTER_OFFSET, NATIVE_DRIVER, enterAnimation } from '@/constants/animation';
-import { radius, type, webInputReset , canvas } from '@/constants/theme';
+import { canvas, pastilla, radius, type, webInputReset, zona } from '@/constants/theme';
 import {
   View,
   Text,
@@ -327,7 +327,8 @@ export default function HomeScreen() {
                 pointerEvents="none"
                 style={[
                   styles.segThumb,
-                  { width: (segW - 6) / 2, backgroundColor: isDark ? '#636366' : '#FFFFFF', transform: [{ translateX: mode === 'carpetas' ? (segW - 6) / 2 : 0 }] },
+                  pastilla(isDark),
+                  { width: (segW - 6) / 2, transform: [{ translateX: mode === 'carpetas' ? (segW - 6) / 2 : 0 }] },
                   Platform.OS === 'web' && ({ transitionProperty: 'transform', transitionDuration: '450ms', transitionTimingFunction: 'cubic-bezier(0.34, 1.3, 0.5, 1)' } as any),
                 ]}
               />
@@ -336,7 +337,8 @@ export default function HomeScreen() {
               <Pressable
                 key={m}
                 onPress={() => setMode(m)}
-                style={[styles.segBtn, width < 360 && { paddingHorizontal: 6 }, segW === 0 && mode === m && [styles.segOn, { backgroundColor: isDark ? '#636366' : colors.surface }]]}
+                style={[styles.segBtn, width < 360 && { paddingHorizontal: 6 }, segW === 0 && mode === m && pastilla(isDark)]}
+                {...zona(3)}
                 accessibilityRole="tab"
                 aria-selected={mode === m}
                 testID={`home-mode-${m}`}
@@ -418,7 +420,6 @@ const styles = StyleSheet.create({
     bottom: 3,
     left: 3,
     borderRadius: 9,
-    ...(Platform.OS === 'web' ? ({ boxShadow: '0 3px 8px rgba(0,0,0,0.12), 0 1px 1px rgba(0,0,0,0.04)' } as any) : { elevation: 1 }),
   },
   segBtn: {
     flex: 1,
@@ -428,9 +429,6 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  segOn: {
-    ...(Platform.OS === 'web' ? ({ boxShadow: '0 3px 8px rgba(0,0,0,0.12)' } as any) : { elevation: 1 }),
   },
   segText: {
     fontSize: 14,

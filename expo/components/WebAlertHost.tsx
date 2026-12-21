@@ -31,7 +31,7 @@ if (Platform.OS === 'web') {
 }
 
 export default function WebAlertHost() {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [items, setItems] = useState<PendingAlert[]>([]);
 
   useEffect(() => {
@@ -76,7 +76,7 @@ export default function WebAlertHost() {
                     styles.button,
                     !stacked && styles.buttonFlex,
                     isCancel && { backgroundColor: colors.fill },
-                    isDestructive && { backgroundColor: colors.error },
+                    isDestructive && { backgroundColor: '#D70015' },
                     isPrimary && { backgroundColor: colors.primaryFill },
                     !isCancel && !isDestructive && !isPrimary && { backgroundColor: colors.fill },
                     pressed && { opacity: 0.8 },
@@ -86,8 +86,8 @@ export default function WebAlertHost() {
                   <Text
                     style={[
                       styles.buttonText,
-                      // Texto que se lee bien sobre cada fondo (en oscuro, el rojo y el naranja son claros: texto navy)
-                      { color: isCancel ? colors.text : isPrimary ? colors.onPrimary : isDestructive ? (isDark ? colors.onPrimary : '#FFFFFF') : colors.text },
+                      // Texto que se lee bien sobre cada fondo (el rojo es el mismo en claro y en oscuro: 5,4:1 con el blanco)
+                      { color: isCancel ? colors.text : isPrimary ? colors.onPrimary : isDestructive ? '#FFFFFF' : colors.text },
                     ]}
                   >
                     {b.text ?? 'OK'}

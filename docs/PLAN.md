@@ -78,12 +78,12 @@ Pedido del propietario: más color y aprovechar el ancho; que la referencia y lo
 - [x] Fabricantes: tabla en ordenador, lista agrupada en móvil; tocar la fila edita; acciones con nombre en el menú «…».
 - [x] Ajustes como Ajustes de iOS: perfil → apariencia → resumen → usuarios → cuenta → datos → cerrar sesión. Fuera «Estado de pedidos» y «Plataforma».
 - [x] «Facturación total» ya no suma los pedidos cancelados (aprobado por el propietario el 16/11/2026); la nota de debajo dice cuántos no cuenta.
-- [ ] Entrar (`app/login.tsx`): mismo estilo claro que la app; quitar «Análisis · Métricas en vivo» y similares, que no existen. Mantener alta del primer admin, recuperar contraseña y mostrar/ocultar contraseña.
+- [x] Entrar (`app/login.tsx`): mismo estilo que la app, sin «Análisis · Métricas en vivo» (hecho con el rediseño, 21/12/2026). Se mantienen el alta del primer admin, recuperar contraseña y mostrar/ocultar contraseña.
 
 ## Fase 3 · Acabado y accesibilidad
 
-- [ ] Contraste: `textTertiary` está en 2,9–3,3:1 en modo claro (mínimo 4,5:1); `success` 4,4:1.
-- [ ] Objetivos táctiles de 44 px (filtros 40 px, «Cambiar estado» 36 px, enlaces de texto).
+- [x] Contraste de 4,5:1 en todos los textos, también en los ejemplos de las casillas (21/12/2026, paso 3 de las mejoras).
+- [x] Zonas de toque de 44 px en botones, enlaces, casillas y opciones (21/12/2026, paso 3 de las mejoras).
 - [ ] Foco visible y navegación con teclado en todas las pantallas.
 - [ ] Revisar estados vacíos, de carga y de error.
 - [ ] Importes siempre con punto de miles (2.670,47 €) **si el propietario lo aprueba**.
@@ -181,7 +181,13 @@ Del plan de 47 mejoras de la auditoría (documento privado; los números 1.1, 2.
   - 1.2 «Volver a la lista como estaba» **ya funcionaba** (filtros, carpeta, «Mostrar más» y posición, con el botón, el «atrás» del navegador y «Pedidos»): solo se añadió la prueba.
   - Pruebas: `t30-tanda1.js` y `unit/serverErrors.test.ts`.
 - [ ] **Paso 2 · Copia automática a Google Drive** (5.1 y los archivos adjuntos, que hoy no tienen ninguna copia). Elegido Drive el 17/12/2026. Hecho: programa de Google Apps Script (`tools/copias/copia-drive.js`), probado con Drive y Supabase simulados, y guía en `docs/copias.md`. Auditoría del 17/12/2026: ahora comprueba cada semana que lo copiado sigue en Drive (si falta, lo vuelve a copiar) y lee las tablas por su clave. **Falta:** que el propietario lo instale (clave secreta de Supabase + pegar el programa en su Google, unos 10 min en un ordenador) y comprobar la primera copia real. Propuesta aparte: guardar también el esquema de la base de datos.
-- [ ] **Paso 3 · Accesibilidad y textos**: 7.1 letra mínima de 12 px, 7.2 zonas táctiles de 44 px, 7.3 colores legibles en los trámites del fabricante, 7.5 pantalla de error con el tema, 7.6 Enter para guardar en Referencias y Fabricantes.
+- [x] **Paso 3 · Accesibilidad y textos** (21/12/2026).
+  - 7.1 Ninguna letra de menos de 12 px (había de 10 a 11,5 en el menú del móvil, los contadores, los ejes de los gráficos y el sello «PDF»). En el móvil, las casillas, de 16 px o más para que el iPhone no amplíe la página al escribir.
+  - 7.2 Zona de toque de 44 px en todo: papeleras, casillas, opciones, teléfonos, correos e interruptores. Donde el botón se ve igual de pequeño, solo crece lo que se puede tocar (`zona()` en `constants/theme.ts`).
+  - 7.3 Trámites del fabricante: texto en un tono oscuro de su color sobre el fondo suave (`supplierInk`), también en modo oscuro. Además, los ejemplos de las casillas, la opción elegida de los selectores (con borde) y el naranja de «Pagado».
+  - 7.5 Pantalla de error con los colores de la app y los detalles técnicos plegados.
+  - 7.6 «Enter» guarda en Referencias y Fabricantes; en «Notas» sigue siendo otra línea.
+  - Prueba: `t39-accesibilidad.js` lo mide en todas las pantallas y ventanas, en claro y en oscuro.
 - [ ] **Paso 4 · Aspecto y colocación**: 9.1 a 9.7 (rejilla a todo el ancho y ancho común, dos tipos de cabecera, mismo verbo para crear, un solo «Leer documento», resumen compacto en horizontal, fecha y referencia en la cabecera de la ficha, Papelera vacía).
 - [ ] **Paso 5 · Seguridad y puesta a punto**: 5.2, 5.3, 5.4, 5.6, 5.7 y 5.8 del documento privado de la auditoría. Auditoría del 17/12/2026: quitada la carpeta antigua de iPhone y PDF.js actualizado a la 6.5.438. Mejoras visuales de esa auditoría hechas, menos la 2 («Entregado» con productos sin enviar), que espera su decisión.
 - [ ] **Paso 6 · Control del negocio**: 1.5 vista «Hoy», 4.1 «Pendiente con fabricantes», 4.2 hoja de pedido en PDF, 3.3 filtros del Buscador, 1.4 «Nuevo pedido para este cliente», 2.1 y 2.2 avisos de NIF y email.

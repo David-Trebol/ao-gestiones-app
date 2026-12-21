@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,7 @@ import SelectSheet from '@/components/SelectSheet';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useGuardado } from '@/hooks/useGuardado';
 import { useJumpTarget } from '@/hooks/useJumpTarget';
 import { Manufacturer } from '@/types';
 import { formatCurrency, formatDate } from '@/utils/calculations';
@@ -58,38 +59,49 @@ export default function ManufacturersScreen() {
   const [formCode, setFormCode] = useState('');
   const [selectedYears, setSelectedYears] = useState<number[]>([]);
 
+  const { abrir, guardar } = useGuardado();
+  const codeRef = useRef<TextInput>(null);
+
   const handleCreate = useCallback(async () => {
     if (!formName.trim() || !formCode.trim()) {
       Alert.alert('Error', 'Completa todos los campos');
       return;
     }
-    try {
-      await addManufacturer(formName.trim(), formCode.trim());
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setCreateDialogOpen(false);
-      setFormName('');
-      setFormCode('');
-    } catch (e) {
-      Alert.alert('No se pudo crear', (e as Error).message);
-    }
-  }, [formName, formCode, addManufacturer]);
+    await guardar(
+      () => addManufacturer(formName.trim(), formCode.trim()),
+      () => {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setCreateDialogOpen(false);
+        setFormName('');
+        setFormCode('');
+      },
+      e => Alert.alert('No se pudo crear', e.message),
+    );
+  }, [formName, formCode, addManufacturer, guardar]);
 
   const handleEdit = useCallback(async () => {
     if (!selectedManufacturer || !formName.trim() || !formCode.trim()) {
       Alert.alert('Error', 'Completa todos los campos');
       return;
     }
-    try {
-      await updateManufacturer(selectedManufacturer.id, { name: formName.trim(), code: formCode.trim() });
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setEditDialogOpen(false);
-      setSelectedManufacturer(null);
-      setFormName('');
-      setFormCode('');
-    } catch (e) {
-      Alert.alert('No se pudo guardar', (e as Error).message);
-    }
-  }, [selectedManufacturer, formName, formCode, updateManufacturer]);
+    await guardar(
+      () => updateManufacturer(selectedManufacturer.id, { name: formName.trim(), code: formCode.trim() }),
+      () => {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setEditDialogOpen(false);
+        setSelectedManufacturer(null);
+        setFormName('');
+        setFormCode('');
+      },
+      e => Alert.alert('No se pudo guardar', e.message),
+    );
+  }, [selectedManufacturer, formName, formCode, updateManufacturer, guardar]);
+
+  /** «Enter» en el nombre: guarda, o pasa al código si falta por escribir */
+  const enterEnNombre = (alGuardar: () => Promise<void>) => () => {
+    if (formName.trim() && !formCode.trim()) codeRef.current?.focus();
+    else void alGuardar();
+  };
 
   const handleDelete = useCallback((manufacturer: Manufacturer) => {
     Alert.alert(
@@ -129,11 +141,12 @@ export default function ManufacturersScreen() {
   }, [duplicateManufacturer]);
 
   const openEdit = useCallback((m: Manufacturer) => {
+    abrir();
     setSelectedManufacturer(m);
     setFormName(m.name);
     setFormCode(m.code);
     setEditDialogOpen(true);
-  }, []);
+  }, [abrir]);
 
   const openYears = useCallback((m: Manufacturer) => {
     setSelectedManufacturer(m);
@@ -323,7 +336,7 @@ export default function ManufacturersScreen() {
     </View>
   );
 
-  const openCreate = () => { setFormName(''); setFormCode(''); setCreateDialogOpen(true); };
+  const openCreate = () => { abrir(); setFormName(''); setFormCode(''); setCreateDialogOpen(true); };
 
   // ---------- ventanas
   const modalButtons = (onCancel: () => void, onConfirm: () => void, confirmLabel: string) => (
@@ -415,15 +428,15 @@ export default function ManufacturersScreen() {
 
       {modalShell(createDialogOpen, () => setCreateDialogOpen(false), 'Crear referencia de pedido', 'El código va al principio de cada pedido (CÓDIGO-AÑO-NÚMERO).', (
         <>
-          {field('Nombre *', <TextInput style={inputStyle} value={formName} onChangeText={setFormName} placeholder="Ej.: Acme Industries" placeholderTextColor={colors.textTertiary} accessibilityLabel="Nombre de la referencia" testID="create-name-input" />)}
-          {field('Código *', <TextInput style={inputStyle} value={formCode} onChangeText={(v) => setFormCode(v.toUpperCase())} placeholder="Ej.: ACM" placeholderTextColor={colors.textTertiary} maxLength={30} autoCapitalize="characters" accessibilityLabel="Código de la referencia" testID="create-code-input" />)}
+          {field('Nombre *', <TextInput style={inputStyle} value={formName} onChangeText={setFormName} placeholder="Ej.: Acme Industries" placeholderTextColor={colors.textTertiary} accessibilityLabel="Nombre de la referencia" returnKeyType={formCode.trim() ? 'done' : 'next'} onSubmitEditing={enterEnNombre(handleCreate)} testID="create-name-input" />)}
+          {field('Código *', <TextInput style={inputStyle} value={formCode} onChangeText={(v) => setFormCode(v.toUpperCase())} placeholder="Ej.: ACM" placeholderTextColor={colors.textTertiary} maxLength={30} autoCapitalize="characters" accessibilityLabel="Código de la referencia" ref={codeRef} returnKeyType="done" onSubmitEditing={() => void handleCreate()} testID="create-code-input" />)}
         </>
       ), modalButtons(() => setCreateDialogOpen(false), handleCreate, 'Crear'))}
 
       {modalShell(editDialogOpen, () => setEditDialogOpen(false), 'Editar referencia de pedido', selectedManufacturer?.name, (
         <>
-          {field('Nombre *', <TextInput style={inputStyle} value={formName} onChangeText={setFormName} accessibilityLabel="Nombre de la referencia" testID="edit-name-input" />)}
-          {field('Código *', <TextInput style={inputStyle} value={formCode} onChangeText={(v) => setFormCode(v.toUpperCase())} maxLength={30} autoCapitalize="characters" accessibilityLabel="Código de la referencia" testID="edit-code-input" />)}
+          {field('Nombre *', <TextInput style={inputStyle} value={formName} onChangeText={setFormName} accessibilityLabel="Nombre de la referencia" returnKeyType={formCode.trim() ? 'done' : 'next'} onSubmitEditing={enterEnNombre(handleEdit)} testID="edit-name-input" />)}
+          {field('Código *', <TextInput style={inputStyle} value={formCode} onChangeText={(v) => setFormCode(v.toUpperCase())} maxLength={30} autoCapitalize="characters" accessibilityLabel="Código de la referencia" ref={codeRef} returnKeyType="done" onSubmitEditing={() => void handleEdit()} testID="edit-code-input" />)}
         </>
       ), modalButtons(() => { setEditDialogOpen(false); setSelectedManufacturer(null); }, handleEdit, 'Actualizar'))}
 
@@ -442,8 +455,8 @@ export default function ManufacturersScreen() {
                   aria-checked={on}
                   testID={`year-toggle-${year}`}
                 >
-                  {on && <Check size={15} color={colors.primary} strokeWidth={2.6} />}
-                  <Text style={[styles.yearToggleText, { color: on ? colors.primary : colors.text }]}>{year}</Text>
+                  {on && <Check size={15} color={colors.primaryOnTint} strokeWidth={2.6} />}
+                  <Text style={[styles.yearToggleText, { color: on ? colors.primaryOnTint : colors.text }]}>{year}</Text>
                 </Pressable>
               );
             })}

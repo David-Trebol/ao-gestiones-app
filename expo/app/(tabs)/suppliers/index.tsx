@@ -12,6 +12,7 @@ import { enter, fx } from '@/constants/motion';
 import { SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_STEPS, dmy, supplierSteps } from '@/constants/supplierLog';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
+import { useGuardado } from '@/hooks/useGuardado';
 import { useJumpTarget } from '@/hooks/useJumpTarget';
 import type { ThemeColors } from '@/constants/colors';
 import type { OrderItem, Supplier } from '@/types';
@@ -34,7 +35,7 @@ export default function SuppliersScreen() {
   const [menuFor, setMenuFor] = useState<Supplier | null>(null);
   const [editing, setEditing] = useState<Supplier | 'new' | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
-  const [busy, setBusy] = useState(false);
+  const { busy, abrir, guardar } = useGuardado();
   const [open, setOpen] = useState<string | null>(null);
   // Desde el Buscador: «?id=<fabricante>» lo despliega, lo resalta y lo trae a la vista
   const flash = useJumpTarget(
@@ -61,24 +62,23 @@ export default function SuppliersScreen() {
     return m;
   }, [orders]);
 
-  const openNew = () => { setForm(EMPTY); setEditing('new'); };
+  const openNew = () => { abrir(); setForm(EMPTY); setEditing('new'); };
   const openEdit = (x: Supplier) => {
+    abrir();
     setForm({ name: x.name, contact: x.contact ?? '', phone: x.phone ?? '', email: x.email ?? '', notes: x.notes ?? '' });
     setEditing(x);
   };
   const save = async () => {
     if (!form.name.trim()) { Alert.alert('Falta el nombre', 'Escribe el nombre del fabricante.'); return; }
     const fields = { name: form.name, contact: form.contact.trim() || null, phone: form.phone.trim() || null, email: form.email.trim() || null, notes: form.notes.trim() || null };
-    setBusy(true);
-    try {
-      if (editing === 'new') await addSupplier(fields);
-      else if (editing) await updateSupplier(editing.id, fields);
-      setEditing(null);
-    } catch (e) {
-      Alert.alert('No se pudo guardar', (e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    await guardar(
+      async () => {
+        if (editing === 'new') await addSupplier(fields);
+        else if (editing) await updateSupplier(editing.id, fields);
+      },
+      () => setEditing(null),
+      e => Alert.alert('No se pudo guardar', e.message),
+    );
   };
   const remove = (x: Supplier) => {
     const n = lines.get(x.id)?.length ?? 0;
@@ -125,15 +125,15 @@ export default function SuppliersScreen() {
           </Pressable>
         </View>
         {(!!x.contact || !!x.phone || !!x.email) && (
-          <View style={s.contact}>
+          <View style={[s.contact, { marginTop: x.contact ? -8 : -12, marginBottom: x.phone || x.email ? -12 : -8 }]}>
             {!!x.contact && <View style={s.line}><User size={15} color={colors.textSecondary} /><Text style={s.sub} numberOfLines={1}>{x.contact}</Text></View>}
             {!!x.phone && (
-              <Pressable style={s.line} onPress={() => void Linking.openURL(telUrl(x.phone!))} accessibilityRole="link">
+              <Pressable style={[s.line, s.lineLink]} onPress={() => void Linking.openURL(telUrl(x.phone!))} accessibilityRole="link">
                 <Phone size={15} color={colors.textSecondary} /><Text style={[s.sub, s.link]} numberOfLines={1}>{x.phone}</Text>
               </Pressable>
             )}
             {!!x.email && (
-              <Pressable style={s.line} onPress={() => void Linking.openURL(mailtoUrl(x.email!))} accessibilityRole="link">
+              <Pressable style={[s.line, s.lineLink]} onPress={() => void Linking.openURL(mailtoUrl(x.email!))} accessibilityRole="link">
                 <Mail size={15} color={colors.textSecondary} /><Text style={[s.sub, s.link]} numberOfLines={1}>{x.email}</Text>
               </Pressable>
             )}
@@ -188,6 +188,8 @@ export default function SuppliersScreen() {
         placeholder={placeholder}
         placeholderTextColor={colors.textTertiary}
         testID={`supplier-${key}-input`}
+        returnKeyType={key === 'notes' ? undefined : 'done'}
+        onSubmitEditing={key === 'notes' ? undefined : () => void save()}
         {...extra}
       />
     </View>
@@ -261,8 +263,10 @@ const makeStyles = (c: ThemeColors) =>
     cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12, marginRight: -8 },
     name: { flex: 1, minWidth: 0, fontSize: 18, lineHeight: 22, fontWeight: '600', letterSpacing: -0.35, color: c.text },
     menuBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-    contact: { gap: 7 },
-    line: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
+    // teléfono y email: 44 px de alto cada uno, para no llamar cuando se quería escribir (los márgenes descuentan lo que sobra)
+    contact: {},
+    line: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0, minHeight: 36 },
+    lineLink: { minHeight: 44, alignSelf: 'flex-start', maxWidth: '100%' },
     sub: { fontSize: 15, lineHeight: 20, color: c.text, flexShrink: 1 },
     link: { color: c.primary },
     notes: { fontSize: 14, lineHeight: 19, color: c.textSecondary },

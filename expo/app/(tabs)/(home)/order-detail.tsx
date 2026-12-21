@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarDays, Check, ChevronDown, ChevronLeft, Euro, Factory, History, Mail, MapPin, Package, Pencil, Phone, Tags, TrendingUp, Truck, XCircle } from '@/components/icons';
 import { PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
-import { canvas, glass, panel } from '@/constants/theme';
+import { canvas, glass, panel, zona } from '@/constants/theme';
 import { enter, fx, pulse, reducedMotion, useCountUp } from '@/constants/motion';
 import { ITEM_STATUS_COUNT, ITEM_STATUS_LABEL, itemCountText, itemProgress, itemTone } from '@/constants/itemStatus';
 import { ITEM_OF_ORDER, effectiveItemStatus, lowestStageIndex, orderStage, stageCountText, stageLabel } from '@/utils/orderStatus';
@@ -15,7 +15,7 @@ import { ThemeColors } from '@/constants/colors';
 import StatusBadge, { STATUS_ICONS, statusConfig } from '@/components/StatusBadge';
 import { FileViewerModal, FilesGrid, fileKey, type FileEntry } from '@/components/editor/OrderFiles';
 import HistoryList from '@/components/order/HistoryList';
-import { SUPPLIER_EVENT_ICON, SUPPLIER_EVENT_LABEL, SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_PENDING_TINT, SUPPLIER_STEPS, dmy, isPaymentPending, nextSupplierStep, orderSupplierNames, sortedLog, supplierSteps } from '@/constants/supplierLog';
+import { SUPPLIER_EVENT_ICON, SUPPLIER_EVENT_LABEL, SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_PENDING_TINT, SUPPLIER_STEPS, dmy, isPaymentPending, nextSupplierStep, orderSupplierNames, sortedLog, supplierInk, supplierSteps } from '@/constants/supplierLog';
 import type { Customer, ItemStatus, OrderItem, OrderStatus } from '@/types';
 import { formatCurrency, formatDate } from '@/utils/calculations';
 import { margin, orderFigures } from '@/utils/analytics';
@@ -39,12 +39,6 @@ const pctLabel = (r: number) => `${String(r).replace('.', ',')} %`;
 const nb = (t: string) => t.replace(/ /g, ' ');
 /** Separador «·» pegado a lo de antes: si la línea se parte, el punto queda al final y nunca suelto al principio */
 const SEP = ' · ';
-
-/** Mezcla dos colores «#RRGGBB» (`t`: cuánto del segundo): texto oscuro de los trámites encima de su color suave */
-const mix = (a: string, b: string, t: number) => {
-  const ch = (x: string, k: number) => parseInt(x.slice(1 + k * 2, 3 + k * 2), 16);
-  return `#${[0, 1, 2].map(k => Math.round(ch(a, k) * (1 - t) + ch(b, k) * t).toString(16).padStart(2, '0')).join('')}`;
-};
 
 /** Tipos de IVA distintos de unas líneas, de mayor a menor */
 function vatRates(lines: { vat_percentage: number }[]): number[] {
@@ -237,7 +231,6 @@ export default function OrderDetailScreen() {
     <Pressable
       onPress={() => goEdit(section)}
       style={({ pressed }: { pressed: boolean; hovered?: boolean }) => [s.editBtn, pressed && { opacity: 0.6 }]}
-      hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={`edit-block-${section}`}
@@ -290,7 +283,7 @@ export default function OrderDetailScreen() {
       >
         {value}
       </Text>
-      <Text style={[s.tileSub, tiny && { fontSize: 11.5 }]} numberOfLines={1}>{sub}</Text>
+      <Text style={[s.tileSub, tiny && { fontSize: 12 }]} numberOfLines={1}>{sub}</Text>
     </View>
   );
 
@@ -346,7 +339,7 @@ export default function OrderDetailScreen() {
             const pp = t === 'paid' && payPend;
             const due = has && !d && t === next;
             const tint = SUPPLIER_EVENT_TINT[t];
-            const fg = pp ? red : d ? mix(tint, isDark ? '#FFFFFF' : '#000000', isDark ? 0.45 : 0.42) : due ? amber : colors.textSecondary;
+            const fg = pp ? red : d ? supplierInk(t, isDark) : due ? amber : colors.textSecondary;
             const look = pp
               ? { backgroundColor: isDark ? 'rgba(255,142,156,0.16)' : 'rgba(239,84,104,0.12)', borderColor: red, borderWidth: 1.5 }
               : d
@@ -371,7 +364,7 @@ export default function OrderDetailScreen() {
     sortedLog(item.supplier_log).map((e, k) => {
       const Icon = SUPPLIER_EVENT_ICON[e.type];
       const tint = SUPPLIER_EVENT_TINT[e.type];
-      const fg = mix(tint, isDark ? '#FFFFFF' : '#000000', isDark ? 0.45 : 0.42);
+      const fg = supplierInk(e.type, isDark);
       return (
         <View key={e.id || k} style={chips ? [s.logChip, { backgroundColor: tint + (isDark ? '24' : '17') }] : s.logEntry} testID={`item-logentry-${i}-${k}`}>
           <View style={[s.logIcon, { backgroundColor: tint + (isDark ? '33' : '26') }]}>
@@ -423,7 +416,7 @@ export default function OrderDetailScreen() {
             {c.nombre_empresa || 'Sin nombre de empresa'}
           </Text>
           {!!person && <Text style={[s.heroLine, phone && { fontSize: 16, marginTop: 6 }]} numberOfLines={1}>{person}</Text>}
-          <View style={[s.heroFacts, phone && { marginTop: 8 }]}>
+          <View style={[s.heroFacts, phone && { marginTop: 1 }]}>
             {!!addr && !compactHero && (
               <View style={s.heroFact}>
                 <MapPin size={17} color={colors.textSecondary} strokeWidth={2} />
@@ -584,7 +577,8 @@ export default function OrderDetailScreen() {
         </View>
       ) : (
         <View style={{ gap: 10 }}>
-          <View style={s.steps} accessibilityRole={'list' as never}>
+          {/* a 320 px, los pasos usan parte del margen de la tarjeta: «Procesando» entero a 12 px */}
+          <View style={[s.steps, tiny && { marginHorizontal: -10 }]} accessibilityRole={'list' as never}>
             <View style={[s.track, { backgroundColor: colors.fill }]}>
               {/* claro: hasta donde ha llegado alguno; fuerte: hasta donde han llegado todos */}
               {stage.partial && <View style={[s.trackFill, s.trackSome, { width: fillPct(stepIdx), backgroundColor: stDot + '59' }, enter(0, 'grow', { base: 500 })]} />}
@@ -615,7 +609,7 @@ export default function OrderDetailScreen() {
                   >
                     {done ? <Check size={16} color={onDot} strokeWidth={3} /> : <Icon size={15} color={half ? stDot : current || floor ? onDot : colors.textTertiary} strokeWidth={2.4} />}
                   </View>
-                  <Text style={[s.stepLabel, tiny && { fontSize: 11, letterSpacing: -0.2 }, { color: current ? col : done || half || floor ? colors.text : colors.textSecondary }, current && { fontWeight: '700' }]} numberOfLines={1}>{cfg.label}</Text>
+                  <Text style={[s.stepLabel, tiny && { fontSize: 12, letterSpacing: -0.35 }, { color: current ? col : done || half || floor ? colors.text : colors.textSecondary }, current && { fontWeight: '700' }]} numberOfLines={1}>{cfg.label}</Text>
                 </View>
               );
             })}
@@ -659,20 +653,14 @@ export default function OrderDetailScreen() {
   const nifCell = <Cell s={s} cols={clientCols} label="NIF" value={c.nif} />;
   const phoneCell = (
     <Cell s={s} cols={clientCols} label={phones.length > 1 ? 'Teléfonos' : 'Teléfono'} value={phones.length ? undefined : ''}>
-      {phones.map(t => (
-        <Text key={t} style={[s.cellValue, s.link]} onPress={() => void Linking.openURL(telUrl(t))} accessibilityRole="link" selectable>
-          {t}
-        </Text>
+      {phones.map((t, i) => (
+        <CellLink key={t} s={s} text={t} url={telUrl(t)} first={i === 0} last={i === phones.length - 1} />
       ))}
     </Cell>
   );
   const emailCell = (
     <Cell s={s} cols={clientCols} full={!wideClient} label="Email" value={c.email ? undefined : ''}>
-      {!!c.email && (
-        <Text style={[s.cellValue, s.link]} onPress={() => void Linking.openURL(mailtoUrl(c.email))} accessibilityRole="link" selectable numberOfLines={2}>
-          {c.email}
-        </Text>
-      )}
+      {!!c.email && <CellLink s={s} text={c.email} url={mailtoUrl(c.email)} first last />}
     </Cell>
   );
   const billingCell = <Cell s={s} cols={clientCols} full label="Dirección de facturación" value={addressLines.length ? addressLines.join('\n') : ''} />;
@@ -1171,6 +1159,7 @@ function StickyOrderBar({ shown, refLabel, client, onBack, backLabel, onEdit, wi
         <Pressable
           onPress={onEdit}
           disabled={!shown}
+          {...zona(2)}
           style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [sb.edit, { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill }, pressed && { transform: [{ scale: 0.96 }] }]}
           accessibilityRole="button"
           testID="sticky-edit-btn"
@@ -1194,6 +1183,18 @@ const sb = StyleSheet.create({
   edit: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 16, borderRadius: 999, flexShrink: 0, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'transform, background-color', transitionDuration: '160ms' } as object) : {}) },
   editText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
 });
+
+/**
+ * Teléfono o email de una rejilla: se ve como una línea de texto y se toca en 44 px de alto. Lo que sobra por arriba y
+ * por abajo se descuenta con márgenes; entre dos teléfonos quedan 44 px, para no llamar al que no es.
+ */
+function CellLink({ s, text, url, first, last }: { s: Styles; text: string; url: string; first?: boolean; last?: boolean }) {
+  return (
+    <Pressable onPress={() => void Linking.openURL(url)} style={[s.cellLink, first && { marginTop: -12 }, last && { marginBottom: -12 }]} accessibilityRole="link">
+      <Text style={[s.cellValue, s.link]} numberOfLines={2} selectable>{text}</Text>
+    </Pressable>
+  );
+}
 
 /** Dato de una rejilla: etiqueta pequeña encima y valor (o hijos, p. ej. enlaces) */
 function Cell({ s, cols, label, value, children, full, strong, testID }: { s: Styles; cols: number; label: string; value?: string; children?: React.ReactNode; full?: boolean; strong?: boolean; testID?: string }) {
@@ -1250,8 +1251,9 @@ function makeStyles(c: ThemeColors) {
     refDateText: { fontSize: 15, color: c.textSecondary, fontVariant: ['tabular-nums'] },
     heroClient: { marginTop: 16, fontWeight: '700', color: c.text },
     heroLine: { fontSize: 17, lineHeight: 22, color: c.textSecondary, marginTop: 8 },
-    heroFacts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 4, marginTop: 14 },
-    heroFact: { flexDirection: 'row', alignItems: 'center', gap: 7, minWidth: 0, maxWidth: '100%', minHeight: 30, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'opacity', transitionDuration: '200ms' } as object) : {}) },
+    // filas de 44 px para tocar el teléfono y el email; los márgenes descuentan lo que sobra de cada línea
+    heroFacts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, marginTop: 7, marginBottom: -7 },
+    heroFact: { flexDirection: 'row', alignItems: 'center', gap: 7, minWidth: 0, maxWidth: '100%', minHeight: 44, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'opacity', transitionDuration: '200ms' } as object) : {}) },
     heroFactText: { fontSize: 15, color: c.primary, flexShrink: 1 },
     heroItems: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 },
     heroItem: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.fill, borderRadius: 999, minHeight: 32, paddingLeft: 11, paddingRight: 13, maxWidth: '100%' },
@@ -1330,6 +1332,8 @@ function makeStyles(c: ThemeColors) {
     // datos en rejilla (cliente, pedido y documentos, seguimiento)
     grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 14 },
     cell: { flexGrow: 1, minWidth: 0, gap: 2 },
+    // con relleno (no con altura fija): un correo largo en dos líneas crece hacia abajo y no pisa su etiqueta
+    cellLink: { minHeight: 44, paddingVertical: 12, maxWidth: '100%', alignSelf: 'flex-start' },
     cellLabel: { fontSize: 13, lineHeight: 17, fontWeight: '500', color: c.textSecondary },
     cellValue: { fontSize: 15, lineHeight: 20, fontWeight: '500', color: c.text, ...(Platform.OS === 'web' ? ({ overflowWrap: 'anywhere' } as object) : {}) },
     link: { color: c.primary },

@@ -38,8 +38,9 @@ const cut = (p, sel) => p.evaluate(s => Array.from(document.querySelectorAll(s +
     await p.getByTestId('counter-pending').click(); await wait(500);
     const all = await p.locator('[data-testid^="order-card-"]').count();
     check('[390] pulsar un estado sigue filtrando la lista, y pulsarlo otra vez la deja entera', filtered === 1 && all === 5, `${filtered} y ${all}`);
-    const lbl = await p.evaluate(() => { const t = document.querySelector('[data-testid="nav-Referencias"] div[dir="auto"]'); return t ? { fs: getComputedStyle(t).fontSize, cut: t.scrollWidth > t.clientWidth + 1 } : null; });
-    check('[390] la barra de abajo lleva letra de 11 px y «Referencias» se lee entera', !!lbl && lbl.fs === '11px' && !lbl.cut, JSON.stringify(lbl));
+    // desde el 21/12/2026, nombres a 12 px: cada pestaña mide lo que su nombre y la marca se coloca encima de la activa
+    const barra = await p.evaluate(() => [...document.querySelectorAll('[data-testid^="nav-"] div[dir="auto"]')].map(t => ({ n: t.textContent, fs: getComputedStyle(t).fontSize, cut: t.scrollWidth > t.clientWidth + 1 })));
+    check('[390] la barra de abajo lleva letra de 12 px y los seis nombres se leen enteros', barra.length === 6 && barra.every(x => x.fs === '12px' && !x.cut), JSON.stringify(barra));
     // tarjeta: el cliente antes que la referencia, más grande
     const client = await box(p.getByTestId('order-card-o1').getByText('Construcciones García S.A.', { exact: true }));
     const ref = await box(p.getByTestId('order-ref-o1'));

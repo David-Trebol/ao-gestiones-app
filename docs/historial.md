@@ -235,6 +235,21 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
 - Revisado con Codex (solo lectura, sin datos de clientes): de ahí salieron el desplazamiento de «Asignar años», el contraste del gris de los gráficos y los nombres de los interruptores para lectores de pantalla.
 - No se ha probado en un iPhone de verdad; las pruebas son con un navegador que simula los tamaños.
 
+## 21/12/2026 · Accesibilidad y textos (paso 3 de las mejoras)
+
+- Aprobó seguir («Sí, sigue») con «letra mínima, botones más fáciles de tocar y esos contrastes».
+- **Medido antes y después** en todas las pantallas, ventanas y avisos, en claro y en oscuro: 23 letras de menos de 12 px, 25 textos con poco contraste y 64 botones de menos de 44 px. Ahora, ninguno; lo vigila `t39-accesibilidad.js`.
+- **Letra:** 12 px como mínimo. En el menú del móvil cada pestaña ocupa lo que mide su nombre (antes, todas igual), y así caben a 12 px en 390 y 375; en 360 y 320, solo iconos, como antes. El carril de la tableta pasa de 84 a 88 px por lo mismo.
+- **Contadores en móviles de 360 px:** los importes de 10.000 € o más van sin céntimos para que quepan (en los demás móviles, desde 100.000 €). El importe exacto sigue en la lista, en la ficha y para los lectores de pantalla.
+- **Toque:** la papelera, la «X» y las opciones se ven igual, pero se tocan en 44 px. Los teléfonos y los correos de la ficha y de Fabricantes van en filas de 44 px, para no llamar cuando se quería escribir.
+- **Se deja como en la maqueta:** los iconos blancos sobre los círculos de color de los estados no llegan a 3:1, pero son decorativos: el nombre va siempre al lado.
+- **Al apuntar un trámite del fabricante**, el botón de guardar es azul como los demás (antes, del color del trámite) y el formulario es una caja blanca con casillas grises: en modo oscuro, la nota no se distinguía del fondo.
+- **Pantalla de error:** con los colores de la app y los detalles técnicos plegados.
+- **«Enter»** guarda en Referencias y Fabricantes. En una referencia nueva, desde el nombre pasa al código si está vacío. En «Notas» es otra línea.
+- **Guardar dos veces seguidas** (dos «Enter» o «Enter» y el botón, con la conexión lenta) creaba dos fabricantes iguales: ya no. Una respuesta que llega tarde tampoco cierra ni vacía la ventana que se haya abierto después.
+- Lo revisó Codex (solo lectura del código, sin datos de clientes); de ahí salieron las zonas de toque de los botones con borde y la respuesta tardía.
+- No se ha probado en un iPhone de verdad; las pruebas son con un navegador que simula los tamaños.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |

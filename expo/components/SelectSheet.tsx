@@ -4,7 +4,7 @@ import { Check, Search, X } from '@/components/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { enter } from '@/constants/motion';
 import { useTheme } from '@/contexts/ThemeContext';
-import { radius, webInputReset } from '@/constants/theme';
+import { radius, webInputReset, zona } from '@/constants/theme';
 
 /** Quita acentos y mayúsculas para buscar («Martinez» encuentra «Martínez») */
 const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -61,7 +61,7 @@ export default function SelectSheet<T extends string>({ visible, title, options,
           <View style={styles.titleRow}>
             <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>{title}</Text>
             {wide && (
-              <Pressable onPress={onClose} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.x, { backgroundColor: hovered || pressed ? colors.fill : 'transparent' }]} accessibilityRole="button" accessibilityLabel="Cerrar">
+              <Pressable onPress={onClose} {...zona(5, 5)} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.x, { backgroundColor: hovered || pressed ? colors.fill : 'transparent' }]} accessibilityRole="button" accessibilityLabel="Cerrar">
                 <X size={18} color={colors.textSecondary} />
               </Pressable>
             )}
@@ -140,8 +140,8 @@ const styles = StyleSheet.create({
   x: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   list: { paddingHorizontal: 10, gap: 3 },
   check: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 10, height: 40, borderRadius: 10 },
-  searchInput: { flex: 1, minWidth: 0, height: 40, fontSize: 17, letterSpacing: -0.2, ...webInputReset },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 10, height: 44, borderRadius: 10 },
+  searchInput: { flex: 1, minWidth: 0, height: 44, fontSize: 17, letterSpacing: -0.2, ...webInputReset },
   noResults: { paddingHorizontal: 20, paddingVertical: 16 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, borderWidth: 1, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'background-color, transform, border-color', transitionDuration: '160ms' } as object) : {}) },
   optionLabel: { fontSize: 16, fontWeight: '500', letterSpacing: -0.2 },

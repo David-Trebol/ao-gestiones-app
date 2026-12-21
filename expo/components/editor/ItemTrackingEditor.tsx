@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } fro
 import { ChevronDown, Factory, Plus, Trash2, X } from '@/components/icons';
 import SelectSheet from '@/components/SelectSheet';
 import DateField from '@/components/DateField';
+import { zona } from '@/constants/theme';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import type { ThemeColors } from '@/constants/colors';
@@ -18,6 +19,7 @@ import {
   dmy,
   isPaymentPending,
   sortedLog,
+  supplierInk,
   supplierSteps,
 } from '@/constants/supplierLog';
 import type { ItemStatus, OrderFormItem, SupplierEventType } from '@/types';
@@ -135,6 +137,7 @@ export default function ItemTrackingEditor({ item, index, onChange, wide }: Prop
             <Pressable
               key={st}
               onPress={() => setStatus(st)}
+              {...zona(5)}
               style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [
                 s.chip,
                 on ? { backgroundColor: tone.bg, borderColor: tone.dot } : { backgroundColor: hovered ? colors.fill : colors.surface, borderColor: colors.border },
@@ -204,7 +207,7 @@ export default function ItemTrackingEditor({ item, index, onChange, wide }: Prop
       <View style={s.logHead}>
         <Text style={[s.label, { flex: 1 }]}>{log.length ? `Registro con el fabricante (${log.length})` : 'Registro con el fabricante'}</Text>
         {!adding && (
-          <Pressable onPress={openAdd} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.addLink, hovered && { backgroundColor: colors.fill }]} accessibilityRole="button" testID={`edit-item-log-add-${index}`}>
+          <Pressable onPress={openAdd} {...zona(4)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.addLink, hovered && { backgroundColor: colors.fill }]} accessibilityRole="button" testID={`edit-item-log-add-${index}`}>
             <Plus size={14} color={colors.primary} />
             <Text style={[s.addLinkText, { color: colors.primary }]}>Añadir apunte</Text>
           </Pressable>
@@ -229,31 +232,33 @@ export default function ItemTrackingEditor({ item, index, onChange, wide }: Prop
       {log.map((e, k) => {
         const Icon = SUPPLIER_EVENT_ICON[e.type];
         const tint = SUPPLIER_EVENT_TINT[e.type];
+        const ink = supplierInk(e.type, isDark);
         return (
           <View key={e.id} style={[s.entry, { borderColor: tint + '4D', backgroundColor: tint + (isDark ? '1A' : '0D') }]} testID={`edit-item-log-${index}-${k}`}>
-            <View style={[s.entryIcon, { backgroundColor: tint }]}><Icon size={13} color="#FFFFFF" /></View>
+            <View style={[s.entryIcon, { backgroundColor: tint + (isDark ? '33' : '26') }]}><Icon size={13} color={ink} /></View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={s.entryTitle}>
-                {SUPPLIER_EVENT_LABEL[e.type]} <Text style={{ color: tint, fontWeight: '700' }}>· {dmy(e.date)}</Text>
+                {SUPPLIER_EVENT_LABEL[e.type]} <Text style={{ color: ink, fontWeight: '700' }}>· {dmy(e.date)}</Text>
               </Text>
               {!!e.note && <Text style={s.entryNote}>{e.note}</Text>}
             </View>
-            <Pressable onPress={() => removeEntry(e.id)} hitSlop={8} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.iconBtn, hovered && { backgroundColor: colors.errorBg }]} accessibilityRole="button" accessibilityLabel={`Quitar apunte «${SUPPLIER_EVENT_LABEL[e.type]}» del ${dmy(e.date)}`} testID={`edit-item-log-del-${index}-${k}`}>
+            <Pressable onPress={() => removeEntry(e.id)} {...zona(4, 4)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.iconBtn, hovered && { backgroundColor: colors.errorBg }]} accessibilityRole="button" accessibilityLabel={`Quitar apunte «${SUPPLIER_EVENT_LABEL[e.type]}» del ${dmy(e.date)}`} testID={`edit-item-log-del-${index}-${k}`}>
               <Trash2 size={15} color={colors.error} />
             </Pressable>
           </View>
         );
       })}
       {adding && (
-        <View style={[s.addBox, { borderColor: colors.border, backgroundColor: colors.fill }]} testID={`edit-item-log-form-${index}`}>
+        <View style={[s.addBox, { borderColor: colors.border, backgroundColor: colors.surface }]} testID={`edit-item-log-form-${index}`}>
           <View style={s.chips}>
             {SUPPLIER_EVENT_ORDER.map(t => {
               const on = type === t;
               const Icon = SUPPLIER_EVENT_ICON[t];
+              const ink = supplierInk(t, isDark);
               return (
-                <Pressable key={t} onPress={() => setType(t)} style={[s.chip, on ? { backgroundColor: SUPPLIER_EVENT_TINT[t], borderColor: SUPPLIER_EVENT_TINT[t] } : { backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityRole="radio" aria-selected={on} testID={`edit-item-log-type-${index}-${t}`}>
-                  <Icon size={13} color={on ? '#FFFFFF' : SUPPLIER_EVENT_TINT[t]} />
-                  <Text style={[s.chipText, { color: on ? '#FFFFFF' : colors.text }]}>{SUPPLIER_EVENT_LABEL[t]}</Text>
+                <Pressable key={t} onPress={() => setType(t)} {...zona(5)} style={[s.chip, on ? { backgroundColor: SUPPLIER_EVENT_TINT[t] + (isDark ? '33' : '26'), borderColor: SUPPLIER_EVENT_TINT[t] } : { backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityRole="radio" aria-selected={on} testID={`edit-item-log-type-${index}-${t}`}>
+                  <Icon size={13} color={ink} />
+                  <Text style={[s.chipText, { color: on ? ink : colors.text }]}>{SUPPLIER_EVENT_LABEL[t]}</Text>
                 </Pressable>
               );
             })}
@@ -261,7 +266,7 @@ export default function ItemTrackingEditor({ item, index, onChange, wide }: Prop
           <View style={s.row}>
             <View style={{ flexGrow: 1, flexBasis: 200, minWidth: 180 }}><DateField label="Fecha" value={date} onChange={setDate} /></View>
             <TextInput
-              style={[s.input, { flexGrow: 2, flexBasis: 220, minWidth: 160, alignSelf: 'flex-end', backgroundColor: colors.surface }]}
+              style={[s.input, { flexGrow: 2, flexBasis: 220, minWidth: 160, alignSelf: 'flex-end', minHeight: 47, marginBottom: 12 }]}
               value={note}
               onChangeText={setNote}
               placeholder={type === 'other' ? 'Qué se ha hecho' : 'Nota (opcional): nº de pedido, importe…'}
@@ -271,11 +276,11 @@ export default function ItemTrackingEditor({ item, index, onChange, wide }: Prop
             />
           </View>
           <View style={s.row}>
-            <Pressable style={[s.smallBtn, { backgroundColor: SUPPLIER_EVENT_TINT[type] }]} onPress={addEntry} accessibilityRole="button" testID={`edit-item-log-save-${index}`}>
-              <Plus size={15} color="#FFFFFF" />
-              <Text style={[s.smallBtnText, { color: '#FFFFFF' }]}>{`Apuntar «${SUPPLIER_EVENT_LABEL[type]}»`}</Text>
+            <Pressable style={[s.smallBtn, { backgroundColor: colors.primaryFill }]} onPress={addEntry} accessibilityRole="button" testID={`edit-item-log-save-${index}`}>
+              <Plus size={15} color={colors.onPrimary} />
+              <Text style={[s.smallBtnText, { color: colors.onPrimary }]}>{`Apuntar «${SUPPLIER_EVENT_LABEL[type]}»`}</Text>
             </Pressable>
-            <Pressable style={[s.smallBtn, { backgroundColor: colors.surface }]} onPress={() => { setAdding(false); setMsg(null); }} accessibilityRole="button">
+            <Pressable style={[s.smallBtn, { backgroundColor: colors.fill }]} onPress={() => { setAdding(false); setMsg(null); }} accessibilityRole="button">
               <X size={15} color={colors.text} />
               <Text style={[s.smallBtnText, { color: colors.text }]}>Cancelar</Text>
             </Pressable>
@@ -325,7 +330,8 @@ function makeStyles(c: ThemeColors) {
     cols: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
     block: { gap: 8 },
     label: { fontSize: 13, fontWeight: '700', color: c.textSecondary, letterSpacing: -0.1 },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    // 36 px de alto y 8 entre filas: con la zona de toque, 44
+    chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, rowGap: 8 },
     chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1 },
     chipText: { fontSize: 13.5, fontWeight: '600' },
     dot: { width: 9, height: 9, borderRadius: 5 },
@@ -333,8 +339,9 @@ function makeStyles(c: ThemeColors) {
     select: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, backgroundColor: c.fill },
     selIcon: { width: 26, height: 26, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
     selText: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: '600' },
-    input: { minHeight: 44, borderRadius: 12, paddingHorizontal: 12, fontSize: 15, color: c.text, backgroundColor: c.fill },
-    smallBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: 10 },
+    // 16 px: con menos, el iPhone amplía la página al escribir
+    input: { minHeight: 44, borderRadius: 12, paddingHorizontal: 12, fontSize: 16, color: c.text, backgroundColor: c.fill },
+    smallBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 10 },
     smallBtnText: { fontSize: 14, fontWeight: '700' },
     logHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     addLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: 8, borderRadius: 8 },

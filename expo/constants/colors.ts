@@ -91,7 +91,7 @@ export const LightColors: ThemeColors = {
   primaryDark: '#0064D2',
   primaryLight: '#2997FF',
   primarySoft: 'rgba(0, 113, 227, 0.09)',
-  primarySoftAlt: 'rgba(0, 113, 227, 0.16)',
+  primarySoftAlt: 'rgba(0, 113, 227, 0.14)',
   // Iconos y datos de apoyo: gris neutro (antes azul acero)
   accent: '#6E6E73',
   background: '#F5F5F7',
@@ -100,11 +100,12 @@ export const LightColors: ThemeColors = {
   surfaceElevated: '#FFFFFF',
   text: '#1D1D1F',
   textSecondary: '#636366',
-  textTertiary: '#6E6E73',
+  // textos de ejemplo de las casillas: 4,9:1 sobre el gris de la casilla
+  textTertiary: '#67676C',
   border: 'rgba(0, 0, 0, 0.16)',
   borderLight: 'rgba(0, 0, 0, 0.06)',
   divider: 'rgba(0, 0, 0, 0.09)',
-  success: '#1D7A34',
+  success: '#1A7230',
   successBg: 'rgba(52, 199, 89, 0.14)',
   warning: '#A35200',
   warningBg: 'rgba(255, 149, 0, 0.14)',
@@ -121,7 +122,7 @@ export const LightColors: ThemeColors = {
   statusShippedBg: 'rgba(14, 165, 233, 0.14)',
   statusShippedText: '#0369A1',
   statusDeliveredBg: 'rgba(52, 199, 89, 0.15)',
-  statusDeliveredText: '#1D7A34',
+  statusDeliveredText: '#1A7230',
   statusCancelledBg: 'rgba(255, 59, 48, 0.13)',
   statusCancelledText: '#C4001A',
   white: '#FFFFFF',
@@ -159,7 +160,7 @@ export const DarkColors: ThemeColors = {
   surfaceElevated: '#2C2C2E',
   text: '#F5F5F7',
   textSecondary: '#A1A1A6',
-  textTertiary: '#98989D',
+  textTertiary: '#9D9DA2',
   border: 'rgba(255, 255, 255, 0.18)',
   borderLight: 'rgba(255, 255, 255, 0.08)',
   divider: 'rgba(255, 255, 255, 0.11)',
@@ -204,5 +205,3 @@ export const DarkColors: ThemeColors = {
   navActiveBg: 'rgba(41, 151, 255, 0.17)',
   navActiveText: '#2997FF',
 };
-
-export const Colors = LightColors;

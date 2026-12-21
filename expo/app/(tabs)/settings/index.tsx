@@ -36,7 +36,7 @@ import { CompactTitleBar, PageHeader, useCollapsingTitle, usePageLayout } from '
 import Button from '@/components/Button';
 import Segmented from '@/components/Segmented';
 import { IconTile } from '@/components/Tiles';
-import { canvas, panel, webInputReset } from '@/constants/theme';
+import { canvas, panel, pastilla, webInputReset } from '@/constants/theme';
 import { enter } from '@/constants/motion';
 import { exportOrdersToExcel } from '@/utils/exportExcel';
 import { downloadBackup } from '@/utils/backup';
@@ -426,7 +426,7 @@ export default function SettingsScreen() {
             <View style={[styles.userAvatar, { backgroundColor: colors.primarySoft }]}>
               <UserPlus size={19} color={colors.primary} />
             </View>
-            <Text style={[styles.rowTitle, styles.rowText, { color: colors.primary }]}>Añadir usuario</Text>
+            <Text style={[styles.rowTitle, styles.rowText, { color: colors.primaryOnTint }]}>Añadir usuario</Text>
           </Pressable>
         </>,
       )
@@ -599,7 +599,7 @@ export default function SettingsScreen() {
                 <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>Rol</Text>
                 <View style={[styles.roleSelector, { backgroundColor: colors.fill }]}>
                   <Pressable
-                    style={[styles.roleOption, formRole === 'admin' && [styles.roleOptionOn, { backgroundColor: isDark ? '#636366' : '#FFFFFF' }]]}
+                    style={[styles.roleOption, formRole === 'admin' && pastilla(isDark)]}
                     onPress={() => setFormRole('admin')}
                     accessibilityRole="radio"
                     aria-selected={formRole === 'admin'}
@@ -608,7 +608,7 @@ export default function SettingsScreen() {
                     <Text style={[styles.roleOptionText, { color: colors.text }, formRole === 'admin' && { fontWeight: '600' }]}>Administrador</Text>
                   </Pressable>
                   <Pressable
-                    style={[styles.roleOption, formRole === 'user' && [styles.roleOptionOn, { backgroundColor: isDark ? '#636366' : '#FFFFFF' }]]}
+                    style={[styles.roleOption, formRole === 'user' && pastilla(isDark)]}
                     onPress={() => setFormRole('user')}
                     accessibilityRole="radio"
                     aria-selected={formRole === 'user'}
@@ -709,7 +709,6 @@ const styles = StyleSheet.create({
   // los dos roles, como el selector de Pedidos: el elegido en una pastilla clara
   roleSelector: { flexDirection: 'row', borderRadius: 14, padding: 3 },
   roleOption: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 11, ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : {}) },
-  roleOptionOn: { ...(Platform.OS === 'web' ? ({ boxShadow: '0 3px 8px rgba(0,0,0,0.12), 0 1px 1px rgba(0,0,0,0.04)' } as object) : { elevation: 1 }) },
   roleOptionText: { fontSize: 14, fontWeight: '500' as const, letterSpacing: -0.15 },
   switchRow: {
     flexDirection: 'row',

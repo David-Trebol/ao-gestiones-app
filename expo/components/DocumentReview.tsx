@@ -4,7 +4,7 @@ import { AlertTriangle, Check, ChevronDown, ChevronUp, FileText, Info, X } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/contexts/ThemeContext';
 import { ThemeColors } from '@/constants/colors';
-import { radius, space, webInputReset } from '@/constants/theme';
+import { pastilla, radius, space, webInputReset } from '@/constants/theme';
 import type { Order, OrderFormData } from '@/types';
 import { calculateItemTotals, formatCurrency } from '@/utils/calculations';
 import { DOC_TYPE_LABEL_ES } from '@/utils/docread/labels';
@@ -248,7 +248,7 @@ export default function DocumentReview(p: Props) {
 
       <View style={s.sectionRow}>
         <Text style={s.section}>Datos del cliente</Text>
-        <Pressable onPress={() => setAll('cliente', !state.fields.some(f => f.group === 'cliente' && f.apply))} hitSlop={8} accessibilityRole="button">
+        <Pressable onPress={() => setAll('cliente', !state.fields.some(f => f.group === 'cliente' && f.apply))} style={s.linkBtn} accessibilityRole="button">
           <Text style={s.link}>{state.fields.some(f => f.group === 'cliente' && f.apply) ? 'Desmarcar todo' : 'Marcar todo'}</Text>
         </Pressable>
       </View>
@@ -451,33 +451,36 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
     warnText: { flex: 1, fontSize: 13, lineHeight: 18, color: c.text },
     section: { fontSize: 13, fontWeight: '600', color: c.textSecondary, textTransform: 'uppercase', letterSpacing: 0.4, marginTop: space.lg, marginBottom: 2, paddingHorizontal: 4 },
     sectionRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-    link: { fontSize: 14, color: c.primary, fontWeight: '500' },
+    // 44 px de alto sin mover nada: 16 por encima de la línea y los 8 que hay hasta la tarjeta
+    linkBtn: { paddingTop: 16, paddingBottom: 8, marginTop: -16, marginBottom: -8, paddingHorizontal: 8, marginRight: -8 },
+    link: { fontSize: 14, lineHeight: 20, color: c.primary, fontWeight: '500' },
     card: { backgroundColor: c.surface, borderRadius: radius.lg, overflow: 'hidden' },
     optionsCard: { backgroundColor: c.surface, borderRadius: radius.lg, padding: space.md, gap: space.sm, marginBottom: space.sm },
     optLabel: { fontSize: 13, color: c.textSecondary, fontWeight: '500' },
     vatRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     fieldRow: { flexDirection: 'row', gap: space.sm, paddingVertical: space.md, paddingRight: space.lg, paddingLeft: space.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.divider, borderLeftWidth: 3, borderLeftColor: 'transparent' },
     lineRow: { flexDirection: 'row', gap: space.sm, paddingVertical: space.md, paddingRight: space.md, paddingLeft: space.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.divider, borderLeftWidth: 3, borderLeftColor: 'transparent' },
-    checkHit: { width: 40, alignItems: 'center', paddingTop: 2, minHeight: 44 },
+    checkHit: { width: 44, alignItems: 'center', paddingTop: 2, minHeight: 44 },
     check: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: c.textTertiary, alignItems: 'center', justifyContent: 'center' },
     checkOn: { backgroundColor: c.primaryFill, borderColor: c.primaryFill },
     inlineCheck: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: c.surface, borderRadius: radius.lg, padding: space.md, marginTop: space.sm, minHeight: 44 },
     fieldHead: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 },
     fieldLabel: { fontSize: 13, color: c.textSecondary, fontWeight: '500' },
     pill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
-    pillText: { fontSize: 11, fontWeight: '600' },
-    fieldInput: { fontSize: 15, color: c.text, backgroundColor: c.fill, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 8, minHeight: 40, ...webInputReset },
+    pillText: { fontSize: 12, fontWeight: '600' },
+    // 16 px: con menos, el iPhone amplía la página al escribir
+    fieldInput: { fontSize: 16, color: c.text, backgroundColor: c.fill, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 8, minHeight: 44, ...webInputReset },
     note: { fontSize: 12, lineHeight: 16, color: c.textSecondary, marginTop: 4 },
     conflict: { fontSize: 12, lineHeight: 16, color: c.text, marginTop: 4, fontWeight: '500' },
     source: { fontSize: 12, lineHeight: 16, color: c.textTertiary, marginTop: 4, fontStyle: 'italic' },
     code: { fontSize: 12, fontWeight: '600', color: c.text, backgroundColor: c.fill, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
     numsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm },
     numCell: { flexGrow: 1, flexBasis: '22%', minWidth: 60 },
-    numLabel: { fontSize: 11, color: c.textSecondary, marginBottom: 2 },
-    numInput: { fontSize: 15, color: c.text, backgroundColor: c.fill, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 7, minHeight: 38, textAlign: 'right', fontVariant: ['tabular-nums'], ...webInputReset },
+    numLabel: { fontSize: 12, color: c.textSecondary, marginBottom: 2 },
+    numInput: { fontSize: 16, color: c.text, backgroundColor: c.fill, borderRadius: radius.sm, paddingHorizontal: 8, paddingVertical: 7, minHeight: 44, textAlign: 'right', fontVariant: ['tabular-nums'], ...webInputReset },
     segment: { flexDirection: 'row', backgroundColor: c.fill, borderRadius: 10, padding: 2, gap: 2 },
-    segBtn: { flex: 1, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 8, alignItems: 'center', justifyContent: 'center', minHeight: 40 },
-    segOn: { backgroundColor: c.surface, ...(Platform.OS === 'web' ? ({ boxShadow: '0 1px 3px rgba(0,0,0,0.12)' } as object) : { elevation: 1 }) },
+    segBtn: { flex: 1, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 8, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+    segOn: pastilla(isDark),
     segLabel: { fontSize: 13, fontWeight: '600', color: c.textSecondary, textAlign: 'center' },
     segSub: { fontSize: 12, color: c.textSecondary, marginTop: 1, maxWidth: '100%' },
     segLabelOn: { color: c.text },

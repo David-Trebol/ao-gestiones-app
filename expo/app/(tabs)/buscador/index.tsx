@@ -6,7 +6,7 @@ import { ArrowRight, Building2, CalendarDays, ChevronRight, Factory, FolderOpen,
 import { PageHeader, usePageLayout } from '@/components/Page';
 import { CodeTile, IconTile } from '@/components/Tiles';
 import { OrderStatusBadge } from '@/components/StatusBadge';
-import { canvas, heroFill, panel, webInputReset } from '@/constants/theme';
+import { canvas, heroFill, panel, webInputReset, zona } from '@/constants/theme';
 import { enter } from '@/constants/motion';
 import { FOCUS_SEARCH_EVENT } from '@/constants/navigation';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -558,7 +558,7 @@ export default function SearchScreen() {
                 setKind('all');
                 inputRef.current?.focus();
               }}
-              hitSlop={10}
+              {...zona(4, 4)}
               style={[s.clear, pointer]}
               accessibilityRole="button"
               accessibilityLabel="Borrar búsqueda"
@@ -588,7 +588,7 @@ function makeStyles(c: ThemeColors) {
     bullet: { flexDirection: 'row', gap: 8, marginTop: 6 },
     bulletDot: { fontSize: 15, lineHeight: 21, color: c.textSecondary },
     examples: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-    example: { paddingHorizontal: 14, minHeight: 40, borderRadius: 999, justifyContent: 'center', maxWidth: '100%' },
+    example: { paddingHorizontal: 15, minHeight: 44, borderRadius: 999, justifyContent: 'center', maxWidth: '100%' },
     exampleText: { fontSize: 14, fontWeight: '500', letterSpacing: -0.15 },
     // filtros por tipo: las mismas píldoras de 44 px que los filtros de Pedidos
     kinds: { flexDirection: 'row', gap: 8, paddingRight: 8 },

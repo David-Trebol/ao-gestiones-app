@@ -55,6 +55,6 @@ const s = StyleSheet.create({
   label: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   count: { fontSize: 13, fontWeight: '600', marginTop: 1 },
   hint: { fontSize: 12.5, lineHeight: 17 },
-  btn: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, borderWidth: 1 },
+  btn: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, borderWidth: 1 },
   btnText: { fontSize: 13.5, fontWeight: '700' },
 });

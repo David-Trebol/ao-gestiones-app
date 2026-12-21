@@ -24,7 +24,7 @@ export const NAV_SIDE_MIN = 768;
 export const NAV_FULL_MIN = 1200;
 /** Ancho de la barra lateral (con textos / solo iconos) */
 export const NAV_WIDTH_FULL = 248;
-export const NAV_WIDTH_COMPACT = 84;
+export const NAV_WIDTH_COMPACT = 88;
 /** Espacio que ocupa la barra flotante de móvil (para que el final de las listas no quede debajo) */
 export const TAB_BAR_SPACE = 96;
 
@@ -125,6 +125,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
   const activeIdx = items.findIndex(i => isActive(i.name));
   // medidas para el indicador que se desliza entre pestañas
   const [barW, setBarW] = useState(0);
+  const [tabWs, setTabWs] = useState<Record<string, number>>({});
   const [rows, setRows] = useState<{ y: number; h: number }[]>([]);
   const [itemsBoxH, setItemsBoxH] = useState(0);
   // cada medida nueva de la barra lateral; el paso siguiente solo se decide con medidas frescas, no con las de antes
@@ -138,20 +139,23 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
     // en el carril (solo iconos) el único paso que cambia algo es quitar los nombres
     if (sideOverflow) setFitLevel(l => (full ? Math.min(3, l + 1) : l < 2 ? 2 : 3));
   }, [measureTick, sideOverflow, full]);
-  // Barra de abajo (móvil): con cinco o seis pestañas, todo más junto; si los nombres no caben (necesitan unos 52 px
-  // a 10 px, por «Referencias»), solo iconos
+  // Barra de abajo (móvil): nombres a 12 px. A 390 px no caben en seis partes iguales («Referencias» ocupa 65 px y
+  // tocaría a 62), así que cada pestaña mide lo que su nombre más una parte igual del hueco que sobra.
   const n = items.length;
   const dense = n >= 6 || (n >= 5 && barW > 0 && barW < 400);
   const PAD = dense ? 4 : 6;
   const GAP = dense ? 0 : 4;
-  const tabW = barW > 0 ? (barW - PAD * 2 - GAP * (n - 1)) / n : 0;
-  // Por debajo de 55 px por pestaña (móviles de 360 o menos), solo iconos, como se decidió para los móviles estrechos
-  // Medido con la letra del sistema (la más ancha): «Referencias» ocupa 60,3 px a 11 px y 57,8 px a 10,5 px.
-  // 390 px: nombres a 11 px; 375 px: a 10,5 px; 360 y 320 px: solo iconos (el nombre sigue en la etiqueta de accesibilidad)
-  const iconsOnly = barW > 0 && tabW < 58.5;
+  // la lente sobresale un poco de su pestaña: así «Pedidos» (el nombre corto) no toca el borde curvo
+  const LENS = 3;
+  const tabW = barW > 0 ? (barW - (PAD + LENS) * 2 - GAP * (n - 1)) / n : 0;
+  // Con seis pestañas, los nombres juntos ocupan 313 px: a 390 px quedan unos 9 px entre ellos y a 375, unos 6.
+  // A 360 y 320 px, solo iconos, como se decidió para los móviles estrechos (el nombre sigue en la etiqueta de accesibilidad)
+  const iconsOnly = barW > 0 && tabW < 57.5;
   const crowded = barW > 0 && !iconsOnly && tabW < 66;
-  // Con poco sitio, la letra más grande que deja entero «Referencias» (11 px a partir de 58 px por pestaña, como en un móvil de 390)
-  const crowdedFont = tabW >= 61.5 ? 11 : 10.5;
+  // la lente se coloca con el ancho medido de cada pestaña
+  const lens = activeIdx >= 0 && items.slice(0, activeIdx + 1).every(i => tabWs[i.name] > 0)
+    ? { w: tabWs[items[activeIdx].name] + LENS * 2, x: PAD + items.slice(0, activeIdx).reduce((a, i) => a + tabWs[i.name] + GAP, 0) }
+    : null;
 
   // Lente que marca la pestaña activa (gris en la barra de abajo y en el carril; azul tenue en la barra lateral)
   const lensBg = isDark ? 'rgba(255,255,255,0.11)' : 'rgba(0,0,0,0.06)';
@@ -164,14 +168,14 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
     return (
       <View pointerEvents="box-none" style={[styles.bottomWrap, width < 420 && { paddingHorizontal: 4 }, { paddingBottom: Math.max(insets.bottom, 10) }]}>
         <View
-          style={[styles.bottom, liquidGlass(colors, isDark), { padding: PAD, gap: GAP }]}
+          style={[styles.bottom, liquidGlass(colors, isDark), { paddingVertical: PAD, paddingHorizontal: PAD + LENS, gap: GAP }]}
           onLayout={e => setBarW(e.nativeEvent.layout.width)}
           accessibilityRole={web ? ('navigation' as never) : undefined}
         >
-          {activeIdx >= 0 && barW > 0 && (
+          {lens && (
             <View
               pointerEvents="none"
-              style={[styles.bottomPill, { left: PAD, top: PAD, bottom: PAD, backgroundColor: lensBg, width: tabW, transform: [{ translateX: activeIdx * (tabW + GAP) }] }, slide]}
+              style={[styles.bottomPill, { left: 0, top: PAD, bottom: PAD, backgroundColor: lensBg, width: lens.w, transform: [{ translateX: lens.x }] }, slide]}
             />
           )}
           {items.map(({ name, label, Icon }) => {
@@ -181,6 +185,12 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
               <Pressable
                 key={name}
                 onPress={() => go(name)}
+                onLayout={e => {
+                  // en la web, con decimales: `layout` los redondea y la marca se iba desplazando hacia la última pestaña
+                  const nodo = (e.nativeEvent as { target?: unknown }).target as { getBoundingClientRect?: () => { width: number } } | undefined;
+                  const w = nodo?.getBoundingClientRect?.().width ?? e.nativeEvent.layout.width;
+                  setTabWs(prev => (prev[name] === w ? prev : { ...prev, [name]: w }));
+                }}
                 style={[styles.bottomItem, pointer]}
                 accessibilityRole="tab"
                 aria-selected={active}
@@ -191,7 +201,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
                   <Icon size={iconsOnly ? 25 : 24} color={tone} strokeWidth={active ? 2.1 : 1.7} />
                 </View>
                 {!iconsOnly && (
-                  <Text numberOfLines={1} style={[styles.bottomLabel, crowded && [styles.bottomLabelCrowded, { fontSize: crowdedFont }], { color: tone }]}>{label}</Text>
+                  <Text numberOfLines={1} style={[styles.bottomLabel, crowded && styles.bottomLabelCrowded, { color: tone }]}>{label}</Text>
                 )}
               </Pressable>
             );
@@ -285,7 +295,7 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
               {tight ? null : full ? (
                 <Text style={[styles.itemText, { color: active ? activeTone : colors.text }, active && { fontWeight: '600' }]}>{label}</Text>
               ) : (
-                <Text style={[styles.itemTextCompact, railLow && { fontSize: 10.5 }, { color: active ? activeTone : colors.textSecondary }, active && { fontWeight: '600' }]}>{label}</Text>
+                <Text style={[styles.itemTextCompact, { color: active ? activeTone : colors.textSecondary }, active && { fontWeight: '600' }]}>{label}</Text>
               )}
             </Pressable>
           );
@@ -315,12 +325,11 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
 const styles = StyleSheet.create({
   bottomWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', paddingHorizontal: 12 },
   bottom: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6, borderRadius: 33, width: '100%', maxWidth: 440 },
-  bottomPill: { position: 'absolute', left: 6, top: 6, bottom: 6, borderRadius: 27 },
+  bottomPill: { position: 'absolute', borderRadius: 27 },
   sidePill: { position: 'absolute', left: 0, right: 0, top: 0, borderRadius: 11, overflow: 'hidden' },
-  bottomItem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 54, borderRadius: 27 },
-  bottomLabel: { fontSize: 11, fontWeight: '500', letterSpacing: -0.1 },
-  // apretado: así queda algo de aire entre «Referencias» y «Fabricantes» a 11 px en 390
-  bottomLabelCrowded: { fontSize: 10, letterSpacing: -0.4 },
+  bottomItem: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 54, borderRadius: 27 },
+  bottomLabel: { fontSize: 12, fontWeight: '500', letterSpacing: -0.1 },
+  bottomLabelCrowded: { letterSpacing: -0.3 },
   sideWrap: { height: '100%', paddingLeft: 10, paddingVertical: 10 },
   side: { flex: 1, borderRadius: 24, overflow: 'hidden' },
   sideRail: { paddingVertical: 14, gap: 12 },
@@ -333,10 +342,10 @@ const styles = StyleSheet.create({
   newBtnRound: { width: 52, height: 52, borderRadius: 26, alignSelf: 'center' },
   newBtnText: { fontSize: 15, fontWeight: '600', letterSpacing: -0.2 },
   items: { gap: 2, flex: 1 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 42, paddingHorizontal: 12, borderRadius: 11, overflow: 'hidden' },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 12, borderRadius: 11, overflow: 'hidden' },
   itemCompact: { flexDirection: 'column', gap: 3, paddingHorizontal: 0, minHeight: 58, justifyContent: 'center', borderRadius: 16 },
   itemText: { fontSize: 15, fontWeight: '500', letterSpacing: -0.2 },
-  itemTextCompact: { fontSize: 11, fontWeight: '500', letterSpacing: -0.25 },
+  itemTextCompact: { fontSize: 12, fontWeight: '500', letterSpacing: -0.3 },
   user: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 12, paddingHorizontal: 8, paddingBottom: 2, borderTopWidth: StyleSheet.hairlineWidth },
   avatar: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 14, fontWeight: '600' },

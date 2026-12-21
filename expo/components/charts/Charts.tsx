@@ -321,8 +321,8 @@ const makeStyles = (c: ThemeColors) =>
     barDown: { borderBottomLeftRadius: 4, borderBottomRightRadius: 4 },
     scrollHint: { fontSize: 12, color: c.textSecondary, marginTop: 2 },
     capLabel: { position: 'absolute', textAlign: 'center', fontSize: 12, fontWeight: '700', color: c.text, ...tabular },
-    xLabel: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: 11.5, color: c.textSecondary },
-    yLabel: { position: 'absolute', right: 8, left: 0, textAlign: 'right', fontSize: 11.5, color: c.textSecondary, ...tabular },
+    xLabel: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: 12, color: c.textSecondary },
+    yLabel: { position: 'absolute', right: 8, left: 0, textAlign: 'right', fontSize: 12, color: c.textSecondary, ...tabular },
 
     rankRow: { paddingVertical: 12 },
     rankSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider },

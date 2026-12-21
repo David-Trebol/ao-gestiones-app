@@ -60,7 +60,7 @@ export default function EditLockScreen({ lock, onRetry }: { lock: EditLock; onRe
               accessibilityRole="button"
               testID="edit-locked-retry"
             >
-              <Text style={[styles.btnText, { color: colors.primary }]}>Comprobar ahora</Text>
+              <Text style={[styles.btnText, { color: colors.primaryOnTint }]}>Comprobar ahora</Text>
             </Pressable>
           </View>
         </View>

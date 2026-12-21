@@ -79,7 +79,6 @@ export default function HistoryList({ items, createdAt, loading, error, onRestor
             <Pressable
               onPress={() => onRestore(h)}
               style={({ pressed }) => [s.restore, pressed && { opacity: 0.65 }]}
-              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={`Restaurar el pedido como estaba antes del cambio del ${when}`}
               testID={`history-restore-${k}`}

@@ -23,7 +23,7 @@ import { useOrderActions } from '@/hooks/useOrderActions';
 import SelectSheet from '@/components/SelectSheet';
 import { LightColors as StaticColors } from '@/constants/colors';
 import { PAGE_MAX, usePageLayout } from '@/components/Page';
-import { canvas, glass, panel, webInputReset } from '@/constants/theme';
+import { canvas, glass, panel, webInputReset, zona } from '@/constants/theme';
 import { useTheme } from '@/contexts/ThemeContext';
 import { OrderConflictError, useData } from '@/contexts/DataContext';
 import { useOrderEditLock, type EditLock } from '@/hooks/useOrderEditLock';
@@ -917,7 +917,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
       subtitle="Oferta, proforma, factura o albarán. Se guardan con el pedido al pulsar «Guardar»."
       action={
         canSplit && panelHidden && fileEntries.length > 0 ? (
-          <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.addBtn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft }]} onPress={() => setPanelHidden(false)} accessibilityRole="button" testID="files-panel-show">
+          <Pressable {...zona(5)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.addBtn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft }]} onPress={() => setPanelHidden(false)} accessibilityRole="button" testID="files-panel-show">
             <Eye size={14} color={colors.primary} />
             <Text style={[styles.addBtnText, { color: colors.primaryOnTint }]}>Ver al lado</Text>
           </Pressable>
@@ -938,6 +938,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
 
   const submitButton = (
     <Pressable
+      {...(compact ? zona(4) : {})}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.submitBtn, compact && styles.submitBtnCompact, { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill, opacity: saving ? 0.6 : pressed ? 0.85 : 1 }]}
       onPress={handleSubmit}
       disabled={saving}
@@ -1009,13 +1010,14 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
           <Pressable
             onPress={handleScanAction}
             disabled={!!scan}
+            {...zona(4)}
             style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [styles.scanPill, { backgroundColor: hovered || pressed ? colors.primarySoftAlt : colors.primarySoft, opacity: scan ? 0.5 : 1 }]}
             testID="scan-document-btn"
             accessibilityRole="button"
             accessibilityLabel="Leer datos de un documento (PDF o foto)"
           >
             <ScanLine size={17} color={colors.primary} />
-            {width >= 420 && !compact && <Text style={[styles.scanPillText, { color: colors.primary }]}>Leer documento</Text>}
+            {width >= 420 && !compact && <Text style={[styles.scanPillText, { color: colors.primaryOnTint }]}>Leer documento</Text>}
           </Pressable>
           {compact && submitButton}
           </View>
@@ -1050,7 +1052,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                   <Text style={styles.extractingTitle}>Leyendo documento…</Text>
                   <Text style={styles.extractingSubtitle} numberOfLines={1}>{scan.fileName}</Text>
                 </View>
-                <Pressable onPress={cancelExtraction} hitSlop={10} style={styles.extractingCancel} accessibilityRole="button" accessibilityLabel="Cancelar lectura">
+                <Pressable onPress={cancelExtraction} style={styles.extractingCancel} accessibilityRole="button" accessibilityLabel="Cancelar lectura">
                   <X size={18} color="rgba(255,255,255,0.8)" />
                 </Pressable>
               </View>
@@ -1288,12 +1290,12 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                 action={
                   <View style={styles.actionsRow}>
                     {formData.items.length > 1 && (
-                      <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.addBtn, { backgroundColor: hovered ? colors.fill : colors.surface, borderWidth: 1, borderColor: colors.border }]} onPress={() => setItemsSheet(true)} accessibilityRole="button" accessibilityLabel="Cambiar el estado de todos los productos" testID="edit-items-status-all">
+                      <Pressable {...zona(6)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.addBtn, { backgroundColor: hovered ? colors.fill : colors.surface, borderWidth: 1, borderColor: colors.border }]} onPress={() => setItemsSheet(true)} accessibilityRole="button" accessibilityLabel="Cambiar el estado de todos los productos" testID="edit-items-status-all">
                         <Text style={[styles.addBtnText, { color: colors.text }]}>{tiny ? 'Todos' : 'Estado de todos'}</Text>
                         <ChevronDown size={14} color={colors.text} />
                       </Pressable>
                     )}
-                      <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.addBtn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft }]} onPress={addItem} accessibilityRole="button" accessibilityLabel="Añadir producto" testID="add-item-btn">
+                      <Pressable {...zona(5)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.addBtn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft }]} onPress={addItem} accessibilityRole="button" accessibilityLabel="Añadir producto" testID="add-item-btn">
                         <Plus size={14} color={colors.primary} />
                         <Text style={[styles.addBtnText, { color: colors.primaryOnTint }]}>Añadir producto</Text>
                       </Pressable>
@@ -1368,7 +1370,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                           <View style={styles.itemHeader}>
                             <Text style={[styles.itemTitle, { color: colors.textSecondary }]}>Línea {index + 1}</Text>
                             {formData.items.length > 1 && (
-                              <Pressable onPress={() => removeItem(index)} hitSlop={8} style={[styles.deleteBtn, { backgroundColor: colors.errorBg }]} accessibilityRole="button" accessibilityLabel={`Quitar línea ${index + 1}`}>
+                              <Pressable onPress={() => removeItem(index)} {...zona(7, 7)} style={[styles.deleteBtn, { backgroundColor: colors.errorBg }]} accessibilityRole="button" accessibilityLabel={`Quitar línea ${index + 1}`}>
                                 <Trash2 size={14} color={colors.error} />
                               </Pressable>
                             )}
@@ -1455,7 +1457,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                     title="Envío"
                     subtitle="«Gastos de envío» son líneas de portes con su IVA. «Envío extra» es un importe fijo que se suma tal cual al total, sin añadirle IVA."
                     action={
-                      <Pressable style={[styles.addBtn, { backgroundColor: colors.primarySoft }]} onPress={addShippingItem} accessibilityRole="button" accessibilityLabel="Añadir gasto de envío">
+                      <Pressable {...zona(5)} style={[styles.addBtn, { backgroundColor: colors.primarySoft }]} onPress={addShippingItem} accessibilityRole="button" accessibilityLabel="Añadir gasto de envío">
                         <Plus size={14} color={colors.primary} />
                         <Text style={[styles.addBtnText, { color: colors.primaryOnTint }]}>Añadir gasto</Text>
                       </Pressable>
@@ -1468,7 +1470,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                         <View key={index} style={[styles.itemCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
                           <View style={styles.itemHeader}>
                             <Text style={[styles.itemTitle, { color: colors.textSecondary }]}>Gasto de envío {index + 1}</Text>
-                            <Pressable onPress={() => removeShippingItem(index)} hitSlop={8} style={[styles.deleteBtn, { backgroundColor: colors.errorBg }]} accessibilityRole="button" accessibilityLabel={`Quitar gasto de envío ${index + 1}`}>
+                            <Pressable onPress={() => removeShippingItem(index)} {...zona(7, 7)} style={[styles.deleteBtn, { backgroundColor: colors.errorBg }]} accessibilityRole="button" accessibilityLabel={`Quitar gasto de envío ${index + 1}`}>
                               <Trash2 size={14} color={colors.error} />
                             </Pressable>
                           </View>
@@ -1516,12 +1518,13 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                           <Pressable
                             key={n}
                             onPress={() => setFormData(prev => ({ ...prev, owner: prev.owner === n ? '' : n }))}
+                            {...zona(4)}
                             style={[styles.chipSmall, { backgroundColor: formData.owner === n ? colors.primarySoftAlt : colors.fill }]}
                             accessibilityRole="button"
                             aria-selected={formData.owner === n}
                             accessibilityLabel={`Responsable: ${n}`}
                           >
-                            <Text style={[styles.chipSmallText, { color: formData.owner === n ? colors.primary : colors.textSecondary }]}>{n}</Text>
+                            <Text style={[styles.chipSmallText, { color: formData.owner === n ? colors.primaryOnTint : colors.textSecondary }]}>{n}</Text>
                           </Pressable>
                         ))}
                       </View>
@@ -1546,7 +1549,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                   title="Envío"
                   subtitle="«Gastos de envío» son líneas de portes con su IVA. «Envío extra» es un importe fijo que se suma tal cual al total, sin añadirle IVA."
                   action={
-                    <Pressable style={[styles.addBtn, { backgroundColor: colors.primarySoft }]} onPress={addShippingItem} accessibilityRole="button" accessibilityLabel="Añadir gasto de envío">
+                    <Pressable {...zona(5)} style={[styles.addBtn, { backgroundColor: colors.primarySoft }]} onPress={addShippingItem} accessibilityRole="button" accessibilityLabel="Añadir gasto de envío">
                       <Plus size={14} color={colors.primary} />
                       <Text style={[styles.addBtnText, { color: colors.primaryOnTint }]}>Añadir gasto</Text>
                     </Pressable>
@@ -1559,7 +1562,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                       <View key={index} style={[styles.itemCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
                         <View style={styles.itemHeader}>
                           <Text style={[styles.itemTitle, { color: colors.textSecondary }]}>Gasto de envío {index + 1}</Text>
-                          <Pressable onPress={() => removeShippingItem(index)} hitSlop={8} style={[styles.deleteBtn, { backgroundColor: colors.errorBg }]} accessibilityRole="button" accessibilityLabel={`Quitar gasto de envío ${index + 1}`}>
+                          <Pressable onPress={() => removeShippingItem(index)} {...zona(7, 7)} style={[styles.deleteBtn, { backgroundColor: colors.errorBg }]} accessibilityRole="button" accessibilityLabel={`Quitar gasto de envío ${index + 1}`}>
                             <Trash2 size={14} color={colors.error} />
                           </Pressable>
                         </View>
@@ -1607,12 +1610,13 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                         <Pressable
                           key={n}
                           onPress={() => setFormData(prev => ({ ...prev, owner: prev.owner === n ? '' : n }))}
+                          {...zona(4)}
                           style={[styles.chipSmall, { backgroundColor: formData.owner === n ? colors.primarySoftAlt : colors.fill }]}
                           accessibilityRole="button"
                           aria-selected={formData.owner === n}
                           accessibilityLabel={`Responsable: ${n}`}
                         >
-                          <Text style={[styles.chipSmallText, { color: formData.owner === n ? colors.primary : colors.textSecondary }]}>{n}</Text>
+                          <Text style={[styles.chipSmallText, { color: formData.owner === n ? colors.primaryOnTint : colors.textSecondary }]}>{n}</Text>
                         </Pressable>
                       ))}
                     </View>
@@ -1955,7 +1959,7 @@ function NumberFormField({ label, value, onChangeValue, integer, emptyValue = 0,
 
 const formFieldStyles = StyleSheet.create({
   bareContainer: { marginBottom: 0 },
-  bareInput: { paddingVertical: 8, paddingHorizontal: 10, fontSize: 15, minHeight: 40 },
+  bareInput: { paddingVertical: 8, paddingHorizontal: 10, fontSize: 15 },
   collapseRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, marginBottom: 4 },
   collapseText: { flex: 1, minWidth: 0, fontSize: 16, letterSpacing: -0.2 },
   container: {
@@ -1970,7 +1974,8 @@ const formFieldStyles = StyleSheet.create({
   message: { fontSize: 12, lineHeight: 16, marginTop: 4 },
   // tarjeta de sección, como los bloques de la ficha: radio 22, título 20/700 dentro y 18 px a los lados
   sectionCard: { borderRadius: 22, marginBottom: 16 },
-  sectionHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 10, minHeight: 44, paddingHorizontal: 18, paddingTop: 14 },
+  // zIndex: la zona de toque de sus botones baja unos píxeles sobre el contenido, que si no la taparía
+  sectionHead: { zIndex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 10, minHeight: 44, paddingHorizontal: 18, paddingTop: 14 },
   sectionTitleRow: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 },
   sectionTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700' as const, letterSpacing: -0.44, flexShrink: 1 },
   sectionCount: { fontSize: 17, fontWeight: '600' as const, fontVariant: ['tabular-nums'] },
@@ -1985,7 +1990,7 @@ const formFieldStyles = StyleSheet.create({
   },
   label: { fontSize: 13, fontWeight: '500' as const, color: StaticColors.textSecondary, marginBottom: LABEL_GAP,
   },
-  input: { backgroundColor: StaticColors.background, borderWidth: 1.5, borderColor: 'transparent', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, letterSpacing: -0.2, ...webInputReset,
+  input: { backgroundColor: StaticColors.background, borderWidth: 1.5, borderColor: 'transparent', borderRadius: 10, minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, letterSpacing: -0.2, ...webInputReset,
     color: StaticColors.text,
   },
   multiline: {
@@ -2007,7 +2012,7 @@ const styles = StyleSheet.create({
   restoreText: { flex: 1, minWidth: 0, fontSize: 14.5, lineHeight: 21 },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
-  chipSmall: { minHeight: 32, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center' },
+  chipSmall: { minHeight: 36, paddingHorizontal: 13, borderRadius: 999, justifyContent: 'center' },
   chipSmallText: { fontSize: 13, fontWeight: '500' as const },
   help: { fontSize: 12, lineHeight: 16 },
   errorText: { fontSize: 12, marginTop: -8, marginBottom: 12 },
@@ -2020,7 +2025,7 @@ const styles = StyleSheet.create({
   note: { fontSize: 13, lineHeight: 18, padding: 10, borderRadius: 10, marginBottom: 12, overflow: 'hidden' },
   fieldGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 4 },
   itemTitle: { fontSize: 13, fontWeight: '600' as const, textTransform: 'uppercase', letterSpacing: 0.3 },
-  calcTag: { fontSize: 11, fontWeight: '600' as const, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden', textTransform: 'uppercase', letterSpacing: 0.3 },
+  calcTag: { fontSize: 12, fontWeight: '600' as const, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden', textTransform: 'uppercase', letterSpacing: 0.3 },
   saveBar: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, paddingHorizontal: 16 },
   saveBarInner: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%', alignSelf: 'center' },
   saveBarLabel: { fontSize: 12 },
@@ -2137,7 +2142,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   scanErrorBtn: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: 999,
     alignItems: 'center',
@@ -2159,6 +2164,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    minHeight: 34,
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 999, backgroundColor: StaticColors.primarySoft, borderWidth: 0, borderColor: 'transparent',
@@ -2288,11 +2294,11 @@ const styles = StyleSheet.create({
   tName: { flex: 1, minWidth: 180 },
   tMoney: { width: 104, textAlign: 'right' },
   tPct: { width: 64, textAlign: 'right' },
-  tCalc: { width: 132, alignItems: 'flex-end', paddingTop: 2 },
+  tCalc: { width: 132, alignItems: 'flex-end', paddingTop: 4 },
   tCalcMain: { fontSize: 15, fontWeight: '700' as const, fontVariant: ['tabular-nums'] },
   tCalcSub: { fontSize: 12, fontVariant: ['tabular-nums'] },
-  tDel: { width: 36, alignItems: 'center' },
-  tDelBtn: { width: 36, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  tDel: { width: 44, alignItems: 'center' },
+  tDelBtn: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   tErr: { fontSize: 12, marginTop: 2 },
   tWarn: { paddingHorizontal: 12, marginTop: -4, marginBottom: 8 },
 });
