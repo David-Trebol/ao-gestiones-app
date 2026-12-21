@@ -89,7 +89,7 @@ export default function CarpetaReferencia() {
   return (
     <CarpetaPagina lugar={{ year, code: m.code, id: m.id }} titulo={m.name} subtitulo={`${plural(lista.length, 'pedido')} en ${year}`} volver={volver} onNuevo={nuevo}>
       {lista.length === 0 ? (
-        <EmptyState title="No hay pedidos" description="No se encontraron pedidos con esta referencia" actionLabel="Nuevo Pedido" onAction={nuevo} />
+        <EmptyState title="No hay pedidos" description="No se encontraron pedidos con esta referencia" actionLabel="Nuevo pedido" crear onAction={nuevo} />
       ) : (
         <>
           {useTable ? (

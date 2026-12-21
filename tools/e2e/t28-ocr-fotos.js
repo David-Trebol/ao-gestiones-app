@@ -40,7 +40,7 @@ const CASES = [
     await p.getByTestId('login-submit').click(); await wt(2500);
     await p.goto(base + '/order-form', { waitUntil: 'networkidle' }); await wt(1800);
     const t0 = Date.now(); watching = true;
-    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByTestId('scan-document-btn').click()]);
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByTestId('scan-document-big').click()]);
     await fc.setFiles(path.join(S, file));
     const ok = await p.getByText('Revisar datos del documento').waitFor({ timeout: 240000 }).then(() => true).catch(() => false);
     const secs = ((Date.now() - t0) / 1000).toFixed(0);

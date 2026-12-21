@@ -170,7 +170,7 @@ const medir = ({ tactil, quieto }) => {
     await ir('/order-form?editOrderId=o5', '', [['-eliminar', () => id('delete-order-btn')], ['-confirmar', () => id('web-alert-btn-Eliminar')], ['aviso «Deshacer»', () => p.getByTestId('toast-action').waitFor({ timeout: 5000 })]]);
     // revisión de un documento leído
     await ir('/order-form', '', [['revisión del documento', async () => {
-      const [fc] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), id('scan-document-btn')]);
+      const [fc] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), id('scan-document-big')]);
       await fc.setFiles(path.join(__dirname, '..', 'samples', '03-presupuesto-dos-columnas.pdf')); await p.getByText('Revisar datos del documento').waitFor({ timeout: 60000 }); await w8(500);
     }]]);
 
@@ -185,7 +185,7 @@ const medir = ({ tactil, quieto }) => {
       await abre('/manufacturers'); await id('create-manufacturer-btn'); await w8(400);
       await casilla('create-name-input').fill(nm); await casilla('create-name-input').press('Enter'); await w8(300);
       check(`${T} «Enter» en el nombre pasa al código si está vacío`, await p.evaluate(() => document.activeElement?.dataset?.testid === 'create-code-input') && guardados('manufacturers') === n);
-      espera = 600; await casilla('create-code-input').fill('NVA'); await dosEnter(); await p.getByText('Crear', { exact: true }).last().click(); await w8(1300);
+      espera = 600; await casilla('create-code-input').fill('NVA'); await dosEnter(); await p.getByText('Crear', { exact: true }).last().click({ force: true }); await w8(1300); // «force»: mientras guarda, el botón está apagado
       check(`${T} «Enter» dos veces y el botón: se guarda una sola vez y se cierra`, guardados('manufacturers') === n + 1 && mock.db.manufacturers.some(x => x.name === nm) && (await casilla('create-code-input').count()) === 0, `${guardados('manufacturers') - n} envíos`);
       const edita = async mId => { await toca(`[data-testid="manufacturer-menu-${mId}"]`); await w8(300); await texto('Editar nombre y código'); await w8(400); };
       n = guardados('manufacturers'); await edita('m1'); await casilla('edit-name-input').fill('Acme cambiada'); await casilla('edit-name-input').press('Enter');

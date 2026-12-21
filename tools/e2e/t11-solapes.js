@@ -42,8 +42,9 @@ const visibleMarks = (p, marks) => p.evaluate(ms => {
     await p.goto(base + '/?r=' + Date.now(), { waitUntil: 'networkidle' }); await p.waitForTimeout(1500);
     await p.getByTestId('login-username').fill('admin@ao-gestiones.test'); await p.getByTestId('login-password').fill(PASSWORD);
     await p.getByTestId('login-submit').click(); await p.waitForTimeout(2500);
-    const PED = ['Resumen y lista', 'Todos los pedidos'], FAB = ['Crear'], AJU = ['Cerrar sesión', 'Apariencia'];
+    const PED = ['Resumen y lista', 'Todos los pedidos'], FAB = ['Aún no hay fabricantes'], AJU = ['Cerrar sesión', 'Apariencia'];
     await p.getByTestId('nav-Fabricantes').click(); await p.waitForTimeout(1200);
+    check(`[${tag}] en Fabricantes se ve su contenido`, (await visibleMarks(p, FAB)).length === 1);
     check(`[${tag}] en Fabricantes no se ve Pedidos`, (await visibleMarks(p, PED)).length === 0, (await visibleMarks(p, PED)).join(','));
     await p.getByTestId('nav-Ajustes').click(); await p.waitForTimeout(1200);
     let v = await visibleMarks(p, [...PED, ...FAB]);

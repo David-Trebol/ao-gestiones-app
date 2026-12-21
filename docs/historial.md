@@ -250,6 +250,20 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
 - Lo revisó Codex (solo lectura del código, sin datos de clientes); de ahí salieron las zonas de toque de los botones con borde y la respuesta tardía.
 - No se ha probado en un iPhone de verdad; las pruebas son con un navegador que simula los tamaños.
 
+## 21/12/2026 · Aspecto y colocación (paso 4 de las mejoras)
+
+- Aprobó seguir («Sí, sigue») con los siete puntos del paso, el botón «Adjuntar archivo» y la guía de estilo. No cambian los datos, los cálculos ni la forma de trabajar.
+- **Ancho y rejilla:** las seis pestañas empiezan y acaban en el mismo sitio. Las tarjetas de carpetas, Referencias y Fabricantes van en columnas iguales de borde a borde (2 en tableta, 3 en 1440 y 4 en 1920); en el móvil, una debajo de otra.
+- **Dos cabeceras:** la de las pestañas (título grande) y la de lo que se abre desde ellas («‹ adónde vuelve» y título). La Papelera ya es como una carpeta y «‹ Ajustes» vuelve siempre, también si se entra por su enlace.
+- **Nombres:** crear se dice igual en todas partes («Nuevo pedido», «Nueva referencia», «Nuevo fabricante», «Nuevo año», «Nuevo usuario»). Las ventanas acaban en «Crear» y, al editar, en «Guardar». «Añadir» queda para lo de dentro de un pedido: producto, gasto o apunte.
+- **«Leer documento»** está en un solo sitio: arriba en un pedido nuevo sin archivos; si ya tiene archivos, junto a ellos.
+- **Móvil tumbado:** los contadores ocupan una fila y los avisos son tres píldoras que filtran la lista. En 844 × 390, el primer pedido se ve sin bajar (antes solo se veían contadores y avisos). Las ventanas ponen las casillas de dos en dos.
+- **Papelera vacía:** una sola explicación, centrada.
+- **Editor:** «Archivos» y «Cliente» acababan a 6 px del borde de su tarjeta; ahora, a 18 px como los lados.
+- **Fallo encontrado al probar, que ya estaba publicado:** la barra que aparece al bajar, aunque no se viera, tapaba parte de «‹ volver», «Nuevo» y «Editar» (entre un 7 % y un 35 % del botón, según la pantalla, y más con «reducir movimiento»), y pulsar justo ahí no hacía nada. Ya no tapa nada; lo vigila `t40-aspecto.js`, que prueba esos botones punto por punto.
+- **También arreglado al revisar** (yo y Codex, que solo leyó el código, sin datos de clientes): si no se puede leer un documento, el aviso queda a la vista aunque el botón esté más abajo; pulsar dos veces «Guardar» en «Asignar años» o «Crear» en «Nuevo año» ya no manda dos veces lo mismo; y las píldoras de avisos enseñan justo los pedidos que cuentan aunque haya otro filtro puesto.
+- No se ha probado en un iPhone de verdad; las pruebas son con un navegador que simula los tamaños.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |
@@ -273,6 +287,7 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
 | Estado del pedido | Lo dicen sus productos (Pendiente → Procesando → Enviado → Entregado, con «… parcialmente»); solo Cancelado se pone a mano. Decidido el 17/12/2026 |
 | Ficha en el móvil | Cabecera corta y productos a la vista al abrir; cada producto con «sin IVA» y sus cifras en dos líneas. Decidido el 18/12/2026 |
 | Rediseño visual | Grises neutros, azul en botones y enlaces, marca solo en el logo; letra del sistema de Apple o Inter; fondo liso y vidrio solo en barras flotantes; animaciones vistosas con «reducir movimiento». Sustituye a Figtree y al «vidrio cálido». Decidido y aprobado («Sí, empieza») el 18/12/2026 |
+| Nombres para crear | «Nuevo pedido», «Nueva referencia», «Nuevo fabricante», «Nuevo año» y «Nuevo usuario»; las ventanas, «Crear» o «Guardar». «Añadir», solo dentro de un pedido. Paso 4, aprobado el 21/12/2026 |
 | Navegación de Pedidos | Como un explorador de archivos: Pedidos › 2026 › ESP › pedido, cada carpeta con su dirección; atrás sube un nivel; el botón dice adónde vuelve. Lo abierto desde el Buscador, la Papelera o Fabricantes vuelve allí (antes, a la carpeta). Aprobado el 20/12/2026 |
 
 ## Decisiones que siguen abiertas

@@ -53,6 +53,7 @@ import { DOC_ACCEPT, DOC_MAX_BYTES, guessDocKind, mimeOf, prepareForUpload, uplo
 import { manualRefOwner, nextManualRef, normalizeManualRef, orderRefLabel } from '@/utils/references';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatISODate, todayISO } from '@/utils/orderFilters';
+import { reducedMotion } from '@/constants/motion';
 import { DOC_READ_SUPPORTED, DocReadError, readDocument, releaseReader, type ReadInput } from '@/utils/docread/read';
 import { applyReview, buildReview, type ReviewState } from '@/utils/docread/review';
 import type { ParsedDoc, ReadResult } from '@/utils/docread/types';
@@ -610,11 +611,14 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
     }
   }, [orders, manufacturers]);
 
+  // El progreso y los fallos de la lectura salen arriba del todo: se sube hasta ellos, porque el botón puede estar más abajo
+  const formScroll = useRef<ScrollView>(null);
+  const leyendo = !!scan;
+  useEffect(() => {
+    if (leyendo || scanError) formScroll.current?.scrollTo({ y: 0, animated: !reducedMotion() });
+  }, [leyendo, scanError]);
+
   const handleScanAction = useCallback(async () => {
-    if (!DOC_READ_SUPPORTED) {
-      Alert.alert('Disponible en la web', 'La lectura de documentos funciona en la versión web de la app (ao-gestiones-pedidos.vercel.app).');
-      return;
-    }
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: ['application/pdf', 'image/*'],
@@ -907,6 +911,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
   const areaW = width - navWidth;
   const formColW = (split ? Math.min(980, areaW - panelWidth - pad) : Math.min(PAGE_MAX, areaW)) - pad * 2;
   const cardWide = (wideForm ? ((formColW - 20) * 1.9) / 2.9 : formColW) >= 820;
+  // Un solo «Leer documento» a la vez: este botón grande en un pedido nuevo; al editar o con archivos, en «Archivos del pedido»
   const bigScanVisible = DOC_READ_SUPPORTED && !editingOrder && !scan && fileEntries.length === 0;
 
   const filesSection = (
@@ -985,7 +990,8 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
     <View style={[styles.container, { backgroundColor: canvas(colors) }]}>
       <Stack.Screen options={{ title: editingOrder ? 'Editar pedido' : 'Nuevo pedido', headerShown: false }} />
 
-      {/* Barra superior como la de una hoja de iOS: Cancelar · título · Leer documento. Guardar va abajo, con el total. */}
+      {/* Barra superior como la de una hoja de iOS: Cancelar · título. Guardar va abajo, con el total (en el móvil tumbado, aquí).
+          Los documentos se leen desde un solo sitio: el botón grande de un pedido nuevo o, si no está, «Archivos del pedido». */}
       <View style={[styles.topBar, { paddingTop: insets.top, borderBottomColor: colors.divider }, glass(colors.headerBackground, 24)]}>
         <View style={[styles.topBarInner, compact && { height: 48 }, { maxWidth: PAGE_MAX, paddingHorizontal: pad - 8 }]}>
           <Pressable
@@ -996,7 +1002,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
           >
             <Text style={[styles.topBtnText, { color: colors.primary }]}>Cancelar</Text>
           </Pressable>
-          <View style={[styles.topTitleWrap, width < 360 && { left: 92, right: 56 }, compact && { left: 120, right: 230 }]} pointerEvents="none">
+          <View style={[styles.topTitleWrap, width < 360 && { left: 92, right: 92 }, compact && { left: 130, right: 130 }]} pointerEvents="none">
             <Text style={[styles.topTitleText, { color: colors.text }]} numberOfLines={1} accessibilityRole="header">
               {editingOrder ? orderRefLabel(editingOrder) : 'Nuevo pedido'}
             </Text>
@@ -1006,21 +1012,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
               </Text>
             )}
           </View>
-          <View style={styles.topRight}>
-          <Pressable
-            onPress={handleScanAction}
-            disabled={!!scan}
-            {...zona(4)}
-            style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [styles.scanPill, { backgroundColor: hovered || pressed ? colors.primarySoftAlt : colors.primarySoft, opacity: scan ? 0.5 : 1 }]}
-            testID="scan-document-btn"
-            accessibilityRole="button"
-            accessibilityLabel="Leer datos de un documento (PDF o foto)"
-          >
-            <ScanLine size={17} color={colors.primary} />
-            {width >= 420 && !compact && <Text style={[styles.scanPillText, { color: colors.primaryOnTint }]}>Leer documento</Text>}
-          </Pressable>
           {compact && submitButton}
-          </View>
         </View>
       </View>
 
@@ -1037,6 +1029,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
         )}
         <SectionFocus.Provider value={focusSection}>
         <ScrollView
+          ref={formScroll}
           style={{ flex: 1 }}
           contentContainerStyle={[styles.scrollContent, { maxWidth: split ? 980 : PAGE_MAX, alignSelf: 'center' as const, width: '100%' as any, paddingHorizontal: pad }]}
           showsVerticalScrollIndicator={false}
@@ -1068,7 +1061,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
             </View>
           ) : null}
           {scanError && !scan && (
-            <View style={[styles.scanErrorCard, { backgroundColor: colors.errorBg, borderColor: colors.errorBorder }]} accessibilityLiveRegion="assertive">
+            <View style={[styles.scanErrorCard, { backgroundColor: colors.errorBg, borderColor: colors.errorBorder }]} accessibilityLiveRegion="assertive" testID="scan-error">
               <Text style={[styles.scanErrorText, { color: colors.text }]}>{scanError}</Text>
               <View style={styles.scanErrorActions}>
                 {lastFileRef.current && (
@@ -1243,7 +1236,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                 {/* Dirección de entrega: solo si es distinta de la de facturación */}
                 <Pressable
                   onPress={toggleDelivery}
-                  style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.checkRow, { borderColor: showDelivery ? colors.primary : colors.border, backgroundColor: hovered ? colors.fill : 'transparent' }]}
+                  style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.checkRow, showDelivery && { marginBottom: 0 }, { borderColor: showDelivery ? colors.primary : colors.border, backgroundColor: hovered ? colors.fill : 'transparent' }]}
                   accessibilityRole="checkbox"
                   aria-checked={showDelivery}
                   testID="delivery-toggle"
@@ -1980,6 +1973,7 @@ const formFieldStyles = StyleSheet.create({
   sectionTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700' as const, letterSpacing: -0.44, flexShrink: 1 },
   sectionCount: { fontSize: 17, fontWeight: '600' as const, fontVariant: ['tabular-nums'] },
   sectionSub: { fontSize: 13, lineHeight: 18, marginTop: 4, paddingHorizontal: 18 },
+  // 6 px y los 12 que deja debajo cada casilla: 18, como a los lados. Lo que no sea una casilla lleva sus propios 12
   sectionBody: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6 },
   sectionBodyFlush: { paddingHorizontal: 0, paddingBottom: 0 },
   halfContainer: {
@@ -2253,10 +2247,7 @@ const styles = StyleSheet.create({
   topTitleWrap: { position: 'absolute', left: 110, right: 110, alignItems: 'center' },
   topTitleText: { fontSize: 17, fontWeight: '600' as const, letterSpacing: -0.3, textAlign: 'center' },
   topTotal: { fontSize: 12.5, fontVariant: ['tabular-nums'], marginTop: -1 },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   submitBtnCompact: { minHeight: 36, paddingHorizontal: 16 },
-  scanPill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, minWidth: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 999 },
-  scanPillText: { fontSize: 15, fontWeight: '600' as const, letterSpacing: -0.2 },
   submitBtn: {
     flexDirection: 'row',
     gap: 8,
@@ -2278,10 +2269,10 @@ const styles = StyleSheet.create({
   splitRow: { flex: 1, flexDirection: 'row' },
   splitPanel: { paddingTop: 16, paddingBottom: 16 },
   tSub: { paddingHorizontal: 12, paddingBottom: 12 },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginTop: 4, minHeight: 52 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginTop: 4, marginBottom: 12, minHeight: 52 },
   checkBox: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   checkTitle: { fontSize: 15, fontWeight: '600' as const },
-  deliveryBox: { borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 10, gap: 8 },
+  deliveryBox: { borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 10, marginBottom: 12, gap: 8 },
   deliveryHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 2 },
   formMain: { flex: 1.9, minWidth: 0 },
   formSide: { flex: 1, minWidth: 320, maxWidth: 440 },

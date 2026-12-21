@@ -426,7 +426,7 @@ export default function SettingsScreen() {
             <View style={[styles.userAvatar, { backgroundColor: colors.primarySoft }]}>
               <UserPlus size={19} color={colors.primary} />
             </View>
-            <Text style={[styles.rowTitle, styles.rowText, { color: colors.primaryOnTint }]}>Añadir usuario</Text>
+            <Text style={[styles.rowTitle, styles.rowText, { color: colors.primaryOnTint }]}>Nuevo usuario</Text>
           </Pressable>
         </>,
       )

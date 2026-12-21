@@ -1,12 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarDays, Check, ChevronDown, ChevronLeft, Euro, Factory, History, Mail, MapPin, Package, Pencil, Phone, Tags, TrendingUp, Truck, XCircle } from '@/components/icons';
-import { PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
+import { BarraFija, PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
-import { canvas, glass, panel, zona } from '@/constants/theme';
-import { enter, fx, pulse, reducedMotion, useCountUp } from '@/constants/motion';
+import { canvas, panel, zona } from '@/constants/theme';
+import { enter, fx, pulse, useCountUp } from '@/constants/motion';
 import { ITEM_STATUS_COUNT, ITEM_STATUS_LABEL, itemCountText, itemProgress, itemTone } from '@/constants/itemStatus';
 import { ITEM_OF_ORDER, effectiveItemStatus, lowestStageIndex, orderStage, stageCountText, stageLabel } from '@/utils/orderStatus';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -1104,41 +1103,21 @@ export default function OrderDetailScreen() {
   );
 }
 
-/**
- * Barra fija de la ficha (20/12/2026): al bajar se queda arriba con «volver», la referencia, el cliente y «Editar».
- * Entra con un deslizamiento corto desde arriba; con «reducir movimiento», solo aparece.
- */
 /** El total contando hasta su valor. Va aparte para que, mientras cuenta, solo se repinte esta cifra y no toda la ficha. */
 function TotalCount({ value }: { value: number }) {
   const shown = useCountUp(value);
   return <>{formatCurrency(shown)}</>;
 }
 
+/** Barra fija de la ficha (20/12/2026): al bajar se queda arriba con «volver», la referencia, el cliente y «Editar». */
 function StickyOrderBar({ shown, refLabel, client, onBack, backLabel, onEdit, width, pad }: { shown: boolean; refLabel: string; client: string; onBack: () => void; backLabel: string; onEdit: () => void; width: number; pad: number }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const web = Platform.OS === 'web';
-  const slide = web && !reducedMotion();
   const wide = width >= 600;
   return (
-    <View
-      pointerEvents={shown ? 'box-none' : 'none'}
-      aria-hidden={!shown}
-      testID="sticky-order-bar"
-      style={[
-        sb.bar,
-        { paddingTop: insets.top, borderBottomColor: colors.divider, opacity: shown ? 1 : 0 },
-        // El desenfoque solo mientras se ve (oculto seguiría costando en cada fotograma del desplazamiento)
-        shown ? glass(colors.headerBackground, 24) : { backgroundColor: 'transparent' },
-        slide && { transform: [{ translateY: shown ? 0 : -14 }] },
-        web && ({ transitionProperty: slide ? 'opacity, transform' : 'opacity', transitionDuration: slide ? '320ms' : '160ms', transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)' } as ViewStyle),
-      ]}
-    >
+    <BarraFija shown={shown} desliza testID="sticky-order-bar">
       <View style={[sb.inner, { maxWidth: PAGE_MAX, paddingLeft: Math.max(4, pad - 8), paddingRight: pad }]}>
         <Pressable
           onPress={onBack}
-          // oculta: fuera del orden del tabulador (aria-hidden y pointerEvents no lo quitan en la web)
-          disabled={!shown}
           style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [sb.back, hovered && { backgroundColor: colors.fill }, pressed && { opacity: 0.6 }]}
           accessibilityRole="button"
           accessibilityLabel={`Volver a ${backLabel}`}
@@ -1158,7 +1137,6 @@ function StickyOrderBar({ shown, refLabel, client, onBack, backLabel, onEdit, wi
         </View>
         <Pressable
           onPress={onEdit}
-          disabled={!shown}
           {...zona(2)}
           style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [sb.edit, { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill }, pressed && { transform: [{ scale: 0.96 }] }]}
           accessibilityRole="button"
@@ -1168,12 +1146,11 @@ function StickyOrderBar({ shown, refLabel, client, onBack, backLabel, onEdit, wi
           <Text style={sb.editText}>{wide ? 'Editar pedido' : 'Editar'}</Text>
         </Pressable>
       </View>
-    </View>
+    </BarraFija>
   );
 }
 
 const sb = StyleSheet.create({
-  bar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, borderBottomWidth: StyleSheet.hairlineWidth },
   inner: { width: '100%', alignSelf: 'center', height: 58, flexDirection: 'row', alignItems: 'center', gap: 6 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 1, minHeight: 44, minWidth: 44, paddingLeft: 4, paddingRight: 8, borderRadius: 12, flexShrink: 0, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'opacity', transitionDuration: '200ms' } as object) : {}) },
   backText: { fontSize: 17, letterSpacing: -0.4 },

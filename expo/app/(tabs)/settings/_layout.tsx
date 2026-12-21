@@ -1,16 +1,19 @@
 import React from 'react';
 import { Stack } from 'expo-router';
 import { useTheme } from '@/contexts/ThemeContext';
-import { headerOptions } from '@/constants/navigation';
+import { pilaOptions } from '@/constants/navigation';
+
+// Al abrir la Papelera por enlace directo (o al recargar), debajo queda Ajustes
+export const unstable_settings = { initialRouteName: 'index' };
 
 export default function SettingsLayout() {
   const { colors } = useTheme();
 
   return (
     <Stack
-      screenOptions={headerOptions(colors)}
+      screenOptions={pilaOptions(colors)}
     >
-      <Stack.Screen name="index" options={{ headerShown: false, title: 'Ajustes' }} />
+      <Stack.Screen name="index" options={{ title: 'Ajustes' }} />
       <Stack.Screen name="papelera" options={{ title: 'Papelera de pedidos' }} />
     </Stack>
   );

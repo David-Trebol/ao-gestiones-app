@@ -94,7 +94,7 @@ export default function ItemTrackingEditor({ item, index, onChange, wide }: Prop
       onChange({ supplier_id: created.id, supplier_name: created.name });
       setNewName(null);
     } catch (e) {
-      setMsg(`No se pudo añadir el fabricante: ${(e as Error).message}`);
+      setMsg(`No se pudo crear el fabricante: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
@@ -174,7 +174,7 @@ export default function ItemTrackingEditor({ item, index, onChange, wide }: Prop
             testID={`edit-item-newsupplier-input-${index}`}
           />
           <Pressable style={[s.smallBtn, { backgroundColor: colors.primaryFill, opacity: busy ? 0.6 : 1 }]} onPress={() => void createSupplier()} disabled={busy} accessibilityRole="button" testID={`edit-item-newsupplier-save-${index}`}>
-            <Text style={[s.smallBtnText, { color: colors.onPrimary }]}>Añadir</Text>
+            <Text style={[s.smallBtnText, { color: colors.onPrimary }]}>Crear</Text>
           </Pressable>
           <Pressable style={[s.smallBtn, { backgroundColor: colors.fill }]} onPress={() => setNewName(null)} accessibilityRole="button">
             <Text style={[s.smallBtnText, { color: colors.text }]}>Cancelar</Text>

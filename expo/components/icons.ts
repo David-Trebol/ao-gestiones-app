@@ -20,7 +20,6 @@ export { default as ChevronUp } from 'lucide-react-native/dist/esm/icons/chevron
 export { default as CircleAlert } from 'lucide-react-native/dist/esm/icons/circle-alert';
 export { default as CircleDollarSign } from 'lucide-react-native/dist/esm/icons/circle-dollar-sign';
 export { default as ClipboardCheck } from 'lucide-react-native/dist/esm/icons/clipboard-check';
-export { default as ClipboardList } from 'lucide-react-native/dist/esm/icons/clipboard-list';
 export { default as Clock } from 'lucide-react-native/dist/esm/icons/clock';
 export { default as Copy } from 'lucide-react-native/dist/esm/icons/copy';
 export { default as Download } from 'lucide-react-native/dist/esm/icons/download';

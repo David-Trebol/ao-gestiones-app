@@ -80,19 +80,20 @@ interface ListProps {
   /** Ver un archivo: en el panel lateral (si está) o a pantalla completa */
   onView: (key: string) => void;
   onAttach: () => void;
+  /** Leer un documento y rellenar con él el pedido (no se da si ya hay otro botón para eso a la vista) */
   onRead?: () => void;
-  readLabel?: string;
   busy?: boolean;
 }
 
-export function FilesList({ entries, onKind, onRemove, onView, onAttach, onRead, readLabel, busy }: ListProps) {
+export function FilesList({ entries, onKind, onRemove, onView, onAttach, onRead, busy }: ListProps) {
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const [kindSheet, setKindSheet] = useState<string | null>(null);
   const current = entries.find(e => e.key === kindSheet);
 
   return (
-    <View style={{ gap: 12 }}>
+    // 12 px debajo, como los campos de las otras tarjetas del editor: así acaban todas a la misma distancia del borde
+    <View style={{ gap: 12, paddingBottom: 12 }}>
       {entries.length === 0 ? (
         <Text style={s.muted}>Todavía no hay archivos. Guarda aquí la oferta, la proforma, la factura o el albarán: se verán siempre junto al pedido.</Text>
       ) : (
@@ -112,7 +113,7 @@ export function FilesList({ entries, onKind, onRemove, onView, onAttach, onRead,
         {!!onRead && (
           <Pressable onPress={onRead} disabled={busy} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.actionBtn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft, opacity: busy ? 0.5 : 1 }]} accessibilityRole="button" testID="files-read">
             <ScanLine size={17} color={colors.primary} />
-            <Text style={[s.actionText, { color: colors.primaryOnTint }]}>{readLabel ?? 'Leer documento y rellenar'}</Text>
+            <Text style={[s.actionText, { color: colors.primaryOnTint }]}>Leer documento y rellenar</Text>
           </Pressable>
         )}
         <Pressable onPress={onAttach} disabled={busy} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.actionBtn, { backgroundColor: hovered ? colors.fill : colors.surface, borderWidth: 1, borderColor: colors.border, opacity: busy ? 0.5 : 1 }]} accessibilityRole="button" testID="files-attach">

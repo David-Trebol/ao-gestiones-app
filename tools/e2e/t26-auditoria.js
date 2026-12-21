@@ -75,15 +75,15 @@ const check = (name, ok, extra = '') => {
     await p.keyboard.press('Escape'); await wt(700);
     check(`[${tag}] Escape cierra el aviso sin borrar`, (await p.getByTestId('web-alert').count()) === 0 && mock.db.orders.some(o => o.id === 'o1'));
 
-    // 5. Añadir año: rechaza «2025abc», Enter añade
+    // 5. Nuevo año: rechaza «2025abc», Enter lo crea
     await p.goto(base + '/', { waitUntil: 'networkidle' }); await wt(1800);
     await p.getByTestId('home-mode-carpetas').click(); await wt(800);
-    await p.getByText('Añadir año', { exact: true }).first().click(); await wt(800);
+    await p.getByText('Nuevo año', { exact: true }).first().click(); await wt(800);
     await p.getByTestId('year-input').fill('20x5'); await p.getByTestId('year-input').press('Enter'); await wt(700);
-    check(`[${tag}] añadir año: rechaza un año mal escrito`, /Año no válido/.test(await alertText()));
+    check(`[${tag}] nuevo año: rechaza un año mal escrito`, /Año no válido/.test(await alertText()));
     await p.getByTestId('web-alert').getByRole('button').first().click(); await wt(500);
     await p.getByTestId('year-input').fill('2030'); await p.getByTestId('year-input').press('Enter'); await wt(1500);
-    check(`[${tag}] añadir año: Enter lo añade`, mock.db.years.some(y => y.year === 2030), JSON.stringify(mock.db.years.map(y => y.year)));
+    check(`[${tag}] nuevo año: Enter lo crea`, mock.db.years.some(y => y.year === 2030), JSON.stringify(mock.db.years.map(y => y.year)));
 
     // 6. Duplicar un año cuyo siguiente ya tiene pedidos: avisa antes de copiar
     const before = mock.db.orders.length;

@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { ENTER_OFFSET, NATIVE_DRIVER, enterAnimation } from '@/constants/animation';
-import { canvas, pastilla, radius, type, webInputReset, zona } from '@/constants/theme';
+import { ENTER_OFFSET, enterAnimation } from '@/constants/animation';
+import { canvas, pastilla, type, zona } from '@/constants/theme';
 import {
   View,
   Text,
@@ -11,13 +11,9 @@ import {
   ActivityIndicator,
   RefreshControl,
   Platform,
-  Modal,
-  TextInput,
   Animated,
-  Easing,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { Plus } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import FolderTile from '@/components/home/FolderTile';
@@ -27,6 +23,9 @@ import * as Haptics from 'expo-haptics';
 import OrdersDashboard from '@/components/home/OrdersDashboard';
 import { CompactTitleBar, PageHeader, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
+import BotonNuevo from '@/components/BotonNuevo';
+import Ventana, { Casilla } from '@/components/Ventana';
+import { useGuardado } from '@/hooks/useGuardado';
 import { plural } from '@/utils/text';
 import { AnimatedGridItem, CarpetasGrid, useCarpetasGrid } from '@/components/home/Carpetas';
 import { hrefDe } from '@/components/home/Ruta';
@@ -39,7 +38,7 @@ import { setPedidosVista, usePedidosVista, type PedidosVista } from '@/hooks/use
 export default function HomeScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
-  const { width, content, mobile, bottomSpace } = usePageLayout();
+  const { width, content, mobile, short, bottomSpace } = usePageLayout();
   // ancho del control segmentado (para la pastilla que se desliza)
   const [segW, setSegW] = useState(0);
   const { shown: compactShown, scrollProps } = useCollapsingTitle();
@@ -67,27 +66,11 @@ export default function HomeScreen() {
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(ENTER_OFFSET)).current;
-  const modalScale = useRef(new Animated.Value(0.7)).current;
-  const modalOpacity = useRef(new Animated.Value(0)).current;
-  const modalSlide = useRef(new Animated.Value(40)).current;
 
   // Entrada suave y corta (estilo Apple): aparece y sube unos píxeles
   useEffect(() => {
     enterAnimation(fadeAnim, slideAnim).start();
   }, [fadeAnim, slideAnim]);
-
-  useEffect(() => {
-    if (yearModalOpen) {
-      modalScale.setValue(0.7);
-      modalOpacity.setValue(0);
-      modalSlide.setValue(40);
-      Animated.parallel([
-        Animated.spring(modalScale, { toValue: 1, friction: 5, tension: 70, useNativeDriver: NATIVE_DRIVER }),
-        Animated.timing(modalOpacity, { toValue: 1, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE_DRIVER }),
-        Animated.spring(modalSlide, { toValue: 0, friction: 6, tension: 60, useNativeDriver: NATIVE_DRIVER }),
-      ]).start();
-    }
-  }, [modalOpacity, modalScale, modalSlide, yearModalOpen]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -142,10 +125,12 @@ export default function HomeScreen() {
     }, [navigation]),
   );
 
+  const { busy, abrir, guardar } = useGuardado();
   const handleAddYear = useCallback(() => {
+    abrir();
     setYearInput(String(new Date().getFullYear()));
     setYearModalOpen(true);
-  }, []);
+  }, [abrir]);
 
   // «Año + pedidos» no se lanza dos veces a la vez (doble pulsación)
   const duplicatingRef = useRef(false);
@@ -208,18 +193,17 @@ export default function HomeScreen() {
       Alert.alert('Año no válido', 'Escribe un año de cuatro cifras, entre 2000 y 2100.');
       return;
     }
-    try {
-      const added = await addYear(year);
-      if (!added) {
-        Alert.alert('El año ya existe', `El año ${year} ya estaba creado.`);
-      } else {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-      setYearModalOpen(false);
-    } catch (e) {
-      Alert.alert('No se pudo añadir el año', (e as Error).message);
-    }
-  }, [yearInput, addYear]);
+    let nuevo = false;
+    await guardar(
+      async () => { nuevo = await addYear(year); },
+      () => {
+        if (nuevo) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        else Alert.alert('El año ya existe', `El año ${year} ya estaba creado.`);
+        setYearModalOpen(false);
+      },
+      e => Alert.alert('No se pudo crear el año', e.message),
+    );
+  }, [yearInput, addYear, guardar]);
 
   if (isLoading) {
     return (
@@ -252,7 +236,8 @@ export default function HomeScreen() {
         <EmptyState
           title="No hay años creados"
           description="Crea tu primer año para comenzar a gestionar pedidos"
-          actionLabel="Añadir Año"
+          actionLabel="Nuevo año"
+          crear
           onAction={handleAddYear}
         />
       );
@@ -263,7 +248,7 @@ export default function HomeScreen() {
         <SectionHeader
           title="Años"
           subtitle="Elige un año para ver sus referencias y pedidos"
-          actionLabel="Añadir año"
+          actionLabel="Nuevo año"
           onAction={handleAddYear}
           secondary
         />
@@ -292,6 +277,36 @@ export default function HomeScreen() {
     );
   };
 
+  // Control segmentado: la pastilla blanca se desliza a la opción elegida
+  const selector = (
+    <View style={[styles.segment, short && { width: 320 }, { backgroundColor: colors.fill }]} accessibilityRole="tablist" onLayout={e => setSegW(e.nativeEvent.layout.width)}>
+      {segW > 0 && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.segThumb,
+            pastilla(isDark),
+            { width: (segW - 6) / 2, transform: [{ translateX: mode === 'carpetas' ? (segW - 6) / 2 : 0 }] },
+            Platform.OS === 'web' && ({ transitionProperty: 'transform', transitionDuration: '450ms', transitionTimingFunction: 'cubic-bezier(0.34, 1.3, 0.5, 1)' } as any),
+          ]}
+        />
+      )}
+      {(['lista', 'carpetas'] as const).map(m => (
+        <Pressable
+          key={m}
+          onPress={() => setMode(m)}
+          style={[styles.segBtn, width < 360 && { paddingHorizontal: 6 }, segW === 0 && mode === m && pastilla(isDark)]}
+          {...zona(3)}
+          accessibilityRole="tab"
+          aria-selected={mode === m}
+          testID={`home-mode-${m}`}
+        >
+          <Text style={[styles.segText, width < 360 && { fontSize: 13, letterSpacing: -0.2 }, { color: colors.text }, mode === m && { fontWeight: '600' }]} numberOfLines={1}>{m === 'lista' ? 'Resumen y lista' : 'Por año y referencia'}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+
   return (
     <View style={[styles.container, { backgroundColor: canvas(colors) }]}>
       <CompactTitleBar title="Pedidos" shown={compactShown} />
@@ -306,83 +321,37 @@ export default function HomeScreen() {
       >
         <PageHeader
           title="Pedidos"
+          // en el móvil tumbado, el selector va en la misma fila que el título: así se ve antes el primer pedido
           actions={
-            mobile ? (
-              <Button
-                label="Nuevo"
-                icon={Plus}
-                variant="primary"
-                onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); router.push('/order-form' as any); }}
-                accessibilityLabel="Nuevo pedido"
-                testID="header-new-order"
-              />
+            mobile || short ? (
+              <>
+                {short && selector}
+                {mobile && <BotonNuevo que="pedido" onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); router.push('/order-form' as any); }} testID="header-new-order" />}
+              </>
             ) : undefined
           }
         />
-        <View style={[styles.modeRow, mobile && { marginBottom: 12 }]}>
-          {/* Control segmentado: la pastilla blanca se desliza a la opción elegida */}
-          <View style={[styles.segment, { backgroundColor: colors.fill }]} accessibilityRole="tablist" onLayout={e => setSegW(e.nativeEvent.layout.width)}>
-            {segW > 0 && (
-              <View
-                pointerEvents="none"
-                style={[
-                  styles.segThumb,
-                  pastilla(isDark),
-                  { width: (segW - 6) / 2, transform: [{ translateX: mode === 'carpetas' ? (segW - 6) / 2 : 0 }] },
-                  Platform.OS === 'web' && ({ transitionProperty: 'transform', transitionDuration: '450ms', transitionTimingFunction: 'cubic-bezier(0.34, 1.3, 0.5, 1)' } as any),
-                ]}
-              />
-            )}
-            {(['lista', 'carpetas'] as const).map(m => (
-              <Pressable
-                key={m}
-                onPress={() => setMode(m)}
-                style={[styles.segBtn, width < 360 && { paddingHorizontal: 6 }, segW === 0 && mode === m && pastilla(isDark)]}
-                {...zona(3)}
-                accessibilityRole="tab"
-                aria-selected={mode === m}
-                testID={`home-mode-${m}`}
-              >
-                <Text style={[styles.segText, width < 360 && { fontSize: 13, letterSpacing: -0.2 }, { color: colors.text }, mode === m && { fontWeight: '600' }]} numberOfLines={1}>{m === 'lista' ? 'Resumen y lista' : 'Por año y referencia'}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
+        {!short && <View style={[styles.modeRow, mobile && { marginBottom: 12 }]}>{selector}</View>}
         <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
           {mode === 'lista' ? <OrdersDashboard /> : renderYearsView()}
         </Animated.View>
       </ScrollView>
 
-      <Modal visible={yearModalOpen} transparent animationType="none" onRequestClose={() => setYearModalOpen(false)}>
-        <Animated.View style={[styles.modalOverlay, { backgroundColor: colors.overlay, opacity: modalOpacity }]}>
-          <Animated.View style={[styles.modalContent, { backgroundColor: colors.surface, transform: [{ scale: modalScale }, { translateY: modalSlide }] }]}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Añadir año</Text>
-            <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>Introduce el año que quieres crear:</Text>
-            <TextInput
-              style={[styles.modalInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.text }]}
-              value={yearInput}
-              onChangeText={setYearInput}
-              keyboardType="numeric"
-              placeholder="Ej.: 2026"
-              returnKeyType="done"
-              onSubmitEditing={() => void confirmAddYear()}
-              placeholderTextColor={colors.textTertiary}
-              maxLength={4}
-              selectTextOnFocus
-              autoFocus
-              testID="year-input"
-            />
-            <View style={[styles.modalActions, { borderTopColor: colors.divider }]}>
-              <Pressable style={({ pressed }) => [styles.modalCancelBtn, { borderColor: colors.border, opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] }]} onPress={() => setYearModalOpen(false)} accessibilityRole="button">
-                <Text style={[styles.modalCancelText, { color: colors.textSecondary }]}>Cancelar</Text>
-              </Pressable>
-              <Pressable style={({ pressed }) => [styles.modalConfirmBtn, { backgroundColor: colors.primaryFill, transform: [{ scale: pressed ? 0.9 : 1 }] }]} onPress={confirmAddYear} accessibilityRole="button" testID="year-confirm">
-                <Text style={[styles.modalConfirmText, { color: colors.onPrimary }]}>Añadir</Text>
-              </Pressable>
-            </View>
-          </Animated.View>
-        </Animated.View>
-      </Modal>
+      <Ventana visible={yearModalOpen} titulo="Nuevo año" onCerrar={() => setYearModalOpen(false)} accion="Crear" onAccion={() => void confirmAddYear()} ocupado={busy} testIDAccion="year-confirm">
+        <Casilla
+          etiqueta="Año"
+          value={yearInput}
+          onChangeText={setYearInput}
+          keyboardType="numeric"
+          placeholder="Ej.: 2026"
+          returnKeyType="done"
+          onSubmitEditing={() => void confirmAddYear()}
+          maxLength={4}
+          selectTextOnFocus
+          autoFocus
+          testID="year-input"
+        />
+      </Ventana>
     </View>
   );
 }
@@ -437,64 +406,5 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 48,
-  },
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-    ...(Platform.OS === 'web' ? ({ backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' } as any) : {}),
-  },
-  modalContent: {
-    width: '100%',
-    maxWidth: 380,
-    borderRadius: radius.xl,
-    padding: 22,
-  },
-  modalTitle: {
-    ...type.title3,
-    marginBottom: 6,
-  },
-  modalSubtitle: {
-    ...type.subhead,
-    marginBottom: 16,
-  },
-  modalInput: {
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 22,
-    fontWeight: '600' as const,
-    textAlign: 'center' as const,
-    letterSpacing: 1,
-    borderWidth: 1,
-    marginBottom: 18,
-    ...webInputReset,
-  },
-  modalActions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  modalCancelBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    borderWidth: 1,
-  },
-  modalCancelText: {
-    fontSize: 16,
-    fontWeight: '600' as const,
-  },
-  modalConfirmBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    alignItems: 'center',
-  },
-  modalConfirmText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600' as const,
   },
 });

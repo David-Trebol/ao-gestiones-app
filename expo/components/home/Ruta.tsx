@@ -5,9 +5,8 @@ import { StackActions, type NavigationState } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, ChevronRight } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
-import { glass, zona } from '@/constants/theme';
-import { reducedMotion } from '@/constants/motion';
-import { PAGE_MAX, usePageLayout } from '@/components/Page';
+import { type, zona } from '@/constants/theme';
+import { BarraFija, PAGE_MAX, usePageLayout } from '@/components/Page';
 import { DESDE, hrefDe, lugarDeRuta, mismoLugar, type Desde, type Lugar, type Tramo } from '@/utils/ruta';
 
 export * from '@/utils/ruta';
@@ -131,12 +130,11 @@ export function useRuta() {
 }
 
 /** «‹ ESP»: dice adónde vuelve. `compacto`: solo la flecha (barra fija en móvil). */
-export function BotonVolver({ volver, compacto, disabled, testID }: { volver: Volver; compacto?: boolean; disabled?: boolean; testID?: string }) {
+export function BotonVolver({ volver, compacto, testID }: { volver: Volver; compacto?: boolean; testID?: string }) {
   const { colors } = useTheme();
   return (
     <Pressable
       onPress={volver.run}
-      disabled={disabled}
       style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [st.back, hovered && { backgroundColor: colors.fill }, pressed && { opacity: 0.6 }]}
       accessibilityRole="button"
       accessibilityLabel={`Volver a ${volver.label}`}
@@ -162,15 +160,13 @@ export function RutaLinea({
   actual,
   onIr,
   enLinea,
-  disabled,
   style,
   testID = 'ruta',
 }: {
   tramos: Tramo[];
   actual?: string;
-  onIr: (l: Lugar) => void;
+  onIr?: (l: Lugar) => void;
   enLinea?: boolean;
-  disabled?: boolean;
   style?: ViewStyle;
   testID?: string;
 }) {
@@ -180,8 +176,7 @@ export function RutaLinea({
       {tramos.map((t, i) => (
         <React.Fragment key={`${i}-${t.label}`}>
           <Pressable
-            onPress={() => onIr(t.lugar)}
-            disabled={disabled}
+            onPress={() => onIr?.(t.lugar)}
             {...zona(4, 2)}
             style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [st.tramo, hovered && { backgroundColor: colors.fill }, pressed && { opacity: 0.6 }]}
             accessibilityRole="link"
@@ -205,43 +200,86 @@ export function RutaLinea({
 }
 
 /**
- * Barra fija de las carpetas: al bajar se queda arriba con «volver» y la ruta (como la de la ficha).
- * Entra con un deslizamiento corto; con «reducir movimiento», solo aparece.
+ * Cabecera de detalle, una de las dos de la app: la de lo que se abre desde una sección (una carpeta, la Papelera…).
+ * Arriba «‹ adónde vuelve» y la acción; debajo la ruta, si la hay, el título grande y una línea de explicación.
+ * La ficha del pedido lleva la misma fila de arriba y, debajo, sus datos. La otra cabecera es la de sección (`PageHeader`).
  */
-export function RutaFija({ shown, volver, tramos, actual, onIr, accion }: { shown: boolean; volver: Volver; tramos: Tramo[]; actual: string; onIr: (l: Lugar) => void; accion?: React.ReactNode }) {
+export function CabeceraDetalle({
+  volver,
+  accion,
+  tramos,
+  onIr,
+  titulo,
+  subtitulo,
+  testID = 'detalle',
+}: {
+  volver: Volver;
+  /** Botón de la derecha */
+  accion?: React.ReactNode;
+  tramos?: Tramo[];
+  onIr?: (l: Lugar) => void;
+  titulo: string;
+  subtitulo?: string;
+  testID?: string;
+}) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width, pad } = usePageLayout();
-  const web = Platform.OS === 'web';
-  const slide = web && !reducedMotion();
+  const { width, short } = usePageLayout();
   return (
-    <View
-      pointerEvents={shown ? 'box-none' : 'none'}
-      aria-hidden={!shown}
-      testID="ruta-fija-barra"
-      style={[
-        st.bar,
-        { paddingTop: insets.top, borderBottomColor: colors.divider, opacity: shown ? 1 : 0 },
-        // El desenfoque solo mientras se ve (oculto seguiría costando en cada fotograma del desplazamiento)
-        shown ? glass(colors.headerBackground, 24) : { backgroundColor: 'transparent' },
-        slide && { transform: [{ translateY: shown ? 0 : -14 }] },
-        web && ({ transitionProperty: slide ? 'opacity, transform' : 'opacity', transitionDuration: slide ? '320ms' : '160ms', transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)' } as ViewStyle),
-      ]}
-    >
-      <View style={[st.barInner, { maxWidth: PAGE_MAX, paddingLeft: Math.max(4, pad - 8), paddingRight: pad }]}>
-        <BotonVolver volver={volver} compacto={width < 600} disabled={!shown} testID="ruta-fija-volver" />
-        <RutaLinea tramos={tramos} actual={actual} onIr={onIr} enLinea disabled={!shown} style={st.barRuta} testID="ruta-fija" />
-        {accion}
+    <View style={[st.cab, { paddingTop: insets.top + (short ? 4 : 10) }]}>
+      <View style={st.cabBarra}>
+        <BotonVolver volver={volver} testID={`${testID}-volver`} />
+        {!!accion && <View style={st.cabAccion}>{accion}</View>}
       </View>
+      {!!tramos && <RutaLinea tramos={tramos} onIr={onIr} />}
+      <Text
+        style={[st.cabTitulo, { color: colors.text }, width >= 600 && !short && st.cabTituloAncho, short && { fontSize: 24, lineHeight: 30 }]}
+        accessibilityRole="header"
+        numberOfLines={2}
+        testID={`${testID}-titulo`}
+      >
+        {titulo}
+      </Text>
+      {!!subtitulo && (
+        <Text style={[st.cabSub, { color: colors.textSecondary }]} testID={`${testID}-subtitulo`}>
+          {subtitulo}
+        </Text>
+      )}
     </View>
   );
 }
 
+/**
+ * Barra fija de la cabecera de detalle: al bajar se queda arriba con «volver» y la ruta (como la de la ficha).
+ */
+export function RutaFija({ shown, volver, tramos = [], actual, onIr, accion }: { shown: boolean; volver: Volver; tramos?: Tramo[]; actual: string; onIr?: (l: Lugar) => void; accion?: React.ReactNode }) {
+  const { colors } = useTheme();
+  const { width, pad } = usePageLayout();
+  return (
+    <BarraFija shown={shown} desliza testID="ruta-fija-barra">
+      <View style={[st.barInner, { maxWidth: PAGE_MAX, paddingLeft: Math.max(4, pad - 8), paddingRight: pad }]}>
+        <BotonVolver volver={volver} compacto={width < 600} testID="ruta-fija-volver" />
+        {tramos.length ? (
+          <RutaLinea tramos={tramos} actual={actual} onIr={onIr} enLinea style={st.barRuta} testID="ruta-fija" />
+        ) : (
+          <Text style={[st.barTitulo, { color: colors.text }]} numberOfLines={1}>{actual}</Text>
+        )}
+        {accion}
+      </View>
+    </BarraFija>
+  );
+}
+
 const st = StyleSheet.create({
+  cab: { gap: 2, paddingBottom: 18 },
+  cabBarra: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginLeft: -8, marginBottom: 6 },
+  cabAccion: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
+  cabTitulo: { ...type.largeTitle, marginTop: 2 },
+  cabTituloAncho: { fontSize: 40, lineHeight: 46, letterSpacing: -1.1 },
+  cabSub: { fontSize: 15, lineHeight: 20, marginTop: 4, maxWidth: 760 },
   back: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     gap: 1,
     minHeight: 44,
     minWidth: 44,
@@ -266,7 +304,7 @@ const st = StyleSheet.create({
   tramoText: { fontSize: 15, letterSpacing: -0.2 },
   actual: { fontWeight: '500', paddingHorizontal: 6 },
   actualUna: { flexShrink: 1, minWidth: 0 },
-  bar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20, borderBottomWidth: StyleSheet.hairlineWidth },
   barInner: { width: '100%', alignSelf: 'center', height: 58, flexDirection: 'row', alignItems: 'center', gap: 4 },
   barRuta: { flex: 1 },
+  barTitulo: { flex: 1, minWidth: 0, fontSize: 17, fontWeight: '600', letterSpacing: -0.3, paddingHorizontal: 6 },
 });

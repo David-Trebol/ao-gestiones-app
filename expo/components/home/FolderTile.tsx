@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { Copy } from '@/components/icons';
 import { CodeTile } from '@/components/Tiles';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -43,6 +43,9 @@ export default function FolderTile({ kind, title, code, orders, extraLabel, extr
   }, [orders]);
   const n = orders.length;
   const web = Platform.OS === 'web';
+  // a 320 px, cifras un punto más pequeñas y columnas más juntas: la fecha del último pedido se cortaba («10/03/20…»)
+  const estrecho = useWindowDimensions().width < 360;
+  const cifra = [styles.statValue, estrecho && { fontSize: 14, letterSpacing: -0.3 }, { color: colors.text }];
   const tone = isDark ? 'dark' : 'light';
 
   return (
@@ -99,19 +102,19 @@ export default function FolderTile({ kind, title, code, orders, extraLabel, extr
           )}
         </View>
 
-        <View style={[styles.stats, { borderTopColor: colors.divider }]}>
-          <View style={[styles.stat, { width: 64 }]}>
-            <Text style={[styles.statValue, { color: colors.text }]}>{n}</Text>
+        <View style={[styles.stats, estrecho && { gap: 6 }, { borderTopColor: colors.divider }]}>
+          <View style={[styles.stat, { width: estrecho ? 52 : 64 }]}>
+            <Text style={cifra}>{n}</Text>
             <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Pedidos</Text>
           </View>
           <View style={[styles.stat, { flex: 1 }]}>
-            <Text style={[styles.statValue, { color: colors.text }]} numberOfLines={1}>
+            <Text style={cifra} numberOfLines={1}>
               {extraValue ?? (stats.last ? formatDate(stats.last) : '—')}
             </Text>
             <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{extraLabel ?? 'Último pedido'}</Text>
           </View>
           <View style={[styles.stat, { flexShrink: 0, maxWidth: '55%', alignItems: 'flex-end' }]}>
-            <Text style={[styles.statValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Text style={cifra} numberOfLines={1} adjustsFontSizeToFit>
               {formatCurrency(stats.amount)}
             </Text>
             <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Importe</Text>

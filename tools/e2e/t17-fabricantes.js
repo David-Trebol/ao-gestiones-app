@@ -27,7 +27,8 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} $
 
     // Referencias de pedido (antes «Fabricantes»): mismos datos
     await p.goto(base + '/manufacturers', { waitUntil: 'networkidle' }); await wt(1500);
-    check(`[${tag}] «Referencias de pedido» conserva las que había`, /Referencias de pedido/.test(await body()) && (await body()).includes(mock.db.manufacturers[0].name));
+    // en el móvil el título es «Referencias», como su pestaña; desde 768 px, «Referencias de pedido»
+    check(`[${tag}] «Referencias de pedido» conserva las que había`, (tag === 'móvil' ? /Referencias/ : /Referencias de pedido/).test(await body()) && (await body()).includes(mock.db.manufacturers[0].name));
 
     // Fabricantes: alta
     await p.goto(base + '/suppliers', { waitUntil: 'networkidle' }); await wt(1500);

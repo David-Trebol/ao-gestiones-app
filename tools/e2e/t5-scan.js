@@ -8,7 +8,7 @@ const { boot, base } = require('./e2e-lib');
   const ok = (name, cond) => { results.push(`${cond ? 'OK ' : 'FAIL'} ${name}`); };
   try {
     await p.goto(`${base()}/order-form`, { waitUntil: 'networkidle' }); await wait(1500);
-    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByTestId('scan-document-btn').click()]);
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByTestId('scan-document-big').click()]);
     // Vigila la página desde antes de elegir el archivo: con PDF de texto el aviso dura menos de medio segundo
     await p.evaluate(() => {
       window.__vioProgreso = false;

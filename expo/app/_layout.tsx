@@ -14,7 +14,7 @@ import WebAlertHost from "@/components/WebAlertHost";
 import ToastHost from "@/components/Toast";
 import Button from "@/components/Button";
 import WebGlobalStyles from "@/components/WebGlobalStyles";
-import { headerOptions } from "@/constants/navigation";
+import { pilaOptions } from "@/constants/navigation";
 import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider } from "@react-navigation/native";
 
 SplashScreen.preventAutoHideAsync();
@@ -84,12 +84,9 @@ function RootLayoutNav() {
 
   return (
     <NavThemeProvider value={navTheme}>
-      <Stack screenOptions={headerOptions(colors)}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="login"
-          options={{ headerShown: false }}
-        />
+      <Stack screenOptions={pilaOptions(colors)}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="login" />
       </Stack>
     </NavThemeProvider>
   );

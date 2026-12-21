@@ -1,16 +1,16 @@
 import React from 'react';
 import { Stack } from 'expo-router';
 import { useTheme } from '@/contexts/ThemeContext';
-import { headerOptions } from '@/constants/navigation';
+import { pilaOptions } from '@/constants/navigation';
 
 export default function SuppliersLayout() {
   const { colors } = useTheme();
 
   return (
     <Stack
-      screenOptions={headerOptions(colors)}
+      screenOptions={pilaOptions(colors)}
     >
-      <Stack.Screen name="index" options={{ headerShown: false, title: 'Fabricantes' }} />
+      <Stack.Screen name="index" options={{ title: 'Fabricantes' }} />
     </Stack>
   );
 }

@@ -36,7 +36,7 @@ const HTML = `<html><body style="font-family:Arial;font-size:13px;padding:40px">
     await p.goto(base + '/order-form?manufacturerId=mesp&year=2026', { waitUntil: 'networkidle' }); await wt(1800);
     const sel = await p.getByTestId('manufacturer-select').innerText();
     check(`[${tag}] empieza en «Seleccionar referencia» (también desde la carpeta ESP)`, /Seleccionar referencia/.test(sel), sel);
-    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByTestId('scan-document-btn').click()]);
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByTestId('scan-document-big').click()]);
     await fc.setFiles(pdf);
     await p.getByText('Revisar datos del documento').waitFor({ timeout: 120000 }); await wt(800);
     const t = await p.evaluate(() => document.body.innerText);

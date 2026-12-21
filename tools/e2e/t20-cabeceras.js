@@ -33,7 +33,7 @@ const check = (n, ok, x = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${n}${x 
   check('carga la tipografía Figtree', font);
   for (const f of ['01-factura-proveedor.pdf', '04-factura-foto.png']) {
     await p.goto(base + '/order-form', { waitUntil: 'networkidle' }); await wt(1500);
-    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByTestId('scan-document-btn').click()]);
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByTestId('scan-document-big').click()]);
     await fc.setFiles(path.join(__dirname, '..', 'samples', f));
     const ok = await p.getByText('Revisar datos del documento').waitFor({ timeout: 240000 }).then(() => true, () => false);
     check(`leer ${f}`, ok);

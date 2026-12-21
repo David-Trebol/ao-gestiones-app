@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View, type TextInputProps } from 'react-native';
 import { useAbrirDesde } from '@/components/home/Ruta';
-import { ChevronDown, ChevronUp, Factory, Mail, MoreHorizontal, Phone, Plus, User, X } from '@/components/icons';
-import { PageHeader, usePageLayout } from '@/components/Page';
-import Button from '@/components/Button';
+import { ChevronDown, ChevronUp, Factory, Mail, MoreHorizontal, Phone, User } from '@/components/icons';
+import { CompactTitleBar, PageHeader, useCollapsingTitle, usePageLayout, useRejilla } from '@/components/Page';
+import BotonNuevo from '@/components/BotonNuevo';
+import Ventana, { Casilla } from '@/components/Ventana';
 import SelectSheet from '@/components/SelectSheet';
 import EmptyState from '@/components/EmptyState';
 import { IconTile } from '@/components/Tiles';
-import { canvas, panel, webInputReset } from '@/constants/theme';
+import { canvas, panel } from '@/constants/theme';
 import { enter, fx } from '@/constants/motion';
 import { SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_STEPS, dmy, supplierSteps } from '@/constants/supplierLog';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -29,9 +30,10 @@ export default function SuppliersScreen() {
   const abrirDesdeFabricantes = useAbrirDesde('fabricantes');
   const { suppliers, orders, addSupplier, updateSupplier, deleteSupplier, suppliersLoaded } = useData();
   const { colors, isDark } = useTheme();
-  const { width, content, bottomSpace } = usePageLayout();
+  const { content, bottomSpace } = usePageLayout();
+  const { shown: compactShown, scrollProps } = useCollapsingTitle();
+  const { cols, gap, itemWidth } = useRejilla();
   const s = useMemo(() => makeStyles(colors), [colors]);
-  const grid = width >= 1024;
   const [menuFor, setMenuFor] = useState<Supplier | null>(null);
   const [editing, setEditing] = useState<Supplier | 'new' | null>(null);
   const [form, setForm] = useState<Form>(EMPTY);
@@ -103,18 +105,21 @@ export default function SuppliersScreen() {
     </View>
   );
 
+  // fila de la rejilla en la que está la tarjeta abierta
+  const openRow = open ? Math.floor(suppliers.findIndex(x => x.id === open) / cols) : -1;
+
   const renderCard = (x: Supplier, i: number) => {
     const ls = lines.get(x.id) ?? [];
     const steps = ls.map(l => supplierSteps(l.item));
     const toReceive = steps.filter(st => !st.received).length;
     const toPay = steps.filter(st => !st.paid).length;
     const expanded = open === x.id;
-    // en dos columnas, la vecina de una tarjeta abierta no se estira con ella
-    const mateOpen = grid && !!open && suppliers[i ^ 1]?.id === open;
+    // las vecinas de una tarjeta abierta no se estiran con ella
+    const mateOpen = cols > 1 && !expanded && openRow === Math.floor(i / cols);
     return (
       <View
         key={x.id}
-        style={[s.card, panel(colors, isDark), grid && { width: '49%' as unknown as number }, mateOpen && { alignSelf: 'flex-start' }, enter(i, 'rise', { base: 120, step: 45 }), flash === x.id && { borderColor: colors.primary, borderWidth: 2 }]}
+        style={[s.card, panel(colors, isDark), { width: itemWidth }, mateOpen && { alignSelf: 'flex-start' }, enter(i, 'rise', { base: 120, step: 45 }), flash === x.id && { borderColor: colors.primary, borderWidth: 2 }]}
         testID={`supplier-card-${x.id}`}
       >
         <View style={s.cardTop}>
@@ -178,43 +183,41 @@ export default function SuppliersScreen() {
     );
   };
 
-  const input = (key: keyof Form, label: string, placeholder: string, extra: object = {}) => (
-    <View style={s.field}>
-      <Text style={s.label}>{label}</Text>
-      <TextInput
-        style={[s.input, key === 'notes' && { height: 84, paddingTop: 12, textAlignVertical: 'top' }]}
-        value={form[key]}
-        onChangeText={v => setForm(f => ({ ...f, [key]: v }))}
-        placeholder={placeholder}
-        placeholderTextColor={colors.textTertiary}
-        testID={`supplier-${key}-input`}
-        returnKeyType={key === 'notes' ? undefined : 'done'}
-        onSubmitEditing={key === 'notes' ? undefined : () => void save()}
-        {...extra}
-      />
-    </View>
+  const casilla = (key: keyof Form, etiqueta: string, placeholder: string, extra: TextInputProps = {}) => (
+    <Casilla
+      etiqueta={etiqueta}
+      value={form[key]}
+      onChangeText={v => setForm(f => ({ ...f, [key]: v }))}
+      placeholder={placeholder}
+      testID={`supplier-${key}-input`}
+      returnKeyType={extra.multiline ? undefined : 'done'}
+      onSubmitEditing={extra.multiline ? undefined : () => void save()}
+      {...extra}
+    />
   );
 
   return (
     <View style={[s.root, { backgroundColor: canvas(colors) }]}>
-      <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={[content, { paddingBottom: bottomSpace }]} keyboardShouldPersistTaps="handled">
+      <CompactTitleBar title="Fabricantes" shown={compactShown} />
+      <ScrollView {...scrollProps} style={{ flex: 1, width: '100%' }} contentContainerStyle={[content, { paddingBottom: bottomSpace }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <PageHeader
           title="Fabricantes"
           subtitle={`${suppliers.length} fabricante${suppliers.length !== 1 ? 's' : ''} · a quién se le compra cada producto`}
-          actions={<Button label="Añadir" icon={Plus} variant="primary" onPress={openNew} accessibilityLabel="Añadir fabricante" testID="create-supplier-btn" />}
+          actions={<BotonNuevo que="fabricante" onPress={openNew} testID="create-supplier-btn" />}
         />
         {suppliers.length === 0 ? (
           <View style={[s.empty, panel(colors, isDark)]}>
             <EmptyState
               icon={<Factory size={34} color={colors.textTertiary} strokeWidth={1.6} />}
               title="Aún no hay fabricantes"
-              description="Añade a quién le compras los productos. Después, en cada pedido eliges el fabricante de cada producto y apuntas cuándo se le pidió, cuándo llegó y cuándo se le pagó."
-              actionLabel="Añadir fabricante"
+              description="Guarda aquí a quién le compras los productos. Después, en cada pedido eliges el fabricante de cada producto y apuntas cuándo se le pidió, cuándo llegó y cuándo se le pagó."
+              actionLabel="Nuevo fabricante"
+              crear
               onAction={openNew}
             />
           </View>
         ) : (
-          <View style={[s.list, grid && s.grid]}>{suppliers.map(renderCard)}</View>
+          <View style={[s.grid, { gap }]}>{suppliers.map(renderCard)}</View>
         )}
       </ScrollView>
 
@@ -226,30 +229,21 @@ export default function SuppliersScreen() {
         onClose={() => setMenuFor(null)}
       />
 
-      <Modal visible={editing !== null} transparent animationType="fade" onRequestClose={() => setEditing(null)}>
-        <View style={[s.overlay, { backgroundColor: colors.overlay }]}>
-          <View style={[s.modal, { backgroundColor: colors.surface }, enter(0, 'pop', { duration: 420 })]} accessibilityViewIsModal>
-            <View style={s.modalHead}>
-              <Text style={s.modalTitle} accessibilityRole="header">{editing === 'new' ? 'Añadir fabricante' : 'Editar fabricante'}</Text>
-              <Pressable onPress={() => setEditing(null)} style={s.menuBtn} accessibilityRole="button" accessibilityLabel="Cerrar"><X size={20} color={colors.textSecondary} /></Pressable>
-            </View>
-            {/* en el móvil tumbado se desplazan los campos y los botones siguen a la vista */}
-            <ScrollView style={s.modalScroll} contentContainerStyle={s.modalScrollBody} keyboardShouldPersistTaps="handled">
-              {input('name', 'Nombre *', 'Ej.: Suministros Pérez', { autoFocus: true })}
-              {input('contact', 'Persona de contacto', 'Ej.: Pepe Pérez')}
-              {input('phone', 'Teléfono', 'Ej.: 600 123 456', { keyboardType: 'phone-pad' })}
-              {input('email', 'Email', 'Ej.: pedidos@proveedor.es', { keyboardType: 'email-address', autoCapitalize: 'none' })}
-              {input('notes', 'Notas', 'Condiciones, forma de pago, plazos…', { multiline: true })}
-            </ScrollView>
-            <View style={s.actions}>
-              <Pressable style={[s.btn, { backgroundColor: colors.fill }]} onPress={() => setEditing(null)} accessibilityRole="button"><Text style={[s.btnText, { color: colors.text }]}>Cancelar</Text></Pressable>
-              <Pressable style={[s.btn, { backgroundColor: colors.primaryFill, opacity: busy ? 0.6 : 1 }]} onPress={() => void save()} disabled={busy} accessibilityRole="button" testID="supplier-save-btn">
-                <Text style={[s.btnText, { color: colors.onPrimary }]}>{editing === 'new' ? 'Añadir' : 'Guardar'}</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <Ventana
+        visible={editing !== null}
+        titulo={editing === 'new' ? 'Nuevo fabricante' : 'Editar fabricante'}
+        onCerrar={() => setEditing(null)}
+        accion={editing === 'new' ? 'Crear' : 'Guardar'}
+        onAccion={() => void save()}
+        ocupado={busy}
+        testIDAccion="supplier-save-btn"
+      >
+        {casilla('name', 'Nombre *', 'Ej.: Suministros Pérez', { autoFocus: true })}
+        {casilla('contact', 'Persona de contacto', 'Ej.: Pepe Pérez')}
+        {casilla('phone', 'Teléfono', 'Ej.: 600 123 456', { keyboardType: 'phone-pad' })}
+        {casilla('email', 'Email', 'Ej.: pedidos@proveedor.es', { keyboardType: 'email-address', autoCapitalize: 'none' })}
+        {casilla('notes', 'Notas', 'Condiciones, forma de pago, plazos…', { multiline: true })}
+      </Ventana>
     </View>
   );
 }
@@ -257,8 +251,7 @@ export default function SuppliersScreen() {
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
     root: { flex: 1, alignItems: 'center' },
-    list: { gap: 14 },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16 },
+    grid: { flexDirection: 'row', flexWrap: 'wrap' },
     card: { borderRadius: 22, padding: 18, gap: 14 },
     cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12, marginRight: -8 },
     name: { flex: 1, minWidth: 0, fontSize: 18, lineHeight: 22, fontWeight: '600', letterSpacing: -0.35, color: c.text },
@@ -289,16 +282,4 @@ const makeStyles = (c: ThemeColors) =>
     stepDot: { width: 7, height: 7, borderRadius: 4 },
     stepText: { fontSize: 12, fontWeight: '600' },
     empty: { borderRadius: 22 },
-    overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-    modal: { width: '100%', maxWidth: 480, maxHeight: '100%', borderRadius: 22, padding: 22 },
-    modalScroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: -4 },
-    modalScrollBody: { paddingHorizontal: 4 },
-    modalHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginRight: -10, marginTop: -8 },
-    modalTitle: { flex: 1, fontSize: 21, lineHeight: 26, fontWeight: '700', letterSpacing: -0.4, color: c.text },
-    field: { marginTop: 14, gap: 6 },
-    label: { fontSize: 13, fontWeight: '600', color: c.textSecondary },
-    input: { borderRadius: 14, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: c.fill, color: c.text, paddingHorizontal: 14, height: 46, fontSize: 16, ...webInputReset },
-    actions: { flexDirection: 'row', gap: 10, marginTop: 20 },
-    btn: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-    btnText: { fontSize: 16, fontWeight: '600' },
   });

@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
 import { useRouter } from 'expo-router';
-import { AlertTriangle, ChevronDown, ChevronRight, Hourglass, Download, Factory, FileText, Mail, Tags, Package, Phone, SlidersHorizontal } from '@/components/icons';
+import { AlertTriangle, CalendarClock, ChevronDown, ChevronRight, Hourglass, Download, Factory, FileText, Mail, Tags, Package, Phone, SlidersHorizontal } from '@/components/icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { ThemeColors , SystemTint } from '@/constants/colors';
-import { panel, radius } from '@/constants/theme';
+import { panel, radius, zona } from '@/constants/theme';
 import { fx, enter, useCountUp } from '@/constants/motion';
 import { itemCountText, itemProgress, itemTone } from '@/constants/itemStatus';
 import { effectiveItemStatus, hasItemStatuses, orderStage, orderStatusLabel } from '@/utils/orderStatus';
@@ -55,7 +55,7 @@ type SheetKind = 'manufacturer' | 'owner' | 'year' | 'period' | 'sort' | null;
 export default function OrdersDashboard() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
-  const { width } = usePageLayout();
+  const { width, short } = usePageLayout();
   const { orders, manufacturers, years } = useData();
   const table = width >= 1100; // tabla cuando cabe sin apretar (con la barra lateral)
   const twoCols = width >= 700 && !table;
@@ -171,6 +171,8 @@ export default function OrdersDashboard() {
 
   const web = Platform.OS === 'web';
   const phone = width < 700;
+  // Móvil tumbado (poca altura): resumen en dos filas bajas, para que el primer pedido se vea sin bajar
+  const bajo = short && width >= 640;
   // Rojo de las incidencias y de «Ver las N» (≥ 4,5:1 sobre blanco y sobre #1C1C1E)
   const red = isDark ? '#FF6961' : '#C4001A';
   const hoverBg = isDark ? 'rgba(118,118,128,0.14)' : 'rgba(118,118,128,0.07)';
@@ -195,12 +197,48 @@ export default function OrdersDashboard() {
     </Pressable>
   );
 
+  /**
+   * Aviso del móvil tumbado: una píldora que filtra la lista (en las demás pantallas son tarjetas). Cuenta todos los pedidos,
+   * así que al pulsarla quita los otros filtros: con el año 2025 puesto, una incidencia de 2026 dejaba la lista vacía.
+   */
+  const aviso = (st: 'incidents' | 'attention' | 'overdue', Icon: typeof Hourglass, tint: string, label: string) => {
+    const sel = filters.status === st;
+    return (
+      <Pressable
+        onPress={() => setFilters(sel ? { status: 'all' } : { ...DEFAULT_FILTERS, sort: filters.sort, status: st })}
+        style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+          s.chip,
+          !isDark && s.chipShadow,
+          sel ? { backgroundColor: colors.primarySoft, borderColor: colors.primarySoftAlt } : { backgroundColor: hovered || pressed ? colors.surfaceAlt : colors.surface },
+        ]}
+        accessibilityRole="button"
+        {...({ 'aria-pressed': sel } as object)}
+        accessibilityLabel={`${label}. ${sel ? 'Quitar filtro' : 'Ver estos pedidos'}`}
+        testID={`filter-${st}`}
+      >
+        <Icon size={16} color={tint} strokeWidth={2.2} />
+        <Text style={[s.chipText, { fontWeight: '600' }, sel && { color: colors.primaryOnTint }]} numberOfLines={1}>{label}</Text>
+      </Pressable>
+    );
+  };
+
+  // Móvil tumbado: los botones de la fila del título son más bajos (se tocan igual en 44 px), y «Excel» baja con los filtros si caben todos en una fila
+  const excelAbajo = short && width >= 768;
+  const bajito = short && { minHeight: 32 };
+  const suZona = short ? zona(6) : {};
+  const excel = web && list.length > 0 && (
+    <Pressable onPress={doExport} disabled={exporting} {...(excelAbajo ? {} : suZona)} style={[s.textBtn, { flexDirection: 'row', gap: 6 }, !excelAbajo && bajito]} accessibilityRole="button" accessibilityLabel={`Exportar ${plural(list.length, 'pedido')} a Excel`} testID="export-excel">
+      <Download size={17} color={colors.primary} />
+      <Text style={s.link}>{exporting ? 'Exportando…' : 'Excel'}</Text>
+    </Pressable>
+  );
+
   const listTitle =
     filters.status === 'incidents' ? 'Incidencias por resolver' : filters.status === 'attention' ? 'Requieren atención' : filters.status === 'overdue' ? 'Con retraso' : filters.status !== 'all' ? statusConfig[filters.status].label : 'Todos los pedidos';
 
   // En el móvil, espacios algo más justos: el primer pedido tiene que verse sin bajar (390 × 844)
   return (
-    <View style={{ gap: phone ? 10 : 14 }}>
+    <View style={{ gap: phone || short ? 10 : 14 }}>
       {/* Contadores por estado: abren la lista filtrada. En el móvil, los cinco dentro de una sola tarjeta */}
       {(() => {
         // < 360 px: tres y dos por fila. Por encima, los cinco en fila a 12 px: «Procesando» ocupa 67,5 px y en un móvil
@@ -208,6 +246,8 @@ export default function OrdersDashboard() {
         // de 10.000 € o más van sin céntimos (enteros en la lista y en el nombre accesible)
         const tiny = width < 360;
         const tight = !tiny && width < 380;
+        // los cinco en una sola tarjeta: móvil de pie y tumbado
+        const juntos = phone || bajo;
         const tiles = STATUS_ORDER.map((st, i) => {
           const sel = filters.status === st;
           const cfg = statusConfig[st];
@@ -221,26 +261,43 @@ export default function OrdersDashboard() {
               key={st}
               onPress={() => setFilters({ status: sel ? 'all' : st })}
               style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [
-                phone ? (tiny ? s.tileTiny : [s.tileSm, tight && s.tileTight]) : [s.tile, panel(colors, isDark), enter(i, 'pop', { step: 55 })],
+                bajo ? [s.tileBajo, width < 700 && { paddingHorizontal: 4 }] : phone ? (tiny ? s.tileTiny : [s.tileSm, tight && s.tileTight]) : [s.tile, panel(colors, isDark), enter(i, 'pop', { step: 55 })],
                 // elegido: en el móvil, tinte y anillo en la casilla; en tableta y ordenador van en una capa sobre la
                 // tarjeta blanca (sobre el fondo gris el texto no llegaba a 4,5:1)
-                sel && phone ? [{ backgroundColor: colors[cfg.bgKey] }, ring(dot)] : null,
-                !sel && phone && (hovered || pressed) ? { backgroundColor: colors.fill } : null,
+                sel && juntos ? [{ backgroundColor: colors[cfg.bgKey] }, ring(dot)] : null,
+                !sel && juntos && (hovered || pressed) ? { backgroundColor: colors.fill } : null,
                 pressed && { transform: [{ scale: 0.97 }] },
                 web && ({ cursor: 'pointer', transitionProperty: 'background-color, transform', transitionDuration: '200ms' } as object),
               ]}
-              {...(!phone && !sel ? fx('lift') : {})}
+              {...(!juntos && !sel ? fx('lift') : {})}
               accessibilityRole="button"
               aria-selected={sel}
               accessibilityLabel={
-                phone
+                juntos
                   ? `${cfg.label}: ${counts[st].n} pedidos, ${formatCurrency(counts[st].total)}. ${sel ? 'Quitar filtro' : 'Ver estos pedidos'}`
                   : `${cfg.label}: ${counts[st].n} pedidos. ${sel ? 'Quitar filtro' : 'Ver estos pedidos'}`
               }
               testID={`counter-${st}`}
             >
-              {!phone && sel && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 20, backgroundColor: colors[cfg.bgKey] }, ring(dot)]} />}
-              {phone ? (
+              {!juntos && sel && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 20, backgroundColor: colors[cfg.bgKey] }, ring(dot)]} />}
+              {bajo ? (
+                <>
+                  <View style={[s.tileIcSm, { backgroundColor: dot }]}>
+                    <Icon size={13} color={onDot} strokeWidth={2.5} />
+                  </View>
+                  <View style={{ flexShrink: 1, minWidth: 0 }}>
+                    <View style={[s.tileSmTop, { alignItems: 'baseline' }]}>
+                      <CountText style={[s.tileCntSm, { fontSize: 17, lineHeight: 20 }, sel && { color: tone }]} value={counts[st].n} />
+                      <Text style={[s.tileLbSm, { marginTop: 0, flexShrink: 1 }, sel && { color: tone }]} numberOfLines={1}>
+                        {cfg.label}
+                      </Text>
+                    </View>
+                    <Text style={[s.tileAmSm, sel && { color: colors.text }]} numberOfLines={1}>
+                      {phoneAmount(counts[st].total, 100000)}
+                    </Text>
+                  </View>
+                </>
+              ) : phone ? (
                 <>
                   <View style={s.tileSmTop}>
                     <View style={[s.tileIcSm, { backgroundColor: dot }]}>
@@ -274,9 +331,9 @@ export default function OrdersDashboard() {
             </Pressable>
           );
         });
-        return phone ? (
+        return juntos ? (
           // «status-strip»: los cinco en una fila; «status-grid»: tres y dos (320 px)
-          <View style={[s.sumCard, panel(colors, isDark), tiny && { justifyContent: 'center' }, enter(0, 'pop')]} testID={tiny ? 'status-grid' : 'status-strip'}>
+          <View style={[s.sumCard, bajo && s.sumCardBaja, panel(colors, isDark), tiny && { justifyContent: 'center' }, enter(0, 'pop')]} testID={tiny ? 'status-grid' : 'status-strip'}>
             {tiles}
           </View>
         ) : (
@@ -284,8 +341,17 @@ export default function OrdersDashboard() {
         );
       })()}
 
+      {/* Móvil tumbado: incidencias y avisos en una fila de píldoras que filtran la lista (si no hay nada, no ocupa sitio) */}
+      {short && (incidents.length > 0 || attentionCount > 0) && (
+        <View style={[s.avisos, enter(1, 'pop', { step: 55 })]} testID="incidents-panel">
+          {incidents.length > 0 && aviso('incidents', Hourglass, red, `${plural(incidents.length, 'incidencia')} por resolver`)}
+          {attentionCount > 0 && aviso('attention', AlertTriangle, colors.warning, attentionCount === 1 ? '1 requiere atención' : `${attentionCount} requieren atención`)}
+          {lateCount > 0 && aviso('overdue', CalendarClock, colors.error, `${lateCount} con retraso`)}
+        </View>
+      )}
+
       {/* Incidencias por resolver: resumen y filtro */}
-      {(() => {
+      {!short && (() => {
         const sel = filters.status === 'incidents';
         const n = incidents.length;
         const wide = width >= 900;
@@ -357,7 +423,7 @@ export default function OrdersDashboard() {
       })()}
 
       {/* Atención: tarjeta con el aviso y los filtros */}
-      {attentionCount > 0 && (
+      {!short && attentionCount > 0 && (
         <View style={[s.card, s.att, panel(colors, isDark), enter(phone ? 2 : 6, 'pop', { step: 55 })]}>
           <View style={s.attMain}>
             <View style={[s.ib, { backgroundColor: colors.warningBg }]}>
@@ -384,23 +450,19 @@ export default function OrdersDashboard() {
       )}
 
       {/* Lista */}
-      <View style={{ marginTop: phone ? 4 : 12 }}>
-        <View style={s.listHead}>
-          <Text style={s.sectionTitle} accessibilityRole="header">
+      <View style={{ marginTop: phone || short ? 4 : 12 }}>
+        {/* por encima de la fila de filtros, para que su zona de toque responda entera */}
+        <View style={[s.listHead, short && { zIndex: 1 }]}>
+          <Text style={[s.sectionTitle, short && { fontSize: 17, lineHeight: 24, letterSpacing: -0.3 }]} accessibilityRole="header">
             {listTitle} <Text style={s.sectionCount}>{list.length}</Text>
           </Text>
           <View style={s.listHeadActions}>
             {nActive > 0 && (
-              <Pressable onPress={() => setFilters({ ...DEFAULT_FILTERS, sort: filters.sort })} style={s.textBtn} accessibilityRole="button" testID="clear-filters">
+              <Pressable onPress={() => setFilters({ ...DEFAULT_FILTERS, sort: filters.sort })} style={[s.textBtn, bajito]} {...suZona} accessibilityRole="button" testID="clear-filters">
                 <Text style={s.link}>Quitar filtros ({nActive})</Text>
               </Pressable>
             )}
-            {web && list.length > 0 && (
-              <Pressable onPress={doExport} disabled={exporting} style={[s.textBtn, { flexDirection: 'row', gap: 6 }]} accessibilityRole="button" accessibilityLabel={`Exportar ${plural(list.length, 'pedido')} a Excel`} testID="export-excel">
-                <Download size={17} color={colors.primary} />
-                <Text style={s.link}>{exporting ? 'Exportando…' : 'Excel'}</Text>
-              </Pressable>
-            )}
+            {!excelAbajo && excel}
           </View>
         </View>
         {showReasons && (
@@ -409,8 +471,8 @@ export default function OrdersDashboard() {
           </Text>
         )}
         {/* En móvil, en varias filas y sin el icono (en una sola fila con desplazamiento lateral no se veía que había más) */}
-        <View style={[s.chips, phone && [s.chipsWrap, { paddingTop: 4, paddingBottom: 12 }]]}>
-          {!phone && (
+        <View style={[s.chips, (phone || short) && [s.chipsWrap, { paddingTop: short ? 6 : 4, paddingBottom: 12 }]]}>
+          {!phone && !short && (
             <View style={s.filterIcon}>
               <SlidersHorizontal size={17} color={colors.textSecondary} />
             </View>
@@ -420,6 +482,7 @@ export default function OrdersDashboard() {
           {(owners.length > 0 || !!filters.owner) && chip('owner', filters.owner === '__none' ? 'Sin responsable' : filters.owner || 'Responsable', !!filters.owner)}
           {chip('period', filters.period === 'all' ? 'Fecha' : PERIOD_LABELS[filters.period], filters.period !== 'all')}
           {chip('sort', SORT_LABELS[filters.sort], false)}
+          {excelAbajo && excel}
         </View>
 
         {orders.length === 0 ? (
@@ -792,6 +855,10 @@ function makeStyles(c: ThemeColors) {
     sumCard: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 20, paddingVertical: 8, paddingHorizontal: 2, rowGap: 6 },
     tileSm: { flex: 1, minWidth: 0, alignItems: 'center', borderRadius: 14, paddingTop: 6, paddingBottom: 5 },
     tileTight: { flexBasis: 'auto', flexShrink: 1 },
+    // tumbado: cada estado en una línea (icono, número y nombre, y debajo el importe); el ancho, según su contenido
+    tileBajo: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderRadius: 14, paddingHorizontal: 8, paddingVertical: 3 },
+    sumCardBaja: { flexWrap: 'nowrap', paddingVertical: 4, paddingHorizontal: 4 },
+    avisos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     tileTiny: { width: '33.333%', alignItems: 'center', borderRadius: 14, paddingTop: 6, paddingBottom: 5 },
     tileSmTop: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     tileIcSm: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },

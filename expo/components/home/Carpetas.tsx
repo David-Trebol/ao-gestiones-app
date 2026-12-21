@@ -1,28 +1,22 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, RefreshControl, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ENTER_OFFSET, enterAnimation } from '@/constants/animation';
 import { canvas, type } from '@/constants/theme';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
-import { PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
-import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
+import { useCollapsingTitle, usePageLayout, useRejilla } from '@/components/Page';
 import Button from '@/components/Button';
-import { Plus } from '@/components/icons';
-import { BotonVolver, RutaFija, RutaLinea, nombreDe, tramosDe, useRuta, type Lugar, type Volver } from '@/components/home/Ruta';
+import BotonNuevo from '@/components/BotonNuevo';
+import { CabeceraDetalle, RutaFija, nombreDe, tramosDe, useRuta, type Lugar, type Volver } from '@/components/home/Ruta';
 import { setPedidosVista } from '@/hooks/usePedidosVista';
 
 const GAP = 14;
 
-/** Cuadrícula de carpetas: tantas columnas como quepan (mín. ~290 px por tarjeta, máx. 5) y la lista de pedidos según el ancho */
+/** Cuadrícula de carpetas (la rejilla común, con hasta 5 columnas de 290 px o más) y la lista de pedidos según el ancho */
 export function useCarpetasGrid() {
-  const { width, pad } = usePageLayout();
-  // Ancho útil real: ventana menos la barra lateral, con el máximo común y sin márgenes
-  const navWidth = width >= NAV_FULL_MIN ? NAV_WIDTH_FULL : width >= NAV_SIDE_MIN ? NAV_WIDTH_COMPACT : 0;
-  const innerWidth = Math.min(width - navWidth, PAGE_MAX) - pad * 2;
-  const columns = Math.max(1, Math.min(5, Math.floor((innerWidth + GAP) / 304)));
-  const itemWidth = Math.max(140, Math.floor((innerWidth - GAP * (columns - 1)) / columns));
+  const { width } = usePageLayout();
+  const { itemWidth } = useRejilla({ min: 290, max: 5, gap: GAP });
   const useTable = width >= 1100; // igual que la lista del inicio
   return { itemWidth, useTable, twoCols: width >= 700 && !useTable };
 }
@@ -42,7 +36,7 @@ export function AnimatedGridItem({ children, index, width }: { children: React.R
 }
 
 /**
- * Página de una carpeta de Pedidos (un año o una referencia de un año):
+ * Página de una carpeta de Pedidos (un año o una referencia de un año), con la cabecera de detalle:
  * arriba «‹ adónde vuelve» y la acción; debajo la ruta («Pedidos › 2026 ›») encima del título grande.
  * Al bajar, la ruta se queda fija arriba en una barra de vidrio.
  */
@@ -63,8 +57,7 @@ export function CarpetaPagina({
   children: React.ReactNode;
 }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { content, width, short, mobile, bottomSpace } = usePageLayout();
+  const { content, mobile, bottomSpace } = usePageLayout();
   const { refresh } = useData();
   const { irA } = useRuta();
   // la barra fija aparece cuando «volver» y la ruta ya no se ven
@@ -122,7 +115,6 @@ export function CarpetaPagina({
     },
     [irA],
   );
-  const wide = width >= 600 && !short;
 
   return (
     <View style={[st.container, { backgroundColor: canvas(colors) }]}>
@@ -133,10 +125,8 @@ export function CarpetaPagina({
         actual={nombreDe(lugar)}
         onIr={onIr}
         accion={
-          onNuevo ? (
-            // en móvil solo el «+», para que quepa la ruta
-            <Button label={mobile ? undefined : 'Nuevo'} icon={Plus} variant="primary" onPress={onNuevo} disabled={!shown} accessibilityLabel="Nuevo pedido" testID="ruta-fija-nuevo" />
-          ) : undefined
+          // en móvil solo el «+», para que quepa la ruta
+          onNuevo ? <BotonNuevo que="pedido" onPress={onNuevo} soloIcono={mobile} testID="ruta-fija-nuevo" /> : undefined
         }
       />
       <ScrollView
@@ -148,30 +138,15 @@ export function CarpetaPagina({
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
-        <View style={[st.top, { paddingTop: insets.top + (short ? 4 : 10) }]}>
-          <View style={st.topBar}>
-            <BotonVolver volver={volver} testID="carpeta-volver" />
-            {!!onNuevo && (
-              <View style={st.actions}>
-                <Button label="Nuevo" icon={Plus} variant="primary" onPress={onNuevo} accessibilityLabel="Nuevo pedido" testID="carpeta-nuevo" />
-              </View>
-            )}
-          </View>
-          <RutaLinea tramos={tramos} onIr={onIr} />
-          <Text
-            style={[st.title, { color: colors.text }, wide && st.titleWide, short && { fontSize: 24, lineHeight: 30 }]}
-            accessibilityRole="header"
-            numberOfLines={2}
-            testID="carpeta-titulo"
-          >
-            {titulo}
-          </Text>
-          {!!subtitulo && (
-            <Text style={[st.subtitle, { color: colors.textSecondary }]} numberOfLines={2} testID="carpeta-subtitulo">
-              {subtitulo}
-            </Text>
-          )}
-        </View>
+        <CabeceraDetalle
+          volver={volver}
+          accion={onNuevo ? <BotonNuevo que="pedido" onPress={onNuevo} testID="carpeta-nuevo" /> : undefined}
+          tramos={tramos}
+          onIr={onIr}
+          titulo={titulo}
+          subtitulo={subtitulo}
+          testID="carpeta"
+        />
         <Animated.View style={{ opacity: fade, transform: [{ translateY: slide }] }}>{children}</Animated.View>
       </ScrollView>
     </View>
@@ -205,12 +180,6 @@ export function CarpetaError({ message }: { message: string }) {
 const st = StyleSheet.create({
   container: { flex: 1 },
   scroll: { flex: 1 },
-  top: { gap: 2, paddingBottom: 18 },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginLeft: -8, marginBottom: 6 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
-  title: { ...type.largeTitle, marginTop: 2 },
-  titleWide: { fontSize: 40, lineHeight: 46, letterSpacing: -1.1 },
-  subtitle: { fontSize: 15, lineHeight: 20, marginTop: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
   gridItem: { flexDirection: 'row' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },

@@ -101,9 +101,9 @@ const kb = n => Math.round(n / 1024) + ' KB';
     o2.customer = { ...o2.customer, nombre_empresa: 'Cliente Cambiado en Directo S.L.' };
     o2.updated_at = new Date().toISOString();
     rt.change('orders', 'UPDATE', { id: 'o2' });
-    await p.getByText('Cliente Cambiado en Directo S.L.').first().waitFor({ timeout: 8000 }).catch(() => {});
+    await p.getByText('Cliente Cambiado en Directo S.L.').filter({ visible: true }).first().waitFor({ timeout: 8000 }).catch(() => {});
     let calls = ordersCallsSince(n0);
-    check(`[${tag}] otro usuario cambia un pedido: la ficha se actualiza sola`, await p.getByText('Cliente Cambiado en Directo S.L.').first().isVisible().catch(() => false));
+    check(`[${tag}] otro usuario cambia un pedido: la ficha se actualiza sola`, await p.getByText('Cliente Cambiado en Directo S.L.').filter({ visible: true }).first().isVisible().catch(() => false));
     check(`[${tag}] … y solo se descarga ese pedido`, calls.some(c => c.includes('id=in.(o2)')) && !calls.some(c => c.includes('order=created_at')), calls.join(' | '));
 
     await p.getByTestId('nav-Pedidos').first().click();

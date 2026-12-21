@@ -7,16 +7,15 @@ import {
   Pressable,
   Alert,
   TextInput,
-  Modal,
   Platform,
 } from 'react-native';
-import { Building2, Plus, Check, MoreHorizontal, Package, Euro, Layers } from '@/components/icons';
-import { PageHeader, PAGE_MAX, usePageLayout } from '@/components/Page';
-import Button from '@/components/Button';
-import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
+import { Building2, Check, MoreHorizontal, Package, Euro, Layers } from '@/components/icons';
+import { CompactTitleBar, PageHeader, useCollapsingTitle, usePageLayout, useRejilla } from '@/components/Page';
+import BotonNuevo from '@/components/BotonNuevo';
+import Ventana, { Casilla } from '@/components/Ventana';
 import { CodeTile, StatTile } from '@/components/Tiles';
 import EmptyState from '@/components/EmptyState';
-import { canvas, panel, webInputReset } from '@/constants/theme';
+import { canvas, panel } from '@/constants/theme';
 import { enter, fx } from '@/constants/motion';
 import SelectSheet from '@/components/SelectSheet';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -40,15 +39,13 @@ export default function ManufacturersScreen() {
   );
   const { isAdmin } = useAuth();
   const { colors, isDark } = useTheme();
-  const { width, pad, content, bottomSpace } = usePageLayout();
-  // Ordenador: rejilla de tarjetas (2-4 columnas de ~300 px); móvil: lista agrupada como en iOS
-  const grid = width >= 1024;
+  const { width, content, mobile, bottomSpace } = usePageLayout();
+  const { shown: compactShown, scrollProps } = useCollapsingTitle();
+  // Con sitio para dos columnas o más, la rejilla común de tarjetas; en el móvil, lista agrupada como en iOS
+  const { cols, gap, itemWidth } = useRejilla();
+  const grid = cols > 1;
   const wideRow = width >= 600;
-  const navWidth = width >= NAV_FULL_MIN ? NAV_WIDTH_FULL : width >= NAV_SIDE_MIN ? NAV_WIDTH_COMPACT : 0;
-  const innerWidth = Math.min(width - navWidth, PAGE_MAX) - pad * 2;
-  const GAP = 16;
-  const cols = Math.max(1, Math.min(4, Math.floor((innerWidth + GAP) / (300 + GAP))));
-  const cardWidth = Math.floor((innerWidth - GAP * (cols - 1)) / cols);
+  const titulo = mobile ? 'Referencias' : 'Referencias de pedido';
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -59,7 +56,7 @@ export default function ManufacturersScreen() {
   const [formCode, setFormCode] = useState('');
   const [selectedYears, setSelectedYears] = useState<number[]>([]);
 
-  const { abrir, guardar } = useGuardado();
+  const { busy, abrir, guardar } = useGuardado();
   const codeRef = useRef<TextInput>(null);
 
   const handleCreate = useCallback(async () => {
@@ -149,10 +146,11 @@ export default function ManufacturersScreen() {
   }, [abrir]);
 
   const openYears = useCallback((m: Manufacturer) => {
+    abrir();
     setSelectedManufacturer(m);
     setSelectedYears(m.active_years || []);
     setYearsDialogOpen(true);
-  }, []);
+  }, [abrir]);
 
   const toggleYear = useCallback((year: number) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -163,15 +161,16 @@ export default function ManufacturersScreen() {
 
   const saveYears = useCallback(async () => {
     if (!selectedManufacturer) return;
-    try {
-      await updateManufacturer(selectedManufacturer.id, { active_years: [...selectedYears].sort((a, b) => b - a) });
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setYearsDialogOpen(false);
-      setSelectedManufacturer(null);
-    } catch (e) {
-      Alert.alert('No se pudo guardar', (e as Error).message);
-    }
-  }, [selectedManufacturer, selectedYears, updateManufacturer]);
+    await guardar(
+      () => updateManufacturer(selectedManufacturer.id, { active_years: [...selectedYears].sort((a, b) => b - a) }),
+      () => {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setYearsDialogOpen(false);
+        setSelectedManufacturer(null);
+      },
+      e => Alert.alert('No se pudo guardar', e.message),
+    );
+  }, [selectedManufacturer, selectedYears, updateManufacturer, guardar]);
 
   /** Datos de cada fabricante: nº de pedidos, importe (sin cancelados) y último pedido */
   const stats = useMemo(() => {
@@ -234,7 +233,7 @@ export default function ManufacturersScreen() {
     </Pressable>
   );
 
-  /** Tarjeta de una referencia (ordenador): como su carpeta en Pedidos, con los años debajo del nombre y las cifras al pie */
+  /** Tarjeta de una referencia (tableta y ordenador): como su carpeta en Pedidos, con los años debajo del nombre y las cifras al pie */
   const renderCard = (item: Manufacturer, i: number) => {
     const st = stats.get(item.id);
     const count = st?.count ?? 0;
@@ -251,7 +250,7 @@ export default function ManufacturersScreen() {
         style={({ pressed }: { pressed: boolean; hovered?: boolean }) => [
           styles.card,
           panel(colors, isDark),
-          { width: cardWidth, borderColor: flash === item.id ? colors.primary : 'transparent' },
+          { width: itemWidth, borderColor: flash === item.id ? colors.primary : 'transparent' },
           enter(i, 'rise', { base: 200, step: 45 }),
           pressed && { transform: [{ scale: 0.985 }] },
           Platform.OS === 'web' && ({ cursor: 'pointer' } as object),
@@ -279,7 +278,7 @@ export default function ManufacturersScreen() {
     );
   };
 
-  /** Fila de la lista agrupada (móvil y tablet) */
+  /** Fila de la lista agrupada (móvil) */
   const renderRow = (item: Manufacturer, index: number) => {
     const st = stats.get(item.id);
     const count = st?.count ?? 0;
@@ -320,7 +319,7 @@ export default function ManufacturersScreen() {
     { label: 'Importe total', value: formatCurrency(totals.amount), Icon: Euro, hint: 'sin cancelados' },
   ];
   const summaryTiles = summary.map((t, i) => (
-    <StatTile key={t.label} Icon={t.Icon} label={t.label} value={t.value} sub={t.hint} compact={!grid} index={i} style={!grid && styles.tileHalf} />
+    <StatTile key={t.label} Icon={t.Icon} label={t.label} value={t.value} sub={t.hint} compact={width < 1024} index={i} style={!grid && styles.tileHalf} />
   ));
 
   const legend = (
@@ -338,45 +337,14 @@ export default function ManufacturersScreen() {
 
   const openCreate = () => { abrir(); setFormName(''); setFormCode(''); setCreateDialogOpen(true); };
 
-  // ---------- ventanas
-  const modalButtons = (onCancel: () => void, onConfirm: () => void, confirmLabel: string) => (
-    <View style={styles.modalActions}>
-      <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.modalBtn, { backgroundColor: hovered ? colors.surfaceAlt : colors.fill }]} onPress={onCancel} accessibilityRole="button">
-        <Text style={[styles.modalBtnText, { color: colors.text }]}>Cancelar</Text>
-      </Pressable>
-      <Pressable style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [styles.modalBtn, { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill, opacity: pressed ? 0.85 : 1 }]} onPress={onConfirm} accessibilityRole="button">
-        <Text style={[styles.modalBtnText, { color: colors.onPrimary }]}>{confirmLabel}</Text>
-      </Pressable>
-    </View>
-  );
-  const modalShell = (visible: boolean, onClose: () => void, title: string, subtitle: string | undefined, children: React.ReactNode, buttons: React.ReactNode) => (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
-        <View style={[styles.modalContent, { backgroundColor: colors.surface }, enter(0, 'pop', { duration: 420 })]} accessibilityViewIsModal>
-          <Text style={[styles.modalTitle, { color: colors.text }]} accessibilityRole="header">{title}</Text>
-          {!!subtitle && <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>{subtitle}</Text>}
-          {/* con muchos años o en el móvil tumbado se desplaza el contenido y los botones siguen a la vista */}
-          <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalScrollBody} keyboardShouldPersistTaps="handled">{children}</ScrollView>
-          {buttons}
-        </View>
-      </View>
-    </Modal>
-  );
-  const field = (label: string, input: React.ReactNode) => (
-    <View style={styles.modalField}>
-      <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>{label}</Text>
-      {input}
-    </View>
-  );
-  const inputStyle = [styles.modalInput, { backgroundColor: colors.fill, color: colors.text }];
-
   return (
     <View style={[styles.container, { backgroundColor: canvas(colors) }]}>
-      <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={[content, { paddingBottom: bottomSpace }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <CompactTitleBar title={titulo} shown={compactShown} />
+      <ScrollView {...scrollProps} style={{ flex: 1, width: '100%' }} contentContainerStyle={[content, { paddingBottom: bottomSpace }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <PageHeader
-          title="Referencias de pedido"
+          title={titulo}
           subtitle={`${manufacturers.length} referencia${manufacturers.length !== 1 ? 's' : ''} · el código va al principio de cada pedido`}
-          actions={<Button label="Crear" icon={Plus} variant="primary" onPress={openCreate} accessibilityLabel="Crear referencia de pedido" testID="create-manufacturer-btn" />}
+          actions={<BotonNuevo que="referencia" onPress={openCreate} testID="create-manufacturer-btn" />}
         />
 
         {manufacturers.length === 0 ? (
@@ -384,20 +352,21 @@ export default function ManufacturersScreen() {
             <EmptyState
               icon={<Building2 size={34} color={colors.textTertiary} strokeWidth={1.6} />}
               title="No hay referencias de pedido"
-              description="Crea el primero para poder asignarle pedidos."
-              actionLabel="Crear referencia"
+              description="Crea la primera para poder asignarle pedidos."
+              actionLabel="Nueva referencia"
+              crear
               onAction={openCreate}
             />
           </View>
         ) : (
           <>
             {/* En móvil, 2 × 2 en vez de una fila que se corta por la derecha */}
-            <View style={[styles.tiles, !grid && styles.tilesWrap]}>{summaryTiles}</View>
+            <View style={[styles.tiles, width < 1024 && styles.tilesCompact, !grid && { flexWrap: 'wrap' }]}>{summaryTiles}</View>
 
             {legend}
 
             {grid ? (
-              <View style={[styles.cardGrid, { gap: GAP }]}>{manufacturers.map(renderCard)}</View>
+              <View style={[styles.cardGrid, { gap }]}>{manufacturers.map(renderCard)}</View>
             ) : (
               <View style={[styles.groupCard, panel(colors, isDark), enter(0, 'rise', { base: 200 })]}>{manufacturers.map(renderRow)}</View>
             )}
@@ -426,23 +395,27 @@ export default function ManufacturersScreen() {
         onClose={() => setMenuFor(null)}
       />
 
-      {modalShell(createDialogOpen, () => setCreateDialogOpen(false), 'Crear referencia de pedido', 'El código va al principio de cada pedido (CÓDIGO-AÑO-NÚMERO).', (
-        <>
-          {field('Nombre *', <TextInput style={inputStyle} value={formName} onChangeText={setFormName} placeholder="Ej.: Acme Industries" placeholderTextColor={colors.textTertiary} accessibilityLabel="Nombre de la referencia" returnKeyType={formCode.trim() ? 'done' : 'next'} onSubmitEditing={enterEnNombre(handleCreate)} testID="create-name-input" />)}
-          {field('Código *', <TextInput style={inputStyle} value={formCode} onChangeText={(v) => setFormCode(v.toUpperCase())} placeholder="Ej.: ACM" placeholderTextColor={colors.textTertiary} maxLength={30} autoCapitalize="characters" accessibilityLabel="Código de la referencia" ref={codeRef} returnKeyType="done" onSubmitEditing={() => void handleCreate()} testID="create-code-input" />)}
-        </>
-      ), modalButtons(() => setCreateDialogOpen(false), handleCreate, 'Crear'))}
+      <Ventana
+        visible={createDialogOpen}
+        titulo="Nueva referencia"
+        subtitulo="El código va al principio de cada pedido (CÓDIGO-AÑO-NÚMERO)."
+        onCerrar={() => setCreateDialogOpen(false)}
+        accion="Crear"
+        onAccion={() => void handleCreate()}
+        ocupado={busy}
+      >
+        <Casilla etiqueta="Nombre *" value={formName} onChangeText={setFormName} placeholder="Ej.: Acme Industries" accessibilityLabel="Nombre de la referencia" returnKeyType={formCode.trim() ? 'done' : 'next'} onSubmitEditing={enterEnNombre(handleCreate)} testID="create-name-input" />
+        <Casilla etiqueta="Código *" value={formCode} onChangeText={v => setFormCode(v.toUpperCase())} placeholder="Ej.: ACM" maxLength={30} autoCapitalize="characters" accessibilityLabel="Código de la referencia" ref={codeRef} returnKeyType="done" onSubmitEditing={() => void handleCreate()} testID="create-code-input" />
+      </Ventana>
 
-      {modalShell(editDialogOpen, () => setEditDialogOpen(false), 'Editar referencia de pedido', selectedManufacturer?.name, (
-        <>
-          {field('Nombre *', <TextInput style={inputStyle} value={formName} onChangeText={setFormName} accessibilityLabel="Nombre de la referencia" returnKeyType={formCode.trim() ? 'done' : 'next'} onSubmitEditing={enterEnNombre(handleEdit)} testID="edit-name-input" />)}
-          {field('Código *', <TextInput style={inputStyle} value={formCode} onChangeText={(v) => setFormCode(v.toUpperCase())} maxLength={30} autoCapitalize="characters" accessibilityLabel="Código de la referencia" ref={codeRef} returnKeyType="done" onSubmitEditing={() => void handleEdit()} testID="edit-code-input" />)}
-        </>
-      ), modalButtons(() => { setEditDialogOpen(false); setSelectedManufacturer(null); }, handleEdit, 'Actualizar'))}
+      <Ventana visible={editDialogOpen} titulo="Editar referencia" subtitulo={selectedManufacturer?.name} onCerrar={() => { setEditDialogOpen(false); setSelectedManufacturer(null); }} accion="Guardar" onAccion={() => void handleEdit()} ocupado={busy}>
+        <Casilla etiqueta="Nombre *" value={formName} onChangeText={setFormName} accessibilityLabel="Nombre de la referencia" returnKeyType={formCode.trim() ? 'done' : 'next'} onSubmitEditing={enterEnNombre(handleEdit)} testID="edit-name-input" />
+        <Casilla etiqueta="Código *" value={formCode} onChangeText={v => setFormCode(v.toUpperCase())} maxLength={30} autoCapitalize="characters" accessibilityLabel="Código de la referencia" ref={codeRef} returnKeyType="done" onSubmitEditing={() => void handleEdit()} testID="edit-code-input" />
+      </Ventana>
 
-      {modalShell(yearsDialogOpen, () => setYearsDialogOpen(false), 'Asignar años', selectedManufacturer?.name, (
-        <>
-          <Text style={[styles.modalDescription, { color: colors.textSecondary }]}>Elige los años en los que se usa esta referencia:</Text>
+      <Ventana visible={yearsDialogOpen} titulo="Asignar años" subtitulo={selectedManufacturer?.name} onCerrar={() => { setYearsDialogOpen(false); setSelectedManufacturer(null); }} accion="Guardar" onAccion={() => void saveYears()} ocupado={busy}>
+        <View style={{ width: '100%' }}>
+          <Text style={[styles.yearsHelp, { color: colors.textSecondary }]}>Elige los años en los que se usa esta referencia:</Text>
           <View style={styles.yearsGrid}>
             {years.map(year => {
               const on = selectedYears.includes(year);
@@ -461,8 +434,8 @@ export default function ManufacturersScreen() {
               );
             })}
           </View>
-        </>
-      ), modalButtons(() => { setYearsDialogOpen(false); setSelectedManufacturer(null); }, saveYears, 'Guardar'))}
+        </View>
+      </Ventana>
     </View>
   );
 }
@@ -471,12 +444,12 @@ const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center' },
   // resumen
   tiles: { flexDirection: 'row', gap: 14, marginBottom: 20 },
-  tilesWrap: { flexWrap: 'wrap', gap: 10, marginBottom: 16 },
+  tilesCompact: { gap: 10, marginBottom: 16 },
   tileHalf: { flexBasis: '40%' as unknown as number },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 8, marginBottom: 14, paddingHorizontal: 2 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 },
   legendText: { fontSize: 13, lineHeight: 17, flexShrink: 1 },
-  // tarjetas (ordenador)
+  // tarjetas (tableta y ordenador)
   cardGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   card: { borderRadius: 22, padding: 18, gap: 14, borderWidth: 2 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -487,7 +460,7 @@ const styles = StyleSheet.create({
   cardStatEnd: { flexShrink: 0, maxWidth: '55%', alignItems: 'flex-end' },
   cardStatValue: { fontSize: 16, lineHeight: 19, fontWeight: '600' as const, letterSpacing: -0.2, fontVariant: ['tabular-nums'] },
   cardStatLabel: { fontSize: 13 },
-  // lista (móvil y tableta)
+  // lista (móvil)
   groupCard: { borderRadius: 22, overflow: 'hidden' },
   mRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingRight: 8, paddingVertical: 14 },
   mfName: { fontSize: 17, lineHeight: 22, fontWeight: '600' as const, letterSpacing: -0.35 },
@@ -502,20 +475,8 @@ const styles = StyleSheet.create({
   noYears: { fontSize: 13 },
   // vacío
   emptyCard: { borderRadius: 22 },
-  // ventanas
-  modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalContent: { borderRadius: 22, padding: 24, width: '100%' as any, maxWidth: 460, maxHeight: '100%' as any },
-  modalScroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: -4 },
-  modalScrollBody: { paddingHorizontal: 4 },
-  modalTitle: { fontSize: 21, lineHeight: 26, fontWeight: '700' as const, letterSpacing: -0.4 },
-  modalSubtitle: { fontSize: 14, lineHeight: 19, marginTop: 4 },
-  modalDescription: { fontSize: 14, marginTop: 12, marginBottom: 14 },
-  modalField: { marginTop: 16, gap: 6 },
-  modalLabel: { fontSize: 13, fontWeight: '600' as const },
-  modalInput: { borderRadius: 14, borderWidth: 1.5, borderColor: 'transparent', ...webInputReset, paddingHorizontal: 14, height: 48, fontSize: 16 },
-  modalActions: { flexDirection: 'row', gap: 10, marginTop: 24 },
-  modalBtn: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  modalBtnText: { fontSize: 16, fontWeight: '600' as const },
+  // ventana «Asignar años»
+  yearsHelp: { fontSize: 14, marginTop: 12, marginBottom: 14 },
   yearsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   yearToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18, minHeight: 48, borderRadius: 14, borderWidth: 1, minWidth: 90, justifyContent: 'center' },
   yearToggleText: { fontSize: 16, fontWeight: '600' as const, fontVariant: ['tabular-nums'] },

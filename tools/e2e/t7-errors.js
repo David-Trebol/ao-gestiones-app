@@ -2,7 +2,7 @@ const { boot } = require('./e2e-lib');
 (async () => {
   const { b, p, wait, log } = await boot({ viewport: { width: 390, height: 844 } });
   await p.goto(`${require('./e2e-lib').base()}/order-form`, { waitUntil: 'networkidle' }); await wait(1500);
-  const pick = async f => { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByTestId('scan-document-btn').click()]); await fc.setFiles(f); };
+  const pick = async f => { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByTestId('scan-document-big').click()]); await fc.setFiles(f); };
   for (const f of ['roto.pdf', 'notas.txt', 'blanco.png']) {
     await pick(require('path').join(__dirname, '../samples') + '/errores/' + f);
     await p.waitForFunction(() => /Reintentar|Elegir otro archivo/.test(document.body.innerText), null, { timeout: 120000 }).catch(() => {});

@@ -188,7 +188,16 @@ Del plan de 47 mejoras de la auditoría (documento privado; los números 1.1, 2.
   - 7.5 Pantalla de error con los colores de la app y los detalles técnicos plegados.
   - 7.6 «Enter» guarda en Referencias y Fabricantes; en «Notas» sigue siendo otra línea.
   - Prueba: `t39-accesibilidad.js` lo mide en todas las pantallas y ventanas, en claro y en oscuro.
-- [ ] **Paso 4 · Aspecto y colocación**: 9.1 a 9.7 (rejilla a todo el ancho y ancho común, dos tipos de cabecera, mismo verbo para crear, un solo «Leer documento», resumen compacto en horizontal, fecha y referencia en la cabecera de la ficha, Papelera vacía).
+- [x] **Paso 4 · Aspecto y colocación** (21/12/2026).
+  - 9.1 Mismos márgenes y mismo ancho en las seis pestañas; carpetas, Referencias y Fabricantes comparten una rejilla de columnas iguales de borde a borde (`useRejilla`).
+  - 9.2 La fecha y la referencia ya estaban en la cabecera de la ficha desde el rediseño; comprobado en los siete tamaños.
+  - 9.3 Móvil tumbado: contadores en una fila y avisos en píldoras. En 844 × 390 el primer pedido se ve sin bajar.
+  - 9.4 «Nuevo pedido», «Nueva referencia», «Nuevo fabricante», «Nuevo año» y «Nuevo usuario»; las ventanas acaban en «Crear» o, al editar, en «Guardar».
+  - 9.5 Dos cabeceras: sección (`PageHeader`) y detalle (`CabeceraDetalle`, con «‹ adónde vuelve»). La Papelera ya no usa la del sistema.
+  - 9.6 Un solo «Leer documento»: arriba en un pedido nuevo sin archivos; si no, en «Archivos del pedido».
+  - 9.7 Papelera vacía: una sola explicación, centrada.
+  - Además: «Adjuntar archivo» y las demás tarjetas del editor, con el mismo hueco por abajo que por los lados, y la guía de estilo al día. Arreglado un fallo que ya estaba publicado: la barra escondida de arriba tapaba parte de «‹ volver» y de «Editar».
+  - Prueba: `t40-aspecto.js`.
 - [ ] **Paso 5 · Seguridad y puesta a punto**: 5.2, 5.3, 5.4, 5.6, 5.7 y 5.8 del documento privado de la auditoría. Auditoría del 17/12/2026: quitada la carpeta antigua de iPhone y PDF.js actualizado a la 6.5.438. Mejoras visuales de esa auditoría hechas, menos la 2 («Entregado» con productos sin enviar), que espera su decisión.
 - [ ] **Paso 6 · Control del negocio**: 1.5 vista «Hoy», 4.1 «Pendiente con fabricantes», 4.2 hoja de pedido en PDF, 3.3 filtros del Buscador, 1.4 «Nuevo pedido para este cliente», 2.1 y 2.2 avisos de NIF y email.
 - [ ] **Paso 7 · Rendimiento y mantenimiento**: 6.1 cargar cada pantalla al abrirla, 8.1 pruebas en cada subida, 8.2 dividir el editor, 8.5 probar en iPhone y Android reales (con su móvil).

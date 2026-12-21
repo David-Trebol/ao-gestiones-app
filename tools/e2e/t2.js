@@ -7,9 +7,9 @@ const check = (name, ok, extra = '') => { results.push((ok ? 'OK  ' : 'FAIL') + 
   const tab = async name => { await p.getByText(name, { exact: true }).last().click(); await wait(1200); };
   // 1. Año
   await p.getByTestId('home-mode-carpetas').click(); await wait(800);
-  await p.getByText('Añadir Año').click(); await wait(800);
+  await p.getByText('Nuevo año', { exact: true }).first().click(); await wait(800);
   await p.getByTestId('year-input').fill('2026');
-  await p.getByText('Añadir', { exact: true }).last().click(); await wait(1500);
+  await p.getByTestId('year-confirm').click(); await wait(1500);
   check('crear año 2026', db().years.some(y => y.year === 2026), JSON.stringify(db().years));
   // 2. Fabricantes
   await tab('Referencias');

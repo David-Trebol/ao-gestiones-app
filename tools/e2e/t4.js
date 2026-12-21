@@ -37,7 +37,7 @@ const mkOrder = (id, ref, m, year, extra = {}) => ({ id, reference_number: ref, 
   await tab('Referencias');
   await p.getByTestId('edit-manufacturer-m1').click(); await wait(800);
   await p.getByTestId('edit-name-input').fill('Acme Renombrada');
-  await p.getByText('Actualizar', { exact: true }).last().click(); await wait(2000);
+  await p.getByText('Guardar', { exact: true }).last().click(); await wait(2000);
   check('renombrar fabricante actualiza sus pedidos', db.orders.filter(o => o.manufacturer_id === 'm1').every(o => o.manufacturer_name === 'Acme Renombrada'));
   // borrar fabricante con pedidos -> bloqueado
   await p.getByTestId('manufacturer-menu-m2').click(); await wait(600); await p.getByText('Eliminar referencia', { exact: true }).last().click(); await wait(800);

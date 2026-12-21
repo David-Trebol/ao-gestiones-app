@@ -1,8 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useAbrirDesde } from '@/components/home/Ruta';
+import { useRouter } from 'expo-router';
+import { CabeceraDetalle, RutaFija, useAbrirDesde, useRuta, type Volver } from '@/components/home/Ruta';
 import { RotateCcw, Trash2 } from '@/components/icons';
-import { usePageLayout } from '@/components/Page';
+import { useCollapsingTitle, usePageLayout } from '@/components/Page';
 import EmptyState from '@/components/EmptyState';
 import { canvas, panel } from '@/constants/theme';
 import { enter } from '@/constants/motion';
@@ -19,9 +20,13 @@ import { orderRefLabel } from '@/utils/references';
  */
 export default function TrashScreen() {
   const { colors, isDark } = useTheme();
+  const router = useRouter();
+  const { anterior, atras } = useRuta();
   const abrirDesdePapelera = useAbrirDesde('papelera');
   const { orders, restoreDeletedOrder } = useData();
-  const { content, bottomSpace, pad } = usePageLayout();
+  const { content, bottomSpace } = usePageLayout();
+  const { shown, scrollProps } = useCollapsingTitle(84);
+  const volver: Volver = { label: 'Ajustes', run: () => (anterior() ? atras() : router.replace('/settings')) };
   const liveIds = useMemo(() => new Set(orders.map(o => o.id)), [orders]);
   const { items, isPending, isError, error, refetch } = useDeletedOrders(liveIds);
   const [busy, setBusy] = useState<string | null>(null);
@@ -54,76 +59,82 @@ export default function TrashScreen() {
   }, [restoreDeletedOrder, abrirDesdePapelera]);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: canvas(colors) }} contentContainerStyle={[content, { paddingTop: pad, paddingBottom: bottomSpace }]}>
-      <Text style={[styles.intro, { color: colors.textSecondary }]}>
-        Cuando se elimina un pedido, se guarda aquí con todos sus datos. Al recuperarlo vuelve a la lista tal y como estaba, con sus archivos y su historial de cambios.
-      </Text>
+    <View style={{ flex: 1, backgroundColor: canvas(colors) }}>
+      <RutaFija shown={shown} volver={volver} actual="Papelera de pedidos" />
+      <ScrollView {...scrollProps} style={{ flex: 1 }} contentContainerStyle={[content, { paddingBottom: bottomSpace }]} showsVerticalScrollIndicator={false}>
+        <CabeceraDetalle
+          volver={volver}
+          titulo="Papelera de pedidos"
+          // vacía, lo explica solo la tarjeta
+          subtitulo={items.length ? 'Cuando se elimina un pedido, se guarda aquí con todos sus datos. Al recuperarlo vuelve a la lista tal y como estaba, con sus archivos y su historial de cambios.' : undefined}
+          testID="papelera"
+        />
 
-      {isPending ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      ) : isError ? (
-        <View style={[styles.card, panel(colors, isDark)]}>
-          <Text style={[styles.title, { color: colors.text }]}>No se pudo abrir la papelera</Text>
-          <Text style={[styles.detail, { color: colors.textSecondary }]}>{(error as Error)?.message}</Text>
-          <Pressable onPress={() => void refetch()} style={[styles.btn, { backgroundColor: colors.primarySoft, alignSelf: 'flex-start', marginTop: 12 }]} accessibilityRole="button">
-            <Text style={[styles.btnText, { color: colors.primaryOnTint }]}>Reintentar</Text>
-          </Pressable>
-        </View>
-      ) : items.length === 0 ? (
-        <View style={[styles.empty, panel(colors, isDark), enter(0, 'rise')]} testID="trash-empty">
-          <EmptyState
-            icon={<Trash2 size={32} color={colors.textTertiary} strokeWidth={1.6} />}
-            title="La papelera está vacía"
-            description="Cuando se elimine un pedido, aparecerá aquí para poder recuperarlo."
-          />
-        </View>
-      ) : (
-        <View style={[styles.list, panel(colors, isDark), enter(0, 'rise')]}>
-          {items.map((d, i) => {
-            const o = d.order;
-            const working = busy === o.id;
-            return (
-              <View key={d.historyId} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider }]} testID={`trash-row-${o.id}`}>
-                <View style={styles.rowText}>
-                  {/* como en la lista de pedidos: el cliente primero y la referencia debajo */}
-                  <Text style={[styles.company, { color: colors.text }]} numberOfLines={2}>{o.customer?.nombre_empresa?.trim() || 'Sin empresa'}</Text>
-                  <View style={styles.rowTop}>
-                    <Text style={[styles.ref, { color: colors.text }]} numberOfLines={1}>{orderRefLabel(o)}</Text>
-                    <Text style={[styles.amount, { color: colors.text }]}>{formatCurrency(o.total_with_vat)}</Text>
+        {isPending ? (
+          <View style={styles.center}>
+            <ActivityIndicator color={colors.primary} />
+          </View>
+        ) : isError ? (
+          <View style={[styles.card, panel(colors, isDark)]}>
+            <Text style={[styles.title, { color: colors.text }]}>No se pudo abrir la papelera</Text>
+            <Text style={[styles.detail, { color: colors.textSecondary }]}>{(error as Error)?.message}</Text>
+            <Pressable onPress={() => void refetch()} style={[styles.btn, { backgroundColor: colors.primarySoft, alignSelf: 'flex-start', marginTop: 12 }]} accessibilityRole="button">
+              <Text style={[styles.btnText, { color: colors.primaryOnTint }]}>Reintentar</Text>
+            </Pressable>
+          </View>
+        ) : items.length === 0 ? (
+          <View style={[styles.empty, panel(colors, isDark), enter(0, 'rise')]} testID="trash-empty">
+            <EmptyState
+              icon={<Trash2 size={32} color={colors.textTertiary} strokeWidth={1.6} />}
+              title="La papelera está vacía"
+              description="Cuando se elimine un pedido, aparecerá aquí para poder recuperarlo."
+            />
+          </View>
+        ) : (
+          <View style={[styles.list, panel(colors, isDark), enter(0, 'rise')]}>
+            {items.map((d, i) => {
+              const o = d.order;
+              const working = busy === o.id;
+              return (
+                <View key={d.historyId} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider }]} testID={`trash-row-${o.id}`}>
+                  <View style={styles.rowText}>
+                    {/* como en la lista de pedidos: el cliente primero y la referencia debajo */}
+                    <Text style={[styles.company, { color: colors.text }]} numberOfLines={2}>{o.customer?.nombre_empresa?.trim() || 'Sin empresa'}</Text>
+                    <View style={styles.rowTop}>
+                      <Text style={[styles.ref, { color: colors.text }]} numberOfLines={1}>{orderRefLabel(o)}</Text>
+                      <Text style={[styles.amount, { color: colors.text }]}>{formatCurrency(o.total_with_vat)}</Text>
+                    </View>
+                    <Text style={[styles.detail, { color: colors.textSecondary }]}>
+                      Eliminado el {historyDate(d.deletedAt)}{d.deletedBy ? ` por ${d.deletedBy}` : ''}
+                    </Text>
                   </View>
-                  <Text style={[styles.detail, { color: colors.textSecondary }]}>
-                    Eliminado el {historyDate(d.deletedAt)}{d.deletedBy ? ` por ${d.deletedBy}` : ''}
-                  </Text>
+                  <Pressable
+                    onPress={() => restore(d)}
+                    disabled={!!busy}
+                    style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.btn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft, opacity: busy && !working ? 0.5 : 1 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Recuperar el pedido ${orderRefLabel(o)}`}
+                    testID={`trash-restore-${o.id}`}
+                  >
+                    {working ? <ActivityIndicator size="small" color={colors.primaryOnTint} /> : <RotateCcw size={16} color={colors.primaryOnTint} />}
+                    <Text style={[styles.btnText, { color: colors.primaryOnTint }]}>{working ? 'Recuperando…' : 'Recuperar'}</Text>
+                  </Pressable>
                 </View>
-                <Pressable
-                  onPress={() => restore(d)}
-                  disabled={!!busy}
-                  style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.btn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft, opacity: busy && !working ? 0.5 : 1 }]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Recuperar el pedido ${orderRefLabel(o)}`}
-                  testID={`trash-restore-${o.id}`}
-                >
-                  {working ? <ActivityIndicator size="small" color={colors.primaryOnTint} /> : <RotateCcw size={16} color={colors.primaryOnTint} />}
-                  <Text style={[styles.btnText, { color: colors.primaryOnTint }]}>{working ? 'Recuperando…' : 'Recuperar'}</Text>
-                </Pressable>
-              </View>
-            );
-          })}
-        </View>
-      )}
-      {items.length > 0 && (
-        <Text style={[styles.footer, { color: colors.textSecondary }]}>
-          {items.length === 1 ? '1 pedido eliminado.' : `${items.length} pedidos eliminados.`} Los pedidos no se borran nunca de la papelera.
-        </Text>
-      )}
-    </ScrollView>
+              );
+            })}
+          </View>
+        )}
+        {items.length > 0 && (
+          <Text style={[styles.footer, { color: colors.textSecondary }]}>
+            {items.length === 1 ? '1 pedido eliminado.' : `${items.length} pedidos eliminados.`} Los pedidos no se borran nunca de la papelera.
+          </Text>
+        )}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  intro: { fontSize: 15, lineHeight: 21, marginBottom: 16, maxWidth: 720 },
   center: { paddingVertical: 48, alignItems: 'center' },
   card: { borderRadius: 22, padding: 18, gap: 6 },
   empty: { borderRadius: 22 },

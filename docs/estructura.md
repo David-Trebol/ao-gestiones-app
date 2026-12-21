@@ -22,6 +22,8 @@ expo/
                            papelera.tsx = Papelera de pedidos (recuperar borrados)
   components/              StatusBadge, SelectSheet, DocumentReview, DateField, WebAlertHost (Alert en web), Toast (aviso breve con botón, p. ej. «Deshacer»; `showToast({…})` desde cualquier sitio), home/OrdersDashboard…
                            home/Ruta.tsx = navegación de Pedidos como un explorador (botón «‹ adónde vuelve», ruta «Pedidos › 2026 › ESP», barra fija); home/Carpetas.tsx = página y cuadrícula de las carpetas; utils/ruta.ts = direcciones y tramos; hooks/usePedidosVista = Lista o Carpetas, recordado
+                           Page.tsx = márgenes, ancho máximo, `useRejilla` (columnas de tarjetas), `PageHeader` (cabecera de sección) y `BarraFija` (la que aparece al bajar); `CabeceraDetalle` y `RutaFija`, en home/Ruta.tsx
+                           BotonNuevo.tsx = «Nuevo pedido», «Nueva referencia» y «Nuevo fabricante»; Ventana.tsx = ventana de crear o editar y sus casillas (`Casilla`)
                            Tiles.tsx = piezas comunes: IconTile (icono sobre gris), CodeTile (código de la referencia) y StatTile (cifra con icono y etiqueta); Segmented.tsx = selector de opciones (Gráficos y tema de Ajustes)
                            icons.ts = los iconos de la app, uno a uno (importar de 'lucide-react-native' mete sus ~1.500 iconos en la descarga); un icono nuevo se añade ahí
     editor/                piezas del editor del pedido: ItemTrackingEditor (estado, fabricante y registro de cada producto),
@@ -32,7 +34,7 @@ expo/
   hooks/                   useOrderHistory (lee order_history y calcula qué cambió en cada versión), useOrderEditLock (bloqueo de edición), useOrderActions (duplicar y eliminar un pedido, con «Deshacer»; lo usa el editor), useGuardado (guardar en las ventanas de Referencias y Fabricantes: no repite si se pulsa dos veces ni mezcla una respuesta tardía con otra ventana),
                            useDeletedOrders (papelera), useJumpTarget (llegar desde el Buscador: resaltar y enseñar un elemento)
   contexts/                AuthContext (sesión, perfil, usuarios), DataContext (todas las lecturas y escrituras), ThemeContext
-  constants/               colors.ts (paleta claro/oscuro), theme.ts (tipos, radios, sombras; `zona()` = zona de toque de 44 px alrededor de un botón más pequeño, porque `hitSlop` no hace nada en la web; `pastilla()` = opción elegida de un selector), supplierLog.ts (trámites del fabricante: nombres, iconos y colores; `supplierInk()` = su color para texto), animation.ts, navigation.ts
+  constants/               colors.ts (paleta claro/oscuro), theme.ts (tipos, radios, sombras; `zona()` = zona de toque de 44 px alrededor de un botón más pequeño, porque `hitSlop` no hace nada en la web; `pastilla()` = opción elegida de un selector), supplierLog.ts (trámites del fabricante: nombres, iconos y colores; `supplierInk()` = su color para texto), animation.ts, navigation.ts (`pilaOptions`: pantallas sin la cabecera del sistema)
   utils/
     calculations.ts        FÓRMULAS (no tocar sin permiso) y formato de moneda/fechas
     orderFilters.ts        filtros, orden, reglas de «requieren atención» y retrasos
