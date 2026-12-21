@@ -50,6 +50,7 @@ export default function HomeScreen() {
     years,
     isLoading,
     loadError,
+    ordersMissing,
     refresh,
     getOrdersByYear,
     getManufacturersForYear,
@@ -214,7 +215,7 @@ export default function HomeScreen() {
     );
   }
 
-  if (loadError && orders.length === 0 && years.length === 0) {
+  if (loadError && orders.length === 0 && (years.length === 0 || ordersMissing)) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background, padding: 24 }]}>
         <Text style={[styles.loadingText, { color: colors.text, fontWeight: '700', fontSize: 16 }]}>No se pudieron cargar los datos</Text>

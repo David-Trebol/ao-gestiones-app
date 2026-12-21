@@ -18,10 +18,10 @@ import { Stack } from 'expo-router';
 import { Eye, EyeOff, Mail, Fingerprint, Package, Search, ScanLine } from '@/components/icons';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
-import { supabase } from '@/lib/supabase';
 import { canvas, panel, type, webInputReset } from '@/constants/theme';
 import { enter } from '@/constants/motion';
 import type { ThemeColors } from '@/constants/colors';
+import { CIFRAS, limpiaCodigo } from '@/utils/codigoMovil';
 import { AppIcon } from '@/components/AppNav';
 import { IconTile } from '@/components/Tiles';
 import * as Haptics from 'expo-haptics';
@@ -29,9 +29,10 @@ import * as Haptics from 'expo-haptics';
 /**
  * Entrada con el mismo lenguaje que el resto de la app: la marca (en el ordenador, con lo que hace la app en un panel
  * a la izquierda) y el formulario en una tarjeta lisa. El naranja queda solo en el logo.
+ * Si la cuenta tiene activado el código del móvil, tras la contraseña la misma tarjeta pide el código.
  */
 export default function LoginScreen() {
-  const { login, loginWithBiometric, requestPasswordReset, biometricEnabled, biometricAvailable, locked, idleLoggedOut, inactiveLoggedOut } = useAuth();
+  const { login, loginWithBiometric, requestPasswordReset, biometricEnabled, biometricAvailable, locked, idleLoggedOut, inactiveLoggedOut, codigoPendiente, verificarCodigo, cancelarCodigo } = useAuth();
   const { colors, isDark } = useTheme();
   const st = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
   const { width, height } = useWindowDimensions();
@@ -47,15 +48,14 @@ export default function LoginScreen() {
   const [error, setError] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [info, setInfo] = useState<string>('');
-  const [needsSetup, setNeedsSetup] = useState<boolean>(false);
-  const [setupMode, setSetupMode] = useState<boolean>(false);
-  const [setupName, setSetupName] = useState<string>('');
-  const [setupConfirm, setSetupConfirm] = useState<string>('');
+  const [codigo, setCodigo] = useState<string>('');
   const [resetLoading, setResetLoading] = useState<boolean>(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [biometricLoading, setBiometricLoading] = useState<boolean>(false);
 
   const shakeAnim = useRef(new Animated.Value(0)).current;
+  const codigoRef = useRef<TextInput>(null);
+  const comprobando = useRef(false);
 
   useEffect(() => {
     if (locked && biometricEnabled && biometricAvailable && Platform.OS !== 'web') {
@@ -63,14 +63,6 @@ export default function LoginScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locked, biometricEnabled, biometricAvailable]);
-
-  // ¿Falta crear la primera cuenta de administrador?
-  useEffect(() => {
-    supabase.functions
-      .invoke('setup-admin', { method: 'GET' })
-      .then(({ data }) => setNeedsSetup(!!data?.needsSetup))
-      .catch(() => setNeedsSetup(false));
-  }, []);
 
   const triggerShake = useCallback(() => {
     Animated.sequence([
@@ -81,54 +73,6 @@ export default function LoginScreen() {
       Animated.timing(shakeAnim, { toValue: 0, duration: 50, useNativeDriver: NATIVE_DRIVER }),
     ]).start();
   }, [shakeAnim]);
-
-  const handleSetup = useCallback(async () => {
-    setError('');
-    if (!username.trim() || !setupName.trim()) {
-      setError('Completa tu nombre y email');
-      triggerShake();
-      return;
-    }
-    if (password.length < 8) {
-      setError('La contraseña debe tener al menos 8 caracteres');
-      triggerShake();
-      return;
-    }
-    if (password !== setupConfirm) {
-      setError('Las contraseñas no coinciden');
-      triggerShake();
-      return;
-    }
-    setLoading(true);
-    try {
-      const { data, error: fnError } = await supabase.functions.invoke('setup-admin', {
-        body: { email: username.trim(), password, display_name: setupName.trim() },
-      });
-      let message = data?.error as string | undefined;
-      if (fnError && !message) {
-        try {
-          const body = await (fnError as any).context?.json?.();
-          message = body?.error;
-        } catch {
-          message = undefined;
-        }
-        message = message || 'No se pudo crear la cuenta';
-      }
-      if (message) {
-        setError(message);
-        triggerShake();
-        return;
-      }
-      const result = await login(username.trim(), password);
-      if (!result.success) {
-        setError(result.error || 'Cuenta creada. Inicia sesión.');
-        setSetupMode(false);
-        setNeedsSetup(false);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [username, password, setupName, setupConfirm, login, triggerShake]);
 
   const handleLogin = useCallback(async () => {
     if (!username.trim() || !password.trim()) {
@@ -148,6 +92,8 @@ export default function LoginScreen() {
         triggerShake();
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       } else {
+        // si ahora toca el código del móvil, la contraseña ya no hace falta en la pantalla
+        setPassword('');
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
     } catch {
@@ -157,6 +103,49 @@ export default function LoginScreen() {
       setLoading(false);
     }
   }, [username, password, login, triggerShake]);
+
+  /** El código del móvil: se comprueba solo al escribir la última cifra, y también con el botón o con «Enter» */
+  const handleCodigo = useCallback(async (valor: string) => {
+    if (comprobando.current) return;
+    if (valor.length < CIFRAS) {
+      setError(`El código tiene ${CIFRAS} cifras.`);
+      triggerShake();
+      return;
+    }
+    comprobando.current = true;
+    setLoading(true);
+    setError('');
+    try {
+      const result = await verificarCodigo(valor);
+      if (!result.success) {
+        setError(result.error || 'No se pudo comprobar el código.');
+        setCodigo('');
+        triggerShake();
+        codigoRef.current?.focus();
+      }
+    } catch {
+      setError('Ha ocurrido un error inesperado. Inténtalo de nuevo.');
+      triggerShake();
+    } finally {
+      comprobando.current = false;
+      setLoading(false);
+    }
+  }, [verificarCodigo, triggerShake]);
+
+  const handleOtraCuenta = useCallback(async () => {
+    // Mientras se comprueba un código, no: si resultara bueno después de cerrar, volvería a abrir esa sesión
+    if (comprobando.current) return;
+    comprobando.current = true;
+    setCodigo('');
+    setPassword('');
+    setError('');
+    setInfo('');
+    try {
+      await cancelarCodigo();
+    } finally {
+      comprobando.current = false;
+    }
+  }, [cancelarCodigo]);
 
   const handleForgotPassword = useCallback(async () => {
     setError('');
@@ -194,7 +183,6 @@ export default function LoginScreen() {
     }
   }, [biometricEnabled, biometricAvailable, loginWithBiometric]);
 
-  const displayError = error;
   const showBiometricButton = biometricEnabled && biometricAvailable && Platform.OS !== 'web';
   const field = (name: string) => [st.inputWrap, focusedField === name && st.inputWrapFocused];
 
@@ -204,6 +192,24 @@ export default function LoginScreen() {
     { Icon: Search, title: 'Encuentra cualquier pedido', text: 'Por referencia, cliente, email, NIF o producto, por año y por referencia de pedido.' },
     { Icon: ScanLine, title: 'Lee tus documentos', text: 'Rellena un pedido desde un PDF o una foto, sin enviarlo a ningún servicio.' },
   ];
+
+  const botonEntrar = (onPress: () => void, testID: string) => (
+    <Pressable
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        st.primaryBtn,
+        { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill, opacity: pressed ? 0.85 : 1 },
+        loading && st.btnDisabled,
+      ]}
+      onPress={onPress}
+      disabled={loading}
+      accessibilityRole="button"
+      accessibilityLabel="Entrar"
+      aria-busy={loading}
+      testID={testID}
+    >
+      {loading ? <ActivityIndicator color={colors.onPrimary} size="small" /> : <Text style={[st.primaryBtnText, { color: colors.onPrimary }]}>Entrar</Text>}
+    </Pressable>
+  );
 
   const wordmark = (
     <View style={st.wordmarkRow}>
@@ -255,179 +261,147 @@ export default function LoginScreen() {
                   <Text style={st.brandLead}>Libro de pedidos · uso interno</Text>
                 </View>
               )}
-              <Text style={st.appName} accessibilityRole="header">{setupMode ? 'Crea tu cuenta' : 'Inicia sesión'}</Text>
-              <Text style={st.tagline}>{setupMode ? 'Crea la primera cuenta de administrador' : 'Entra con tu email y tu contraseña'}</Text>
+              <Text style={st.appName} accessibilityRole="header">{codigoPendiente ? 'Código del móvil' : 'Inicia sesión'}</Text>
+              <Text style={st.tagline}>{codigoPendiente ? 'Falta un paso: el código de tu teléfono' : 'Entra con tu email y tu contraseña'}</Text>
             </View>
 
             <View style={[st.card, side && st.cardSide, panel(colors, isDark), enter(1, 'rise', { step: 110 })]}>
-              {inactiveLoggedOut && displayError === '' && (
+              {inactiveLoggedOut && error === '' && (
                 <View style={st.errorBanner} accessibilityLiveRegion="assertive" testID="inactive-account-notice">
                   <Text style={st.errorText}>Esta cuenta está desactivada. Pide acceso a un administrador.</Text>
                 </View>
               )}
-              {idleLoggedOut && !inactiveLoggedOut && displayError === '' && (
+              {idleLoggedOut && !inactiveLoggedOut && error === '' && (
                 <View style={[st.errorBanner, { backgroundColor: colors.fill }]} accessibilityLiveRegion="polite" testID="idle-logout-notice">
                   <Text style={[st.errorText, { color: colors.text }]}>Hemos cerrado tu sesión porque llevaba 8 horas sin usarse. Vuelve a entrar para seguir.</Text>
                 </View>
               )}
-              {displayError !== '' && (
+              {error !== '' && (
                 <View style={st.errorBanner} accessibilityLiveRegion="assertive">
-                  <Text style={st.errorText}>{displayError}</Text>
+                  <Text style={st.errorText}>{error}</Text>
                 </View>
               )}
 
-              {showBiometricButton && (
+              {codigoPendiente ? (
                 <>
-                  <Pressable
-                    style={({ pressed }) => [st.secondaryBtn, pressed && { opacity: 0.8 }, biometricLoading && st.btnDisabled]}
-                    onPress={handleBiometricLogin}
-                    disabled={biometricLoading || loading}
-                    accessibilityRole="button"
-                    testID="login-biometric"
-                  >
-                    {biometricLoading ? <ActivityIndicator color={colors.primary} size="small" /> : (
-                      <>
-                        <Fingerprint size={20} color={colors.primary} />
-                        <Text style={st.secondaryBtnText}>Acceder con huella digital</Text>
-                      </>
-                    )}
+                  <View style={st.field}>
+                    <Text style={st.label}>Código de {CIFRAS} cifras</Text>
+                    <View style={field('codigo')}>
+                      <TextInput
+                        ref={codigoRef}
+                        style={[st.input, st.codigo]}
+                        value={codigo}
+                        onChangeText={(text) => { const c = limpiaCodigo(text); setCodigo(c); setError(''); if (c.length === CIFRAS) void handleCodigo(c); }}
+                        onFocus={() => setFocusedField('codigo')}
+                        onBlur={() => setFocusedField(null)}
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        textContentType="oneTimeCode"
+                        autoFocus
+                        returnKeyType="go"
+                        onSubmitEditing={() => void handleCodigo(codigo)}
+                        accessibilityLabel={`Código de ${CIFRAS} cifras`}
+                        testID="login-code"
+                      />
+                    </View>
+                    <Text style={st.ayuda}>Abre la app de códigos de tu teléfono y escribe el de AO Gestiones. Cambia cada 30 segundos.</Text>
+                  </View>
+                  {botonEntrar(() => void handleCodigo(codigo), 'login-code-submit')}
+                  <Pressable style={[st.linkBtn, loading && { opacity: 0.5 }]} onPress={() => void handleOtraCuenta()} disabled={loading} accessibilityRole="button" testID="login-code-cancel">
+                    <Text style={st.linkText}>Entrar con otra cuenta</Text>
                   </Pressable>
-                  <Text style={st.or}>o</Text>
+                  <Text style={[st.ayuda, st.ayudaPie, { borderTopColor: colors.divider }]}>¿Has cambiado o perdido el teléfono? Añade en el nuevo la clave que guardaste al activar el código. Si no la tienes, avisa a quien lleva la aplicación para que lo quite.</Text>
                 </>
-              )}
+              ) : (
+                <>
+                {showBiometricButton && (
+                  <>
+                    <Pressable
+                      style={({ pressed }) => [st.secondaryBtn, pressed && { opacity: 0.8 }, biometricLoading && st.btnDisabled]}
+                      onPress={handleBiometricLogin}
+                      disabled={biometricLoading || loading}
+                      accessibilityRole="button"
+                      testID="login-biometric"
+                    >
+                      {biometricLoading ? <ActivityIndicator color={colors.primary} size="small" /> : (
+                        <>
+                          <Fingerprint size={20} color={colors.primary} />
+                          <Text style={st.secondaryBtnText}>Acceder con huella digital</Text>
+                        </>
+                      )}
+                    </Pressable>
+                    <Text style={st.or}>o</Text>
+                  </>
+                )}
 
-              {needsSetup && !setupMode && (
-                <Pressable style={st.setupBanner} onPress={() => { setSetupMode(true); setError(''); setInfo(''); }} testID="login-setup-start" accessibilityRole="button">
-                  <Text style={st.setupTitle}>Primera vez aquí</Text>
-                  <Text style={st.setupText}>Crea tu cuenta de administrador y elige tu contraseña</Text>
-                </Pressable>
-              )}
-
-              {setupMode && (
                 <View style={st.field}>
-                  <Text style={st.label}>Tu nombre</Text>
-                  <View style={field('name')}>
+                  <Text style={st.label}>Email</Text>
+                  <View style={field('username')}>
                     <TextInput
                       style={st.input}
-                      value={setupName}
-                      onChangeText={(t) => { setSetupName(t); setError(''); }}
-                      onFocus={() => setFocusedField('name')}
+                      value={username}
+                      onChangeText={(text) => { setUsername(text); setError(''); }}
+                      onFocus={() => setFocusedField('username')}
                       onBlur={() => setFocusedField(null)}
-                      placeholder="Nombre y apellidos"
+                      placeholder="tu@email.com"
                       placeholderTextColor={colors.textTertiary}
-                      accessibilityLabel="Tu nombre"
-                      testID="setup-name"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      keyboardType="email-address"
+                      autoComplete="email"
+                      textContentType="username"
+                      returnKeyType="next"
+                      accessibilityLabel="Email"
+                      testID="login-username"
                     />
                   </View>
                 </View>
-              )}
 
-              <View style={st.field}>
-                <Text style={st.label}>Email</Text>
-                <View style={field('username')}>
-                  <TextInput
-                    style={st.input}
-                    value={username}
-                    onChangeText={(text) => { setUsername(text); setError(''); }}
-                    onFocus={() => setFocusedField('username')}
-                    onBlur={() => setFocusedField(null)}
-                    placeholder="tu@email.com"
-                    placeholderTextColor={colors.textTertiary}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="email-address"
-                    autoComplete="email"
-                    textContentType="username"
-                    returnKeyType="next"
-                    accessibilityLabel="Email"
-                    testID="login-username"
-                  />
-                </View>
-              </View>
-
-              <View style={st.field}>
-                <Text style={st.label}>Contraseña</Text>
-                <View style={[...field('password'), st.passwordWrap]}>
-                  <TextInput
-                    style={[st.input, { flex: 1, minWidth: 0 }]}
-                    value={password}
-                    onChangeText={(text) => { setPassword(text); setError(''); }}
-                    onFocus={() => setFocusedField('password')}
-                    onBlur={() => setFocusedField(null)}
-                    placeholder="Tu contraseña"
-                    autoComplete={setupMode ? 'new-password' : 'current-password'}
-                    textContentType="password"
-                    placeholderTextColor={colors.textTertiary}
-                    secureTextEntry={!showPassword}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    returnKeyType="go"
-                    onSubmitEditing={setupMode ? undefined : handleLogin}
-                    accessibilityLabel="Contraseña"
-                    testID="login-password"
-                  />
-                  <Pressable
-                    onPress={() => setShowPassword(p => !p)}
-                    style={st.eyeBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                  >
-                    {showPassword ? <EyeOff size={18} color={colors.textSecondary} /> : <Eye size={18} color={colors.textSecondary} />}
-                  </Pressable>
-                </View>
-              </View>
-
-              {setupMode && (
                 <View style={st.field}>
-                  <Text style={st.label}>Repite la contraseña</Text>
-                  <View style={field('confirm')}>
+                  <Text style={st.label}>Contraseña</Text>
+                  <View style={[...field('password'), st.passwordWrap]}>
                     <TextInput
-                      style={st.input}
-                      value={setupConfirm}
-                      onChangeText={(t) => { setSetupConfirm(t); setError(''); }}
-                      onFocus={() => setFocusedField('confirm')}
+                      style={[st.input, { flex: 1, minWidth: 0 }]}
+                      value={password}
+                      onChangeText={(text) => { setPassword(text); setError(''); }}
+                      onFocus={() => setFocusedField('password')}
                       onBlur={() => setFocusedField(null)}
-                      placeholder="Repite la contraseña"
+                      placeholder="Tu contraseña"
+                      autoComplete="current-password"
+                      textContentType="password"
                       placeholderTextColor={colors.textTertiary}
                       secureTextEntry={!showPassword}
-                      autoComplete="new-password"
-                      onSubmitEditing={handleSetup}
-                      accessibilityLabel="Repite la contraseña"
-                      testID="setup-confirm"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      returnKeyType="go"
+                      onSubmitEditing={handleLogin}
+                      accessibilityLabel="Contraseña"
+                      testID="login-password"
                     />
+                    <Pressable
+                      onPress={() => setShowPassword(p => !p)}
+                      style={st.eyeBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    >
+                      {showPassword ? <EyeOff size={18} color={colors.textSecondary} /> : <Eye size={18} color={colors.textSecondary} />}
+                    </Pressable>
                   </View>
                 </View>
-              )}
 
-              <Pressable
-                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-                  st.primaryBtn,
-                  { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill, opacity: pressed ? 0.85 : 1 },
-                  loading && st.btnDisabled,
-                ]}
-                onPress={setupMode ? handleSetup : handleLogin}
-                disabled={loading}
-                accessibilityRole="button"
-                testID="login-submit"
-              >
-                {loading ? <ActivityIndicator color={colors.onPrimary} size="small" /> : <Text style={[st.primaryBtnText, { color: colors.onPrimary }]}>{setupMode ? 'Crear cuenta y entrar' : 'Entrar'}</Text>}
-              </Pressable>
+                {botonEntrar(handleLogin, 'login-submit')}
 
-              {info !== '' && (
-                <View style={st.infoBanner}>
-                  <Text style={st.infoText}>{info}</Text>
-                </View>
-              )}
+                {info !== '' && (
+                  <View style={st.infoBanner}>
+                    <Text style={st.infoText}>{info}</Text>
+                  </View>
+                )}
 
-              {setupMode ? (
-                <Pressable style={st.linkBtn} onPress={() => { setSetupMode(false); setError(''); }} accessibilityRole="button">
-                  <Text style={st.linkText}>Ya tengo cuenta: iniciar sesión</Text>
-                </Pressable>
-              ) : (
                 <Pressable style={st.linkBtn} onPress={handleForgotPassword} disabled={resetLoading} accessibilityRole="button" testID="login-forgot">
                   {resetLoading ? <ActivityIndicator color={colors.primary} size="small" /> : <Mail size={15} color={colors.primary} />}
                   <Text style={st.linkText}>¿Olvidaste tu contraseña?</Text>
                 </Pressable>
+                </>
               )}
             </View>
           </Animated.View>
@@ -479,6 +453,9 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
     inputWrapFocused: { borderColor: c.primary, backgroundColor: isDark ? 'rgba(118,118,128,0.18)' : '#FFFFFF' },
     passwordWrap: { flexDirection: 'row', alignItems: 'center' },
     input: { height: 44, paddingHorizontal: 14, fontSize: 17, color: c.text, letterSpacing: -0.2, ...webInputReset },
+    codigo: { height: 56, fontSize: 28, fontWeight: '600', letterSpacing: 8, textAlign: 'center', fontVariant: ['tabular-nums'] },
+    ayuda: { fontSize: 13, lineHeight: 18, color: c.textSecondary, paddingHorizontal: 4 },
+    ayudaPie: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 14 },
     eyeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     primaryBtn: {
       minHeight: 50, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 4,
@@ -495,8 +472,5 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
     errorText: { color: c.error, fontSize: 14, fontWeight: '500', lineHeight: 19 },
     infoBanner: { backgroundColor: c.successBg, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 },
     infoText: { color: c.success, fontSize: 14, lineHeight: 19 },
-    setupBanner: { backgroundColor: c.primarySoft, borderRadius: 14, padding: 14, gap: 2 },
-    setupTitle: { fontSize: 15, fontWeight: '600', color: c.text },
-    setupText: { fontSize: 14, color: c.primary },
   });
 }

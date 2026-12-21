@@ -4,7 +4,7 @@ import createContextHook from '@nkzw/create-context-hook';
 import { Order, Manufacturer, OrderFormData, Supplier } from '@/types';
 import { statusToSave } from '@/utils/orderStatus';
 import { calculateItemTotals, calculateShippingTotals, generateReferenceNumber, generateId } from '@/utils/calculations';
-import { supabase, describeError } from '@/lib/supabase';
+import { supabase, comprobarSesion, describeError, duenoDeLaSesion } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { chunk, latestUpdate, mapLimit, mergeOrders } from '@/utils/ordersSync';
 import { clearDocumentCache } from '@/utils/orderDocuments';
@@ -122,6 +122,8 @@ async function downloadOrders(): Promise<Order[]> {
     byId.set(o.id, o);
   }
   let list = [...byId.values()];
+  // Ningún pedido puede ser una sesión que el servidor ya no acepta: se comprueba antes de enseñar la lista vacía
+  if (!list.length) await comprobarSesion();
   noteServerRows(list);
   // Lo que se cambió mientras se descargaba (ya con la lista, sin esperar al tiempo real)
   if (serverMark !== null && rows.length >= PAGE_SIZE) {
@@ -735,14 +737,15 @@ export const [DataProvider, useData] = createContextHook(() => {
     setYears(prev => prev.filter(y => y !== year));
   }, [setOrders, setYears]);
 
-  /** Borra TODOS los pedidos, fabricantes y años (solo desde Ajustes, con confirmación) */
-  const deleteAllData = useCallback(async () => {
-    const { error: e1 } = await supabase.from('orders').delete().neq('id', '');
-    if (e1) fail(e1);
-    const { error: e2 } = await supabase.from('manufacturers').delete().neq('id', '');
-    if (e2) fail(e2);
-    const { error: e3 } = await supabase.from('years').delete().gte('year', 0);
-    if (e3) fail(e3);
+  /**
+   * Borra TODOS los pedidos, referencias de pedido y años (solo desde Ajustes, con confirmación).
+   * Lo hace el servidor de una vez, o todo o nada, y lo apunta en el registro de administración.
+   */
+  const deleteAllData = useCallback(async (quien: string) => {
+    // La copia de antes tarda: si mientras tanto se ha entrado con otra cuenta en otra pestaña, no se borra en su nombre
+    if ((await duenoDeLaSesion()) !== quien) throw new Error('La sesión ha cambiado mientras se hacía la copia. No se ha borrado nada.');
+    const { error } = await supabase.rpc('delete_all_data');
+    if (error) fail(error);
     queryClient.setQueryData(['orders'], []);
     queryClient.setQueryData(['manufacturers'], []);
     queryClient.setQueryData(['years'], []);
@@ -776,6 +779,8 @@ export const [DataProvider, useData] = createContextHook(() => {
 
   const isLoading = isAuthenticated && (ordersQuery.isLoading || manufacturersQuery.isLoading || yearsQuery.isLoading);
   const loadError = ordersQuery.error || manufacturersQuery.error || yearsQuery.error;
+  // No se ha podido descargar la lista de pedidos: no se enseña vacía, parecería que no hay ninguno
+  const ordersMissing = !!ordersQuery.error && !ordersQuery.data;
 
   return {
     orders,
@@ -785,6 +790,7 @@ export const [DataProvider, useData] = createContextHook(() => {
     // fabricantes cargados (van aparte de pedidos, referencias y años)
     suppliersLoaded: !isAuthenticated || !suppliersQuery.isLoading,
     loadError: loadError ? (loadError as Error).message : null,
+    ordersMissing,
     refresh,
     addOrder,
     updateOrder,

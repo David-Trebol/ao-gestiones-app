@@ -118,6 +118,7 @@ function crearMundo(nOrders = 12): Mundo {
     suppliers: filas(5, i => ({ id: 's' + i, name: 'Fab ' + i })),
     years: filas(4, i => ({ year: 2025 + i })),
     profiles: filas(3, i => ({ id: 'u' + i, display_name: 'Usuario ' + i, role: i === 1 ? 'admin' : 'user', active: true, created_at: '2026-01-01T00:00:00Z', email: 'usuario' + i + '@correo.test' })),
+    admin_log: [{ id: 1, at: '2026-12-21T18:00:00Z', actor: 'u1', actor_name: 'Usuario 1', action: 'backup', detail: {} }],
     order_edit_locks: [],
   };
   const objetos = new Map<string, Uint8Array>([
@@ -281,9 +282,9 @@ const intenta = (fn: () => void): string | null => { try { fn(); return null; } 
   const z = zips();
   eq('hay un .zip con el nombre de la copia', [z.length, /^copia-\d{4}-\d{2}-\d{2}_\d{4}\.zip$/.test(z[0].name)], [1, true]);
   const dentro: any = leerZip(z[0]);
-  eq('el .zip trae un .json por tabla, el resumen y el LEEME', Object.keys(dentro).sort(), ['LEEME.txt', 'manufacturers.json', 'order_history.json', 'orders.json', 'profiles.json', 'resumen.json', 'suppliers.json', 'years.json']);
+  eq('el .zip trae un .json por tabla, el resumen y el LEEME', Object.keys(dentro).sort(), ['LEEME.txt', 'admin_log.json', 'manufacturers.json', 'order_history.json', 'orders.json', 'profiles.json', 'resumen.json', 'suppliers.json', 'years.json']);
   const filas = (t: string) => JSON.parse(dentro[t + '.json']);
-  eq('todas las filas de cada tabla', Object.fromEntries(['orders', 'order_history', 'manufacturers', 'suppliers', 'years', 'profiles'].map(t => [t, filas(t).length])), { orders: 12, order_history: 2, manufacturers: 6, suppliers: 5, years: 4, profiles: 3 });
+  eq('todas las filas de cada tabla', Object.fromEntries(['orders', 'order_history', 'manufacturers', 'suppliers', 'years', 'profiles', 'admin_log'].map(t => [t, filas(t).length])), { orders: 12, order_history: 2, manufacturers: 6, suppliers: 5, years: 4, profiles: 3, admin_log: 1 });
   eq('los pedidos van enteros (cliente, archivos)', filas('orders')[0].customer.nombre_empresa + ' · ' + filas('orders')[0].documents.length, 'Cliente 1 · 2');
   ok('usuarios: sin correos', filas('profiles').every((u: any) => !('email' in u)) && !dentro['profiles.json'].includes('@correo.test'));
   eq('resumen: totales y archivos', [JSON.parse(dentro['resumen.json']).totales.orders, JSON.parse(dentro['resumen.json']).archivos_referenciados, JSON.parse(dentro['resumen.json']).tablas_sin_copiar], [12, 4, ['order_edit_locks']]);

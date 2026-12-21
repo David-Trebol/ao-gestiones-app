@@ -1,6 +1,8 @@
 # Evita que el plan gratis de Supabase pause la base de datos (se pausa tras 7 días sin uso).
 # Cada 3 días llama a la función public.keepalive(), que solo devuelve la hora: no lee ni escribe datos.
 # Usa la clave publicable de la web (es pública: ya va dentro de la app), sacada de expo/lib/supabase.ts.
+# De paso pregunta si la revisión semanal de permisos (la hace la propia base de datos cada lunes) salió bien: solo
+# contesta sí o no. Si es que no, esta tarea falla y GitHub avisa por correo; el detalle está en Ajustes › Registro.
 name: Mantener activa la base de datos
 
 on:
@@ -34,4 +36,22 @@ jobs:
             sleep 30
           done
           echo "::error::La base de datos no respondió. Puede que ya esté pausada: reactívala en el panel de Supabase."
+          exit 1
+
+      - name: Comprobar la revisión semanal de permisos
+        run: |
+          URL=$(grep -o "https://[a-z0-9]*\.supabase\.co" expo/lib/supabase.ts | head -1)
+          KEY=$(grep -o "sb_publishable_[A-Za-z0-9_-]*" expo/lib/supabase.ts | head -1)
+          for intento in 1 2 3; do
+            CODE=$(curl -s -o respuesta.txt -w '%{http_code}' -X POST "$URL/rest/v1/rpc/permission_check_ok" \
+              -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}')
+            echo "Intento $intento: HTTP $CODE · $(cat respuesta.txt)"
+            if [ "$CODE" = "200" ]; then
+              if [ "$(cat respuesta.txt)" = "true" ]; then exit 0; fi
+              echo "::error::La última revisión de permisos falló o hace más de 9 días que no se hace. Entra en la app › Ajustes › Registro de administración para ver el detalle."
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::No se pudo preguntar por la revisión de permisos."
           exit 1

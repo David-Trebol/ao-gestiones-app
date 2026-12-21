@@ -32,7 +32,7 @@ const queryClient = new QueryClient({
 });
 
 function AuthGate() {
-  const { isAuthenticated, authLoading, passwordRecovery, profileError, profileChecking, retryProfile, logout } = useAuth();
+  const { isAuthenticated, authLoading, codigoPendiente, passwordRecovery, profileError, profileChecking, retryProfile, logout } = useAuth();
   const { colors } = useTheme();
 
   if (authLoading) {
@@ -42,6 +42,11 @@ function AuthGate() {
         <Text style={[authStyles.loadingText, { color: colors.textSecondary }]}>Cargando…</Text>
       </View>
     );
+  }
+
+  // Primero el código del móvil, también al llegar desde el correo de «contraseña olvidada»: sin él no se puede cambiar
+  if (codigoPendiente) {
+    return <LoginScreen />;
   }
 
   if (passwordRecovery) {

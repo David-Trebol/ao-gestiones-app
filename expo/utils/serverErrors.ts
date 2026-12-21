@@ -7,7 +7,7 @@
 
 export const GENERIC_SERVER_ERROR = 'No se pudo completar la acción en el servidor. Inténtalo de nuevo y, si sigue fallando, avisa a un administrador.';
 
-/** Códigos de PostgreSQL / PostgREST más habituales */
+/** Códigos de PostgreSQL, PostgREST y Supabase Auth más habituales */
 const BY_CODE: Record<string, string> = {
   '23505': 'Ya existe un registro con esos datos (duplicado).',
   '23503': 'No se puede completar: hay datos relacionados que lo impiden.',
@@ -20,6 +20,15 @@ const BY_CODE: Record<string, string> = {
   '40001': 'Otra persona está cambiando lo mismo a la vez. Inténtalo de nuevo.',
   '40P01': 'Otra persona está cambiando lo mismo a la vez. Inténtalo de nuevo.',
   PGRST116: 'No se encontró el registro. Puede que otra persona lo haya eliminado.',
+  // Código del móvil (segundo paso al entrar)
+  mfa_verification_failed: 'El código no es correcto o ya ha caducado. Escribe el que salga ahora en tu app de códigos.',
+  mfa_challenge_expired: 'El código no es correcto o ya ha caducado. Escribe el que salga ahora en tu app de códigos.',
+  mfa_ip_address_mismatch: 'La conexión ha cambiado mientras se comprobaba el código. Inténtalo otra vez.',
+  mfa_factor_not_found: 'Esta clave ya no vale: se ha preparado otra después. Cierra esta ventana y empieza de nuevo.',
+  mfa_factor_name_conflict: 'Hay otra activación a medias. Cierra esta ventana y vuelve a intentarlo.',
+  insufficient_aal: 'Falta el código del móvil. Cierra la sesión y vuelve a entrar.',
+  mfa_totp_enroll_not_enabled: 'El código del móvil está desactivado en el servidor.',
+  mfa_totp_verify_not_enabled: 'El código del móvil está desactivado en el servidor.',
 };
 
 const NO_CONNECTION = 'Sin conexión con el servidor. Revisa tu conexión a internet e inténtalo de nuevo.';

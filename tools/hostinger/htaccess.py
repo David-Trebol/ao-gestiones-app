@@ -17,6 +17,7 @@ ErrorDocument 404 /index.html
 AddType application/wasm .wasm
 AddType text/javascript .js .mjs
 AddType application/manifest+json .webmanifest
+AddType font/woff2 .woff2
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
@@ -45,6 +46,12 @@ AddType application/manifest+json .webmanifest
 ''')
 
 (web / '_expo' / 'static' / '.htaccess').write_text('''# Archivos con huella en el nombre: no cambian nunca
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=31536000, immutable"
+</IfModule>
+''')
+
+(web / 'fonts' / '.htaccess').write_text('''# La letra lleva la versión en el nombre: no cambia nunca
 <IfModule mod_headers.c>
   Header set Cache-Control "public, max-age=31536000, immutable"
 </IfModule>

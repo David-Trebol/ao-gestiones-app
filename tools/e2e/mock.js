@@ -1,13 +1,17 @@
 // Simulador mínimo de Supabase (Auth + PostgREST + Functions + Storage) para probar la interfaz en local
 const B64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const USER = { id: '11111111-1111-1111-1111-111111111111', email: 'admin@ao-gestiones.test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() };
-const TOKEN = `${B64({ alg: 'HS256', typ: 'JWT' })}.${B64({ sub: USER.id, email: USER.email, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 36000 })}.sig`;
+// aal: nivel de la sesión, como en Supabase: «aal1» solo con la contraseña, «aal2» si además se ha puesto el código del móvil
+const tokenDe = aal => `${B64({ alg: 'HS256', typ: 'JWT' })}.${B64({ sub: USER.id, email: USER.email, role: 'authenticated', aud: 'authenticated', aal, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 36000 })}.sig`;
+const nivelDe = req => { try { return JSON.parse(Buffer.from((req.headers()['authorization'] || '').split('.')[1], 'base64url').toString()).aal; } catch { return 'aal1'; } };
 
 exports.PASSWORD = 'ClaveSegura123';
+/** Código del móvil que da por bueno el simulador */
+exports.CODIGO = '246810';
 exports.createMock = () => {
   const db = {
     profiles: [{ id: USER.id, email: USER.email, display_name: 'David', role: 'admin', active: true, created_at: new Date().toISOString() }],
-    years: [], manufacturers: [], orders: [], suppliers: [], order_history: [],
+    years: [], manufacturers: [], orders: [], suppliers: [], order_history: [], admin_log: [],
     // Archivos subidos: 'bucket/ruta' → { buf, type }
     storage: {},
   };
@@ -16,6 +20,15 @@ exports.createMock = () => {
   const applyFilters = (rows, params) => {
     for (const [k, v] of params) {
       if (['select', 'order', 'limit', 'offset', 'columns', 'on_conflict'].includes(k)) continue;
+      if (k === 'or') {
+        // or=(columna.op.valor,columna->>clave.op.valor): basta con que se cumpla una; solo «eq» y «neq»
+        const partes = v.slice(1, -1).split(',').map(x => x.match(/^(.+?)\.(eq|neq)\.(.*)$/));
+        rows = rows.filter(r => partes.some(([, col, op, val]) => {
+          const [c, clave] = col.split('->>'); const x = clave ? r[c]?.[clave] : r[c];
+          return x != null && (op === 'eq') === (String(x) === val);
+        }));
+        continue;
+      }
       const [op, ...rest] = v.split('.'); const val = rest.join('.');
       // compara como número si los dos lo son y, si no, como texto (fechas ISO)
       const cmp = (x, y) => { const a = Number(x), b = Number(y); return !isNaN(a) && !isNaN(b) && x !== '' && y !== '' ? a - b : String(x) < String(y) ? -1 : String(x) > String(y) ? 1 : 0; };
@@ -26,6 +39,7 @@ exports.createMock = () => {
         if (op === 'neq') return String(x) !== val;
         if (op === 'gte') return x != null && cmp(x, val) >= 0;
         if (op === 'gt') return x != null && cmp(x, val) > 0;
+        if (op === 'lt') return x != null && cmp(x, val) < 0;
         if (op === 'in') return list.includes(String(x));
         if (op === 'like') {
           const re = new RegExp('^' + val.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/[%*]/g, '.*') + '$');
@@ -61,14 +75,50 @@ exports.createMock = () => {
     const cors = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range' };
     const json = (status, data, headers = {}) => route.fulfill({ status, contentType: 'application/json', headers: { ...cors, ...headers }, body: JSON.stringify(data) });
     if (method === 'OPTIONS') return route.fulfill({ status: 200, headers: { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    const nivel = nivelDe(req);
+    const conCodigo = api.factores.some(f => f.status === 'verified');
+    const usuario = () => ({ ...USER, factors: api.factores.map(f => ({ ...f })) });
+    const sesion = aal => ({ access_token: tokenDe(aal), token_type: 'bearer', expires_in: 36000, expires_at: Math.floor(Date.now() / 1000) + 36000, refresh_token: 'r-' + aal, user: usuario() });
+    // Código del móvil (factores de Supabase Auth). mock.factores = [{ id, status: 'verified', factor_type: 'totp' }] para tenerlo activado
+    const fm = path.match(/^\/auth\/v1\/factors(?:\/([^/]+)(?:\/(challenge|verify))?)?$/);
+    if (path.startsWith('/auth/v1/') && api.sesionMuerta && !['/auth/v1/token', '/auth/v1/logout'].includes(path)) return json(403, { code: 403, error_code: 'session_not_found', msg: 'Session from session_id claim in JWT does not exist' });
+    if (fm) {
+      const [, id, paso] = fm; const factor = api.factores.find(f => f.id === id);
+      if (!id) {
+        if (conCodigo && nivel !== 'aal2') return json(403, { code: 403, error_code: 'insufficient_aal', msg: 'AAL2 required to enroll a new factor' });
+        if (api.factores.some(f => f.friendly_name === body.friendly_name)) return json(422, { code: 422, error_code: 'mfa_factor_name_conflict', msg: 'A factor with the friendly name already exists' });
+        const nuevo = { id: 'factor-' + ++api.nFactores, factor_type: 'totp', friendly_name: body.friendly_name, status: 'unverified', created_at: new Date().toISOString() };
+        api.factores.push(nuevo);
+        const secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+        // con «#» a propósito: sin codificar, la imagen se cortaría
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#ffffff"/>' + Array.from({ length: 200 }, (_, i) => `<rect x="${(i * 37) % 200}" y="${Math.floor(i / 2) * 2}" width="12" height="6" fill="#000000"/>`).join('') + '</svg>';
+        return json(200, { id: nuevo.id, type: 'totp', friendly_name: nuevo.friendly_name, totp: { qr_code: svg, secret, uri: `otpauth://totp/AO%20Gestiones:${encodeURIComponent(USER.email)}?algorithm=SHA1&digits=6&issuer=AO%20Gestiones&period=30&secret=${secret}` } });
+      }
+      if (!factor) return json(404, { code: 404, error_code: 'mfa_factor_not_found', msg: 'Factor not found' });
+      if (paso === 'challenge') return json(200, { id: 'reto-' + id, type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 });
+      if (paso === 'verify') {
+        api.intentosCodigo.push(body.code);
+        if (body.code !== exports.CODIGO) return json(422, { code: 422, error_code: 'mfa_verification_failed', msg: 'Invalid TOTP code entered' });
+        factor.status = 'verified';
+        return json(200, sesion('aal2'));
+      }
+      if (method === 'DELETE') {
+        if (factor.status === 'verified' && nivel !== 'aal2') return json(422, { code: 422, error_code: 'insufficient_aal', msg: 'AAL2 required to unenroll verified factor' });
+        api.factores = api.factores.filter(f => f.id !== id);
+        return json(200, { id });
+      }
+    }
+    if (path === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token') {
+      if (api.sesionMuerta) return json(400, { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token: Refresh Token Not Found' });
+      return json(200, sesion(conCodigo && body?.refresh_token === 'r-aal2' ? 'aal2' : 'aal1'));
+    }
     if (path === '/auth/v1/token') {
       if (body?.password !== exports.PASSWORD) return json(400, { error: 'invalid_grant', error_description: 'Invalid login credentials', msg: 'Invalid login credentials', code: 'invalid_credentials' });
-      return json(200, { access_token: TOKEN, token_type: 'bearer', expires_in: 36000, expires_at: Math.floor(Date.now() / 1000) + 36000, refresh_token: 'r', user: USER });
+      return json(200, sesion('aal1'));
     }
-    if (path === '/auth/v1/user') return json(200, USER);
+    if (path === '/auth/v1/user' && method === 'PUT' && conCodigo && nivel !== 'aal2') return json(401, { code: 401, error_code: 'insufficient_aal', msg: 'AAL2 session is required to update email or password when MFA is enabled.' });
+    if (path === '/auth/v1/user') return json(200, usuario());
     if (path === '/auth/v1/logout') return route.fulfill({ status: 204, headers: cors });
-    if (path.startsWith('/functions/v1/setup-admin')) return json(200, { needsSetup: false });
-    if (path.startsWith('/functions/v1/extract-order')) return json(503, { error: 'La lectura con IA aún no está activada: falta configurar la clave de IA en el servidor.' });
     const sm = path.match(/^\/storage\/v1\/object\/([^/]+)\/(.+)$/);
     if (sm) {
       const key = `${sm[1]}/${decodeURIComponent(sm[2])}`;
@@ -101,13 +151,32 @@ exports.createMock = () => {
       }
       if (rpc[1] === 'unlock_order_for_edit') return route.fulfill({ status: 204, headers: cors });
       if (rpc[1] === 'keepalive') return json(200, new Date().toISOString());
+      // Lo de administrador, con la misma regla que el servidor: cuenta de administrador activa y, si lo usa, con el código puesto
+      if (['delete_all_data', 'log_admin_action'].includes(rpc[1])) {
+        const yo = db.profiles.find(p => p.id === USER.id);
+        if (!yo?.active || yo.role !== 'admin' || (conCodigo && nivel !== 'aal2')) return json(403, { code: '42501', message: 'Solo un administrador puede hacer esto' });
+        const apunta = (action, detail = {}) => db.admin_log.push({ id: db.admin_log.length + 1, at: new Date().toISOString(), actor: USER.id, actor_name: yo.display_name, action, detail });
+        if (rpc[1] === 'log_admin_action') {
+          if (api.fallaRegistro) return json(500, { code: 'XX000', message: 'internal error' });
+          apunta(body.p_action);
+          return route.fulfill({ status: 204, headers: cors });
+        }
+        const totales = { orders: db.orders.length, manufacturers: db.manufacturers.length, years: db.years.length };
+        db.orders.forEach(r => db.order_history.push({ id: db.order_history.length + 1, order_id: r.id, action: 'delete', snapshot: JSON.parse(JSON.stringify(r)), changed_by: USER.id, changed_by_name: yo.display_name, changed_at: new Date().toISOString() }));
+        db.orders = []; db.manufacturers = []; db.years = [];
+        apunta('delete_all', totales);
+        return json(200, totales);
+      }
       return json(404, { message: 'rpc not mocked ' + rpc[1] });
     }
     const m = path.match(/^\/rest\/v1\/(\w+)/);
     if (!m) return json(404, { message: 'not mocked ' + path });
     const table = m[1]; const params = [...url.searchParams.entries()];
     const h = req.headers(); const prefer = h['prefer'] || ''; const single = (h['accept'] || '').includes('vnd.pgrst.object');
-    const rows = db[table];
+    // Sin el código del móvil puesto (o con la sesión cerrada en otro sitio) el servidor no enseña nada y no deja cambiar nada
+    const cerrado = api.sesionMuerta || (conCodigo && nivel !== 'aal2');
+    if (cerrado && method !== 'GET' && method !== 'HEAD') return json(403, { code: '42501', message: `new row violates row-level security policy for table "${table}"` });
+    const rows = !cerrado ? db[table] : table === 'profiles' ? db.profiles.filter(p => p.id === USER.id) : [];
     if (method === 'GET' || method === 'HEAD') {
       let out = applyFilters(rows, params);
       const order = url.searchParams.get('order');
@@ -162,7 +231,7 @@ exports.createMock = () => {
     }
     return json(405, {});
   };
-  const api = { db, calls, handler, uploadFallback: null, lockHolder: null, rpcCalls: [] };
+  const api = { db, calls, handler, uploadFallback: null, lockHolder: null, rpcCalls: [], factores: [], nFactores: 0, intentosCodigo: [], sesionMuerta: false, fallaRegistro: false };
   return api;
 };
 
@@ -171,13 +240,14 @@ exports.createMock = () => {
  * y deja enviar cambios de tablas como haría Supabase. Uso: const rt = await routeRealtime(ctx); rt.change('orders', 'UPDATE', fila)
  */
 exports.routeRealtime = async ctx => {
-  const rt = { sockets: [], joined: [], received: [] };
+  const rt = { sockets: [], joined: [], received: [], /** nivel de la sesión con la que está conectado: «aal1» o «aal2» */ nivel: '' };
   await ctx.routeWebSocket(/\/realtime\/v1\/websocket/, ws => {
     rt.sockets.push(ws);
     ws.onMessage(msg => {
       let m; try { m = JSON.parse(String(msg)); } catch { return; }
       const [joinRef, ref, topic, event, payload] = Array.isArray(m) ? m : [m.join_ref, m.ref, m.topic, m.event, m.payload];
       rt.received.push(event);
+      if (payload?.access_token) rt.nivel = nivelDe({ headers: () => ({ authorization: payload.access_token }) });
       const reply = (status, response) => ws.send(JSON.stringify([joinRef, ref, topic, 'phx_reply', { status, response }]));
       if (event === 'phx_join') {
         const pc = (payload?.config?.postgres_changes || []).map((b, i) => ({ ...b, id: 100 + i }));

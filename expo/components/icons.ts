@@ -59,6 +59,7 @@ export { default as Shield } from 'lucide-react-native/dist/esm/icons/shield';
 export { default as ShieldCheck } from 'lucide-react-native/dist/esm/icons/shield-check';
 export { default as ShoppingCart } from 'lucide-react-native/dist/esm/icons/shopping-cart';
 export { default as SlidersHorizontal } from 'lucide-react-native/dist/esm/icons/sliders-horizontal';
+export { default as Smartphone } from 'lucide-react-native/dist/esm/icons/smartphone';
 export { default as StickyNote } from 'lucide-react-native/dist/esm/icons/sticky-note';
 export { default as Sun } from 'lucide-react-native/dist/esm/icons/sun';
 export { default as Tags } from 'lucide-react-native/dist/esm/icons/tags';

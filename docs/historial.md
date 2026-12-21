@@ -264,6 +264,19 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
 - **También arreglado al revisar** (yo y Codex, que solo leyó el código, sin datos de clientes): si no se puede leer un documento, el aviso queda a la vista aunque el botón esté más abajo; pulsar dos veces «Guardar» en «Asignar años» o «Crear» en «Nuevo año» ya no manda dos veces lo mismo; y las píldoras de avisos enseñan justo los pedidos que cuentan aunque haya otro filtro puesto.
 - No se ha probado en un iPhone de verdad; las pruebas son con un navegador que simula los tamaños.
 
+## 21/12/2026 · Seguridad y puesta a punto (paso 5 de las mejoras)
+
+- Aprobó seguir («Sí, sigue»). Los ajustes del panel de Supabase y las claves los pone él; Claude lo guía.
+- **Código del móvil:** se ofrece a los administradores en Ajustes › Cuenta y cada cuenta tiene el suyo. Al entrar se pide después de la contraseña. Se ha hecho voluntario: hasta que no lo active con su teléfono, todo sigue igual. Al terminar se enseña una clave para guardarla; es lo que permite tener los códigos en otro teléfono y no se puede volver a ver.
+- **Si se pierde el teléfono:** con la clave guardada se añade en el nuevo; si hay otra sesión abierta, se quita desde Ajustes; si no, se quita la cuenta de códigos de ese usuario en el panel de Supabase.
+- **Registro de administración:** copias, «Eliminar todos los datos», altas, bajas y cambios de usuarios, y activar o quitar el código. Guarda nombres, nunca correos ni contraseñas. Nadie lo puede cambiar ni borrar desde la app, y entra en las copias de seguridad.
+- **«Eliminar todos los datos»** lo hace ahora el servidor de una vez (o todo o nada). Antes eran tres borrados seguidos y, si se cortaba la conexión, podía quedarse a medias.
+- **Revisión de permisos:** cada lunes, 281 comprobaciones con seis personas inventadas (sin sesión, usuario normal, cuenta desactivada…); todo se deshace. Probada antes abriendo a propósito ocho agujeros: los encontró todos. Si falla o lleva más de 9 días sin hacerse, GitHub avisa por correo.
+- **Excel y letra:** la librería de Excel, a su versión actual y dentro del proyecto; la letra Inter, también. La app ya solo se conecta a su propia web y a Supabase.
+- **Encontrado al probar y arreglado:** al volver a abrir la ventana del código asomaba un instante la clave anterior, que ya no valía; y en el móvil tumbado el aviso de código equivocado quedaba escondido.
+- **Encontrado en la revisión (Claude y Codex) y arreglado antes de publicar:** «Cancelar» con la copia de «Eliminar todo» a medias borraba igual (ahora se para, y cuando ya se está borrando no se puede cancelar); si a mitad se entraba con otra cuenta en otra pestaña, el borrado iba a su nombre (ahora no se borra nada); el aviso con la clave del código se quedaba en pantalla al cerrarse la sesión; quien cerraba la sesión a mano y volvía a entrar al día siguiente podía salir echado por «8 horas sin usarla» (también al entrar con el enlace de «contraseña olvidada»); tras poner el código, los cambios de otros tardaban hasta medio minuto en llegar; y con la sesión cerrada desde otro sitio, la pantalla del código no volvía a pedir la contraseña. Además, mensajes claros si se activa el código en dos pestañas a la vez, si ya estaba quitado o activado en otro dispositivo, o si falla la lectura del registro.
+- **Sin probar, solo puede él:** activar el código con un teléfono de verdad y ver en el Registro un cambio de usuario hecho desde su sesión.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |

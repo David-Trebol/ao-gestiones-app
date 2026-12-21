@@ -40,6 +40,7 @@ const TABLAS = [
   { nombre: 'order_history', clave: 'id' },
   // Usuarios: nombre, rol y si está activo; sin correos ni contraseñas (igual que la copia de Ajustes)
   { nombre: 'profiles', clave: 'id', columnas: 'id,display_name,role,active,created_at' },
+  { nombre: 'admin_log', clave: 'id' }, // registro de administración: lleva nombres, pero ningún correo
 ];
 const TABLAS_IGNORADAS = ['order_edit_locks']; // quién está editando ahora mismo: no tiene nada que guardar
 
@@ -691,6 +692,7 @@ function textoLeeme_(ahora) {
     '  suppliers.json      fabricantes',
     '  years.json          años',
     '  profiles.json       usuarios (nombre, rol y si está activo; sin correos ni contraseñas)',
+    '  admin_log.json      registro de administración (copias, cambios de usuarios y borrados)',
     '',
     'Los archivos adjuntos (PDF y fotos) no van dentro del .zip: están en la carpeta «Archivos» de esta misma carpeta de Drive.',
     'Para recuperar algo: abre una sesión con Claude en el proyecto AO Gestiones, dile qué quieres recuperar y de qué fecha.',
@@ -698,7 +700,7 @@ function textoLeeme_(ahora) {
 }
 
 function filasTexto_(totales) {
-  const etiqueta = { orders: 'pedidos', order_history: 'historial', manufacturers: 'referencias', suppliers: 'fabricantes', years: 'años', profiles: 'usuarios' };
+  const etiqueta = { orders: 'pedidos', order_history: 'historial', manufacturers: 'referencias', suppliers: 'fabricantes', years: 'años', profiles: 'usuarios', admin_log: 'apuntes del registro' };
   return TABLAS.map(function (t) { return (totales[t.nombre] || 0) + ' ' + (etiqueta[t.nombre] || t.nombre); }).join(', ');
 }
 

@@ -1,7 +1,9 @@
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, isAuthSessionMissingError } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
+import { faltaCodigo } from '@/utils/codigoMovil';
+import { describeError } from '@/utils/serverErrors';
 
 /**
  * Proyecto Supabase "AO Gestiones".
@@ -32,6 +34,34 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   },
   ...(Platform.OS === 'web' && !isServer ? { global: { fetch: noStoreFetch } } : {}),
 });
+
+/**
+ * A una sesión que ya no vale (cerrada desde otro dispositivo, o a la que le falta el código del móvil) el servidor no le
+ * da error: le contesta «cero filas». Aquí se pregunta si sigue viva; si no lo está, la librería la cierra y la app
+ * vuelve a la entrada. Si solo le falta el código, se renueva y la entrada lo pide. Si no se puede saber (sin conexión),
+ * lanza el error: una lista vacía parecería que no hay pedidos.
+ */
+export async function comprobarSesion(): Promise<void> {
+  const { data, error } = await supabase.auth.getUser();
+  if (isAuthSessionMissingError(error)) return;
+  if (error) throw new Error(describeError(error));
+  const { data: actual } = await supabase.auth.getSession();
+  if (!actual.session || !faltaCodigo({ access_token: actual.session.access_token, user: data.user })) return;
+  const { error: e2 } = await supabase.auth.refreshSession();
+  if (e2) throw new Error(describeError(e2));
+}
+
+/** De quién es la sesión ahora mismo: puede cambiar desde otra pestaña mientras algo largo está en marcha */
+export async function duenoDeLaSesion(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
+/** Apunta en el registro de administración lo que la app hace por su cuenta. Devuelve si se pudo apuntar */
+export async function apuntarEnRegistro(accion: 'backup' | 'mfa_on' | 'mfa_off'): Promise<boolean> {
+  const { error } = await supabase.rpc('log_admin_action', { p_action: accion });
+  return !error;
+}
 
 /** Convierte un error de Supabase en un mensaje legible en español (ver `utils/serverErrors.ts`) */
 export { describeError, translateServerMessage } from '@/utils/serverErrors';

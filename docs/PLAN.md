@@ -38,7 +38,7 @@ Terminado el 16/11/2026:
 
 Pedido del propietario el 16/11/2026: estética de Apple (tipografía, colores, translucidez) que funcione en web y como app de móvil.
 - [x] Tokens nuevos en `constants/colors.ts`: azul del sistema como único color de acción, estados con colores de sistema, `SystemTint` para iconos de colores, vidrio (`glass*`) y brillo de fondo (`ambient`). Contrastes ≥ 4,5:1 comprobados.
-- [x] Tipografía: SF en Mac/iPhone, Inter (Google Fonts) en el resto; título grande de 34 px como en iOS. Idioma de la página `es`.
+- [x] Tipografía: SF en Mac/iPhone, Inter en el resto (desde el 21/12/2026, servida por la propia web); título grande de 34 px como en iOS. Idioma de la página `es`.
 - [x] Navegación: barra lateral translúcida de macOS con iconos de colores e icono de la app con degradado; en móvil, barra de pestañas flotante de vidrio (`TAB_BAR_SPACE` reserva su sitio al final de las listas).
 - [x] Barra de título de vidrio que aparece al desplazarse (`useCollapsingTitle` + `CompactTitleBar`) en Pedidos y Ajustes.
 - [x] Pedidos: contadores como las listas de Recordatorios (en móvil, desplazables en horizontal), buscador de iOS, lista agrupada en móvil, títulos sin mayúsculas.
@@ -198,7 +198,16 @@ Del plan de 47 mejoras de la auditoría (documento privado; los números 1.1, 2.
   - 9.7 Papelera vacía: una sola explicación, centrada.
   - Además: «Adjuntar archivo» y las demás tarjetas del editor, con el mismo hueco por abajo que por los lados, y la guía de estilo al día. Arreglado un fallo que ya estaba publicado: la barra escondida de arriba tapaba parte de «‹ volver» y de «Editar».
   - Prueba: `t40-aspecto.js`.
-- [ ] **Paso 5 · Seguridad y puesta a punto**: 5.2, 5.3, 5.4, 5.6, 5.7 y 5.8 del documento privado de la auditoría. Auditoría del 17/12/2026: quitada la carpeta antigua de iPhone y PDF.js actualizado a la 6.5.438. Mejoras visuales de esa auditoría hechas, menos la 2 («Entregado» con productos sin enviar), que espera su decisión.
+- [x] **Paso 5 · Seguridad y puesta a punto** (21/12/2026; puntos del documento privado de la auditoría).
+  - 5.2 «Código del móvil» (Ajustes › Cuenta, administradores): al entrar se pide, además de la contraseña, un código que solo sale en el teléfono. Es voluntario y lo activa cada uno; desde ese momento lo exige también el servidor.
+  - 5.3 Cada lunes el servidor se hace pasar por un usuario normal y comprueba que se le niega todo lo de administrador. El resultado sale en el Registro y, si algo falla, GitHub avisa por correo.
+  - 5.4 «Registro de administración» (Ajustes › Datos, administradores): quién descargó una copia, borró todos los datos, cambió usuarios o activó y quitó su código, y cuándo. Solo se puede leer.
+  - 5.6 Librería de Excel a la 0.20.3, guardada en `expo/vendor` porque ya no se publica en npm. El Excel sale igual (comparado casilla a casilla).
+  - 5.7 La pantalla de entrada ya no pregunta nada al servidor. **Falta** borrar en el panel las dos funciones que ya no se usan (lo hace el propietario).
+  - 5.8 La letra Inter sale de la propia web: ninguna conexión a Google.
+  - Pruebas: `t41-seguridad.js`, `unit/codigoMovil.test.ts` y `unit/registro.test.ts`.
+  - **Le toca al propietario:** activar el código con su teléfono y los ajustes del panel de Supabase (`docs/riesgos.md`).
+  - Auditoría del 17/12/2026: quitada la carpeta antigua de iPhone y PDF.js actualizado a la 6.5.438. Mejoras visuales de esa auditoría hechas, menos la 2 («Entregado» con productos sin enviar), que espera su decisión.
 - [ ] **Paso 6 · Control del negocio**: 1.5 vista «Hoy», 4.1 «Pendiente con fabricantes», 4.2 hoja de pedido en PDF, 3.3 filtros del Buscador, 1.4 «Nuevo pedido para este cliente», 2.1 y 2.2 avisos de NIF y email.
 - [ ] **Paso 7 · Rendimiento y mantenimiento**: 6.1 cargar cada pantalla al abrirla, 8.1 pruebas en cada subida, 8.2 dividir el editor, 8.5 probar en iPhone y Android reales (con su móvil).
 - Esperan su respuesta (no se empiezan): 1.6 cambios en lote, 2.3 fichas de clientes, 2.4 Población y Vencimiento, 4.3 Gráficos por fecha de factura, 4.4 Excel con sus columnas (falta la hoja de ejemplo), 5.5 archivos quitados de un pedido, 8.4 dominio propio.
@@ -244,6 +253,7 @@ Cambia la colocación, los tamaños, la letra y los colores; los textos, los dat
 6. ~~¿«Enviado» = enviado por el fabricante o entregado al cliente?~~ Resuelto el 17/12/2026: el estado lo dicen sus productos (ver `docs/datos.md`, «Estados»).
 7. Al leer documentos, ¿los precios son de venta o de coste? (hoy se asume venta, con opción de cambiar en la revisión)
 8. ¿Quién más usará la app y con qué permisos?
+9. «Cerrar sesión» y el cierre tras 8 horas sin usarla cierran hoy la sesión en todos los dispositivos (también en el teléfono). Con el código del móvil activado habría que volver a escribirlo en cada uno. ¿Que cierren solo el dispositivo en el que se está? (21/12/2026)
 
 ## Cómo se da por terminada cada fase
 

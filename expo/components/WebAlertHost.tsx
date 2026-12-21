@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Modal, Platform, Pressable, StyleSheet, Text, View, type AlertButton } from 'react-native';
+import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 
 /**
@@ -32,6 +33,8 @@ if (Platform.OS === 'web') {
 
 export default function WebAlertHost() {
   const { colors } = useTheme();
+  const { currentUser } = useAuth();
+  const conSesion = !!currentUser;
   const [items, setItems] = useState<PendingAlert[]>([]);
 
   useEffect(() => {
@@ -42,6 +45,13 @@ export default function WebAlertHost() {
       listener = null;
     };
   }, []);
+
+  // Al cerrarse la sesión no queda en pantalla ningún aviso suyo: uno de ellos enseña la clave del código del móvil
+  useEffect(() => {
+    if (conSesion) return;
+    queue = [];
+    emit();
+  }, [conSesion]);
 
   if (Platform.OS !== 'web' || items.length === 0) return null;
   const current = items[0];

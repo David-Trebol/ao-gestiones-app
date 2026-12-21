@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -30,11 +30,14 @@ import {
   LogOut,
   RotateCcw,
   ShieldCheck,
+  History,
+  Smartphone,
 } from '@/components/icons';
 import { useRouter } from 'expo-router';
 import { CompactTitleBar, PageHeader, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
 import Segmented from '@/components/Segmented';
+import { VentanaCodigo, confirmarQuitarCodigo } from '@/components/CodigoMovil';
 import { IconTile } from '@/components/Tiles';
 import { canvas, panel, pastilla, webInputReset } from '@/constants/theme';
 import { enter } from '@/constants/motion';
@@ -49,14 +52,19 @@ import { versionLabel } from '@/utils/buildInfo';
 import { plural } from '@/utils/text';
 import * as Haptics from 'expo-haptics';
 
+/** Lo pedido se ha hecho, pero no ha quedado escrito en el registro de administración */
+const SIN_APUNTAR = 'No se ha podido apuntar en el registro de administración.';
+
 /** Lo que hay que escribir para borrar todos los datos */
 const DELETE_WORD = 'BORRAR TODO';
 
 export default function SettingsScreen() {
   const { orders, manufacturers, years, deleteAllData } = useData();
-  const { currentUser, users, isAdmin, logout, addUser, updateUser, deleteUser, biometricEnabled, biometricAvailable, toggleBiometric, requestPasswordReset } = useAuth();
+  const { currentUser, users, isAdmin, logout, addUser, updateUser, deleteUser, biometricEnabled, biometricAvailable, toggleBiometric, requestPasswordReset, codigoActivado, quitarCodigo } = useAuth();
   const { colors, isDark, themeMode, setTheme } = useTheme();
-  const [deleting, setDeleting] = useState(false);
+  // Mientras se descarga la copia todavía se puede cancelar; en cuanto se pide el borrado, ya no
+  const [deleting, setDeleting] = useState<'copia' | 'borrado' | null>(null);
+  const deletePhase = useRef<'copia' | 'cancelado' | 'borrado' | null>(null);
   const [savingUser, setSavingUser] = useState(false);
   const { content, bottomSpace, width } = usePageLayout();
   // Ordenador: dos columnas (Apariencia, Cuenta y Datos | Resumen y Usuarios)
@@ -79,6 +87,7 @@ export default function SettingsScreen() {
   const cancelledCount = orders.filter(o => o.status === 'cancelled').length;
 
 
+  const [codigoOpen, setCodigoOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [exporting, setExporting] = useState(false);
@@ -94,8 +103,8 @@ export default function SettingsScreen() {
     if (backingUp) return;
     setBackingUp(true);
     try {
-      const { fileName, counts } = await downloadBackup();
-      Alert.alert('Copia de seguridad descargada', `${fileName}\n\n${plural(counts.orders ?? 0, 'pedido')}, ${plural(counts.order_history ?? 0, 'cambio', 'cambios')} del historial, ${plural(counts.manufacturers ?? 0, 'referencia de pedido', 'referencias de pedido')} y ${plural(counts.suppliers ?? 0, 'fabricante')}. Guárdala en un sitio seguro: lleva datos de clientes e importes.`);
+      const { fileName, counts, apuntada } = await downloadBackup();
+      Alert.alert('Copia de seguridad descargada', `${fileName}\n\n${plural(counts.orders ?? 0, 'pedido')}, ${plural(counts.order_history ?? 0, 'cambio', 'cambios')} del historial, ${plural(counts.manufacturers ?? 0, 'referencia de pedido', 'referencias de pedido')} y ${plural(counts.suppliers ?? 0, 'fabricante')}. Guárdala en un sitio seguro: lleva datos de clientes e importes.${apuntada ? '' : `\n\n${SIN_APUNTAR}`}`);
     } catch (e) {
       Alert.alert('No se pudo hacer la copia', (e as Error).message);
     } finally {
@@ -122,10 +131,18 @@ export default function SettingsScreen() {
     setDeleteOpen(true);
   }, []);
 
+  const closeDeleteAll = useCallback(() => {
+    if (deletePhase.current === 'borrado') return;
+    if (deletePhase.current === 'copia') deletePhase.current = 'cancelado';
+    setDeleteOpen(false);
+  }, []);
+
   const confirmDeleteAll = useCallback(async () => {
-    if (!deleteReady || deleting) return;
+    if (!deleteReady || deletePhase.current || !currentUser) return;
+    const cancelado = () => deletePhase.current === 'cancelado';
     try {
-      setDeleting(true);
+      deletePhase.current = 'copia';
+      setDeleting('copia');
       // Primero la copia de seguridad completa: si no se puede descargar, no se borra nada
       try {
         await downloadBackup();
@@ -133,16 +150,23 @@ export default function SettingsScreen() {
         Alert.alert('No se ha borrado nada', `No se pudo descargar antes la copia de seguridad: ${(e as Error).message}`);
         return;
       }
-      await deleteAllData();
+      if (cancelado()) {
+        Alert.alert('No se ha borrado nada', 'Lo has cancelado a tiempo. La copia de seguridad sí se ha descargado.');
+        return;
+      }
+      deletePhase.current = 'borrado';
+      setDeleting('borrado');
+      await deleteAllData(currentUser.id);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       setDeleteOpen(false);
       Alert.alert('Datos eliminados', 'Se ha descargado una copia de seguridad completa. Los pedidos borrados se pueden recuperar uno a uno desde Ajustes › Papelera de pedidos.');
     } catch (e) {
       Alert.alert('No se pudo eliminar', (e as Error).message);
     } finally {
-      setDeleting(false);
+      deletePhase.current = null;
+      setDeleting(null);
     }
-  }, [deleteReady, deleting, deleteAllData]);
+  }, [deleteReady, currentUser, deleteAllData]);
 
   const handleChangePassword = useCallback(() => {
     if (!currentUser?.email) return;
@@ -229,6 +253,7 @@ export default function SettingsScreen() {
           Alert.alert('No se pudo guardar el usuario', result.error || 'Inténtalo de nuevo.');
           return;
         }
+        if (result.sinApuntar) Alert.alert('Usuario guardado', SIN_APUNTAR);
       } else {
         if (!formPassword) {
           Alert.alert('Falta la contraseña', 'Escribe una contraseña de al menos 8 caracteres.');
@@ -239,6 +264,7 @@ export default function SettingsScreen() {
           Alert.alert('No se pudo crear el usuario', result.error || 'Inténtalo de nuevo.');
           return;
         }
+        if (result.sinApuntar) Alert.alert('Usuario creado', SIN_APUNTAR);
       }
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setUserModalOpen(false);
@@ -262,6 +288,7 @@ export default function SettingsScreen() {
               Alert.alert('No se pudo eliminar el usuario', result.error || 'Inténtalo de nuevo.');
             } else {
               void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+              if (result.sinApuntar) Alert.alert('Usuario eliminado', SIN_APUNTAR);
             }
           },
         },
@@ -434,7 +461,17 @@ export default function SettingsScreen() {
 
   const cuenta = group(
     'Cuenta',
-    row({ icon: KeyRound, title: 'Cambiar mi contraseña', detail: 'Te enviamos un enlace seguro por email', onPress: handleChangePassword, testID: 'change-password-btn', first: true }),
+    <>
+      {row({ icon: KeyRound, title: 'Cambiar mi contraseña', detail: 'Te enviamos un enlace seguro por email', onPress: handleChangePassword, testID: 'change-password-btn', first: true })}
+      {/* para los administradores, que son quienes pueden borrar y gestionar usuarios; quien ya lo tenga puede quitarlo */}
+      {(isAdmin || codigoActivado) && row({
+        icon: Smartphone,
+        title: 'Código del móvil',
+        detail: codigoActivado ? 'Activado: para entrar se pide también el código de tu teléfono' : 'Sin activar. Con él, una contraseña robada no basta para entrar',
+        onPress: () => (codigoActivado ? confirmarQuitarCodigo(quitarCodigo) : setCodigoOpen(true)),
+        testID: 'codigo-btn',
+      })}
+    </>,
   );
 
   const datos = group(
@@ -444,6 +481,7 @@ export default function SettingsScreen() {
       {Platform.OS !== 'web' && <Text style={[styles.rowDetail, { color: colors.textSecondary, paddingHorizontal: 18, paddingBottom: 14 }]}>El Excel y la copia de seguridad se descargan desde la web en el ordenador.</Text>}
       {isAdmin && Platform.OS === 'web' && row({ icon: ShieldCheck, title: backingUp ? 'Preparando la copia…' : 'Copia de seguridad', detail: 'Todos los datos y el historial de cambios en un archivo, para poder recuperarlo todo', onPress: () => void handleBackup(), testID: 'backup-btn', disabled: backingUp })}
       {row({ icon: RotateCcw, title: 'Papelera de pedidos', detail: trash.isPending ? 'Pedidos eliminados, para recuperarlos' : trash.items.length === 0 ? 'Vacía' : `${trash.items.length} pedido${trash.items.length === 1 ? '' : 's'} eliminado${trash.items.length === 1 ? '' : 's'}: se pueden recuperar`, onPress: () => router.push('/settings/papelera' as never), testID: 'trash-btn' })}
+      {isAdmin && row({ icon: History, title: 'Registro de administración', detail: 'Copias, usuarios y borrados: quién hizo qué y cuándo', onPress: () => router.push('/settings/registro' as never), testID: 'registro-btn' })}
     </>,
     isAdmin ? undefined : 'Solo los administradores pueden borrar datos o gestionar usuarios.',
   );
@@ -452,7 +490,7 @@ export default function SettingsScreen() {
   const peligro = isAdmin
     ? group(
         'Zona peligrosa',
-        row({ icon: Trash2, title: 'Eliminar todos los datos', detail: 'Borra pedidos, referencias de pedido y años para todos los usuarios', onPress: openDeleteAll, destructive: true, testID: 'delete-all-btn', first: true, disabled: deleting }),
+        row({ icon: Trash2, title: 'Eliminar todos los datos', detail: 'Borra pedidos, referencias de pedido y años para todos los usuarios', onPress: openDeleteAll, destructive: true, testID: 'delete-all-btn', first: true, disabled: !!deleting }),
         'Antes de borrar se descarga una copia de seguridad completa. Los pedidos quedan en la Papelera.',
       )
     : null;
@@ -492,7 +530,9 @@ export default function SettingsScreen() {
         </Text>
       </ScrollView>
 
-      <Modal visible={deleteOpen} transparent animationType="fade" onRequestClose={() => setDeleteOpen(false)}>
+      <VentanaCodigo visible={codigoOpen} onCerrar={() => setCodigoOpen(false)} />
+
+      <Modal visible={deleteOpen} transparent animationType="fade" onRequestClose={closeDeleteAll}>
         <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
           <View style={[styles.modalContent, { backgroundColor: colors.surface }, enter(0, 'pop', { duration: 420 })]} accessibilityViewIsModal>
             <View style={styles.modalTitleRow}>
@@ -524,18 +564,18 @@ export default function SettingsScreen() {
             </ScrollView>
             {/* En móvil, uno encima de otro (con «Cancelar» abajo): en fila, «Copiar y eliminar todo» no cabía y se cortaba */}
             <View style={[styles.modalActions, width < 480 && styles.modalActionsStacked]}>
-              <Pressable onPress={() => setDeleteOpen(false)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.modalBtn, width < 480 && styles.modalBtnStacked, { backgroundColor: hovered ? colors.surfaceAlt : colors.fill }]} accessibilityRole="button" testID="delete-cancel-btn">
+              <Pressable onPress={closeDeleteAll} disabled={deleting === 'borrado'} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.modalBtn, width < 480 && styles.modalBtnStacked, { backgroundColor: hovered ? colors.surfaceAlt : colors.fill, opacity: deleting === 'borrado' ? 0.4 : 1 }]} accessibilityRole="button" testID="delete-cancel-btn">
                 <Text style={[styles.modalBtnText, { color: colors.text }]}>Cancelar</Text>
               </Pressable>
               <Pressable
                 onPress={() => void confirmDeleteAll()}
-                disabled={!deleteReady || deleting || Platform.OS !== 'web'}
+                disabled={!deleteReady || !!deleting || Platform.OS !== 'web'}
                 style={[styles.modalBtn, width < 480 && styles.modalBtnStacked, { backgroundColor: '#D70015', opacity: deleteReady && !deleting && Platform.OS === 'web' ? 1 : 0.4 }]}
                 accessibilityRole="button"
-                aria-disabled={!deleteReady || deleting || Platform.OS !== 'web'}
+                aria-disabled={!deleteReady || !!deleting || Platform.OS !== 'web'}
                 testID="delete-confirm-btn"
               >
-                <Text style={[styles.modalBtnText, { color: '#FFFFFF' }]}>{deleting ? 'Eliminando…' : 'Copiar y eliminar todo'}</Text>
+                <Text style={[styles.modalBtnText, { color: '#FFFFFF' }]}>{deleting === 'copia' ? 'Copiando…' : deleting ? 'Eliminando…' : 'Copiar y eliminar todo'}</Text>
               </Pressable>
             </View>
           </View>

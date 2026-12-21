@@ -1,6 +1,6 @@
 # Datos (Supabase)
 
-Tablas en `public`, todas con RLS que exige `private.is_active_user()`; las de administración usan `private.is_admin()`:
+Tablas en `public`, todas con RLS que exige `private.is_active_user()`; las de administración usan `private.is_admin()`. Desde el 21/12/2026 las dos piden también que la sesión lleve el código del móvil si la cuenta lo tiene activado (nivel `aal2` de Supabase Auth): sin él, el servidor contesta como a quien no tiene permiso.
 
 **Borrado (26/11/2026, migración `borrado_solo_admin`, solo cambia permisos):** `manufacturers` y `years` solo los borra un administrador (los usuarios activos leen, crean y editan). En `orders` y `suppliers` un usuario normal borra de uno en uno; borrar varios en una misma orden lo impide el disparador `private.block_bulk_delete()` salvo para administradores. En la app, «Eliminar referencia» solo aparece al administrador.
 
@@ -23,8 +23,10 @@ Tablas en `public`, todas con RLS que exige `private.is_active_user()`; las de a
 - Desde la web, todas las peticiones a Supabase van con `cache: 'no-store'` (`lib/supabase.ts`): el navegador no guarda pedidos ni archivos en su caché de disco. Los archivos abiertos se guardan solo en memoria (`blobCache`) y se borran al cerrar sesión. Supabase envía las respuestas comprimidas (gzip, comprobado el 17/12/2026).
 - Permisos (16/12/2026): `anon` no tiene ningún permiso sobre las tablas; `authenticated` no tiene TRUNCATE, TRIGGER ni REFERENCES, y en `order_history` solo puede leer. Las reglas RLS siguen igual.
 - `profiles(id → auth.users, email, display_name, role 'admin'|'user', active)`; el disparador de alta siempre crea `role='user'`, `active=false`.
-- Funciones Edge: `admin-users` (crear/editar/borrar usuarios; solo admin activo), `setup-admin` (**desactivada** el 26/11/2026: GET responde `needsSetup: false` y POST 410; ya no crea cuentas), `extract-order` (**desactivada**, devuelve 410).
-- RPC `public.keepalive()` (devuelve `now()`, ejecutable por `anon`): pensada para una llamada periódica que evite la pausa del plan gratis. **Aún no hay nada que la llame** (ver riesgos).
+- `admin_log(id, at, actor, actor_name, action, detail jsonb)` (21/12/2026, migración `registro_admin_y_codigo_movil`): **registro de administración**. Lo leen los administradores; nadie escribe en ella directamente, solo las funciones del servidor. Acciones: `backup`, `delete_all`, `mfa_on`, `mfa_off`, `user_create`, `user_role`, `user_active`, `user_password`, `user_email`, `user_name`, `user_delete` y `permission_check`. En `detail` van nombres y cantidades, nunca correos ni contraseñas. Los textos están en `utils/registro.ts`; una acción nueva se añade ahí.
+- Funciones Edge: `admin-users` (crear/editar/borrar usuarios; solo admin activo y, si usa código, con él puesto; apunta cada cambio en el registro). `setup-admin` y `extract-order` ya no se usan y contestan que no a todo; las borra el propietario en el panel.
+- RPC: `keepalive()` (devuelve `now()`, la llama GitHub cada 3 días para que el plan gratis no se pause), `delete_all_data()` (admin: borra pedidos, referencias y años de una vez, lo apunta y devuelve cuántos), `log_admin_action(p_action)` (admin: apunta una copia o el código activado o quitado) y `permission_check_ok()` (sin sesión: solo contesta si la última revisión de permisos salió bien y tiene menos de 9 días).
+- **Revisión de permisos** (21/12/2026): `pg_cron` lanza cada lunes a las 5:30 UTC `private.run_permission_check()`, que prueba lo que puede y no puede hacer cada tipo de persona, lo deshace todo y guarda el resultado en `admin_log` (solo la última que salió bien; las que fallan se quedan). A mano, en el SQL Editor: `select private.run_permission_check();`. **Si se cambia un permiso o se añade una tabla o una función, hay que poner al día `private.check_permissions()`** o avisará de un fallo.
 
 Estados: `pending` Pendiente (no se ha hecho nada), `processing` Procesando (pedido al fabricante), `shipped` Enviado, `delivered` Entregado (cierre final), `cancelled` Cancelado. Mostrar siempre el nombre completo.
 

@@ -3,9 +3,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import createContextHook from '@nkzw/create-context-hook';
 import { Platform, Alert } from 'react-native';
-import type { Session } from '@supabase/supabase-js';
-import { supabase, describeError, translateServerMessage } from '@/lib/supabase';
+import { isAuthSessionMissingError, type Session } from '@supabase/supabase-js';
+import { supabase, apuntarEnRegistro, describeError, translateServerMessage } from '@/lib/supabase';
 import { clearActivity, lastActivityAnywhere, markActivity, trackActivity } from '@/utils/activity';
+import { codigoDe, faltaCodigo, imagenQr } from '@/utils/codigoMovil';
 
 /** Sin usar la app durante este tiempo, se cierra la sesión (por si se queda abierta en un ordenador compartido) */
 const IDLE_LOGOUT_MS = 8 * 60 * 60 * 1000;
@@ -15,6 +16,7 @@ const IDLE_LOGOUT_MS = 8 * 60 * 60 * 1000;
  * - Las contraseñas las guarda Supabase cifradas; la app nunca las almacena.
  * - El perfil (nombre, rol, activo) está en la tabla public.profiles.
  * - La gestión de usuarios (crear/editar/borrar) pasa por la función segura "admin-users".
+ * - Quien activa el código del móvil lo escribe después de la contraseña: hasta entonces `codigoPendiente` y no se entra.
  * - En móvil, la biometría funciona como bloqueo de la app sobre una sesión ya iniciada.
  */
 
@@ -29,7 +31,10 @@ export interface AppUser {
   created_at: string;
 }
 
-type Result = { success: boolean; error?: string };
+type Result = { success: boolean; error?: string; /** Se ha hecho, pero no se ha podido apuntar en el registro de administración */ sinApuntar?: boolean };
+
+/** Lo que hace falta para añadir el código a la app del teléfono: con la cámara (QR), con el enlace o a mano (clave) */
+export type CodigoNuevo = { id: string; clave: string; enlace: string; qr: string };
 
 const BIOMETRIC_KEY = '@ao_biometric_enabled';
 
@@ -62,7 +67,7 @@ async function callAdminUsers(payload: Record<string, unknown>): Promise<Result>
     return { success: false, error: message };
   }
   if (data?.error) return { success: false, error: translateServerMessage(String(data.error)) };
-  return { success: true };
+  return { success: true, sinApuntar: data?.logged === false };
 }
 
 export const [AuthProvider, useAuth] = createContextHook(() => {
@@ -95,6 +100,8 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession);
       if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true);
+      // La librería no le pasa al tiempo real la sesión que ya lleva el código: con la de antes no llegarían los cambios de otros
+      if (event === 'MFA_CHALLENGE_VERIFIED' && newSession) void supabase.realtime.setAuth(newSession.access_token);
       if (event === 'SIGNED_OUT') {
         setPasswordRecovery(false);
         queryClient.clear();
@@ -123,10 +130,13 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
   }, []);
 
   const userId = session?.user?.id ?? null;
+  // Con el código del móvil activado, la contraseña no basta: hasta escribirlo la sesión está a medias y no se lee nada
+  const codigoPendiente = faltaCodigo(session);
+  const codigoActivado = !!codigoDe(session);
 
   const profileQuery = useQuery({
     queryKey: ['profile', userId],
-    enabled: !!userId,
+    enabled: !!userId && !codigoPendiente,
     // La librería de Supabase ya reintenta sola las lecturas fallidas: sin reintentos aquí, si no hay conexión
     // el aviso «No se pudo comprobar tu cuenta» sale en unos segundos y no en medio minuto
     retry: 0,
@@ -142,7 +152,7 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
 
   const usersQuery = useQuery({
     queryKey: ['users'],
-    enabled: !!userId && !!currentUser?.active,
+    enabled: !!userId && !codigoPendiente && !!currentUser?.active,
     queryFn: async () => {
       const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: true });
       if (error) throw new Error(describeError(error));
@@ -152,8 +162,8 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
 
   // Una cuenta desactivada (o sin perfil) no entra en la app. Si el perfil no se puede leer
   // (sin conexión, Supabase en pausa) NO se cierra la sesión: se ofrece reintentar.
-  const accountInactive = !!session && profileQuery.isSuccess && (!currentUser || !currentUser.active);
-  const profileError = !!session && !currentUser && profileQuery.isError ? (profileQuery.error as Error).message : null;
+  const accountInactive = !!session && !codigoPendiente && profileQuery.isSuccess && (!currentUser || !currentUser.active);
+  const profileError = !!session && !codigoPendiente && !currentUser && profileQuery.isError ? (profileQuery.error as Error).message : null;
   const profileChecking = profileQuery.isFetching;
   const { refetch: refetchProfile } = profileQuery;
   const retryProfile = useCallback(() => void refetchProfile(), [refetchProfile]);
@@ -164,18 +174,27 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     }
   }, [accountInactive, passwordRecovery]);
 
-  const isAuthenticated = !!session && !!currentUser?.active && !locked && !passwordRecovery;
+  const isAuthenticated = !!session && !codigoPendiente && !!currentUser?.active && !locked && !passwordRecovery;
   const authLoading = sessionLoading || (!!session && profileQuery.isLoading);
 
   const login = useCallback(async (email: string, password: string): Promise<Result> => {
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail || !password) return { success: false, error: 'Introduce email y contraseña' };
+    // El uso cuenta desde aquí: con la marca de ayer, la sesión se cerraría por inactividad nada más abrirla
+    markActivity(true);
     const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
     if (error) {
       if (/invalid login credentials/i.test(error.message)) return { success: false, error: 'Email o contraseña incorrectos' };
       if (/banned/i.test(error.message)) return { success: false, error: 'Esta cuenta está desactivada' };
       if (/email not confirmed/i.test(error.message)) return { success: false, error: 'Confirma tu email antes de entrar' };
       return { success: false, error: describeError(error) };
+    }
+    if (faltaCodigo(data.session)) {
+      // La pantalla de entrada pide ahora el código del móvil; la cuenta se comprueba después
+      setLocked(false);
+      setIdleLoggedOut(false);
+      setInactiveLoggedOut(false);
+      return { success: true };
     }
     const { data: profile, error: profileError } = await supabase.from('profiles').select('active').eq('id', data.user.id).maybeSingle();
     if (profileError) {
@@ -189,11 +208,76 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       return { success: false, error: 'Esta cuenta está desactivada. Pide acceso a un administrador.' };
     }
     setLocked(false);
-    markActivity(true);
     setIdleLoggedOut(false);
     setInactiveLoggedOut(false);
     return { success: true };
   }, []);
+
+  // ---------- Código del móvil (segundo paso al entrar) ----------
+
+  /** Al entrar: comprueba el código de 6 cifras */
+  const verificarCodigo = useCallback(async (codigo: string): Promise<Result> => {
+    const activado = codigoDe(session);
+    if (!activado) return { success: false, error: 'Vuelve a entrar con tu email y tu contraseña.' };
+    markActivity(true);
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: activado.id, code: codigo });
+    if (!error) return { success: true };
+    if (error.code === 'mfa_factor_not_found') {
+      // Se lo han quitado mientras tanto (por ejemplo, por haber perdido el teléfono): ya no hace falta
+      const { error: e2 } = await supabase.auth.refreshSession();
+      return e2 ? { success: false, error: describeError(e2) } : { success: true };
+    }
+    // La sesión a medias ya no existe: se vuelve a empezar
+    if (isAuthSessionMissingError(error)) await supabase.auth.signOut({ scope: 'local' });
+    return { success: false, error: describeError(error) };
+  }, [session]);
+
+  /** Dejarlo a medias y entrar con otra cuenta. Solo cierra esta sesión, no las que ya estén abiertas en otros sitios */
+  const cancelarCodigo = useCallback(async () => {
+    await supabase.auth.signOut({ scope: 'local' });
+  }, []);
+
+  /** Desde Ajustes: prepara un código nuevo. No cambia nada hasta confirmarlo con `activarCodigo` */
+  const prepararCodigo = useCallback(async (): Promise<Result & { datos?: CodigoNuevo }> => {
+    const { data: hay, error: e1 } = await supabase.auth.mfa.listFactors();
+    if (e1) return { success: false, error: describeError(e1) };
+    if (hay.all.some(f => f.status === 'verified')) {
+      // Se activó en otro dispositivo y aquí no se sabía: con la sesión al día, la app pide el código
+      await supabase.auth.refreshSession();
+      return { success: false, error: 'El código del móvil ya está activado en tu cuenta.' };
+    }
+    // Los intentos anteriores sin terminar estorban: no puede haber dos con el mismo nombre
+    for (const f of hay.all) {
+      const { error: e2 } = await supabase.auth.mfa.unenroll({ factorId: f.id });
+      if (e2 && e2.code !== 'mfa_factor_not_found') return { success: false, error: describeError(e2) };
+    }
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', issuer: 'AO Gestiones', friendlyName: 'Código del móvil' });
+    if (error) return { success: false, error: describeError(error) };
+    return { success: true, datos: { id: data.id, clave: data.totp.secret, enlace: data.totp.uri, qr: imagenQr(data.totp.qr_code) } };
+  }, []);
+
+  const descartarCodigo = useCallback(async (id: string) => {
+    await supabase.auth.mfa.unenroll({ factorId: id });
+  }, []);
+
+  const activarCodigo = useCallback(async (id: string, codigo: string): Promise<Result> => {
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: id, code: codigo });
+    if (error) return { success: false, error: describeError(error) };
+    // Se renueva la sesión para que la app sepa que ya está activado
+    await supabase.auth.refreshSession();
+    return { success: true, sinApuntar: isAdmin ? !(await apuntarEnRegistro('mfa_on')) : false };
+  }, [isAdmin]);
+
+  const quitarCodigo = useCallback(async (): Promise<Result> => {
+    const activado = codigoDe(session);
+    if (activado) {
+      const { error } = await supabase.auth.mfa.unenroll({ factorId: activado.id });
+      // si ya no estaba (quitado en otro dispositivo), es lo que se quería
+      if (error && error.code !== 'mfa_factor_not_found') return { success: false, error: describeError(error) };
+    }
+    await supabase.auth.refreshSession();
+    return { success: true, sinApuntar: isAdmin ? !(await apuntarEnRegistro('mfa_off')) : false };
+  }, [session, isAdmin]);
 
   /** Envía el email para crear/restablecer la contraseña */
   const requestPasswordReset = useCallback(async (email: string): Promise<Result> => {
@@ -218,6 +302,7 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       if (/different from the old/i.test(error.message)) return { success: false, error: 'La nueva contraseña debe ser distinta de la anterior' };
       return { success: false, error: describeError(error) };
     }
+    markActivity(true);
     setPasswordRecovery(false);
     return { success: true };
   }, []);
@@ -340,6 +425,14 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     retryProfile,
     locked,
     passwordRecovery,
+    codigoPendiente,
+    codigoActivado,
+    verificarCodigo,
+    cancelarCodigo,
+    prepararCodigo,
+    descartarCodigo,
+    activarCodigo,
+    quitarCodigo,
     login,
     requestPasswordReset,
     updatePassword,

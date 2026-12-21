@@ -5,7 +5,7 @@ import { FONT_FAMILY } from '@/constants/theme';
 import { MOTION_KEYFRAMES_CSS } from '@/constants/motion';
 
 /**
- * Ajustes globales solo para web: fuente del sistema con suavizado,
+ * Ajustes globales solo para web: letra con suavizado (la Inter que se usa en Windows y Android está en public/index.html),
  * color de fondo y de selección según el tema, foco visible accesible y
  * desactivación de movimiento si el usuario lo pide.
  */
@@ -57,17 +57,6 @@ export default function WebGlobalStyles() {
         *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
       }
     `;
-    // Inter para Windows y Android (en iPhone y Mac se usa la letra del sistema y este archivo no llega a descargarse)
-    if (!document.getElementById('ao-font-inter')) {
-      const pre = document.createElement('link');
-      pre.rel = 'preconnect'; pre.href = 'https://fonts.gstatic.com'; pre.crossOrigin = 'anonymous';
-      document.head.appendChild(pre);
-      const link = document.createElement('link');
-      link.id = 'ao-font-inter';
-      link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap';
-      document.head.appendChild(link);
-    }
     // Idioma de la página (lectores de pantalla y formato de fechas del navegador)
     document.documentElement.lang = 'es';
     const meta = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;

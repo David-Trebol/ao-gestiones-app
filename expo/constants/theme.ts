@@ -8,7 +8,7 @@ import type { ThemeColors } from './colors';
  * suave y vidrio solo en las barras flotantes.
  */
 
-/** Letra del sistema de Apple (SF) en iPhone y Mac; en Windows y Android, Inter (Google Fonts) */
+/** Letra del sistema de Apple (SF) en iPhone y Mac; en Windows y Android, Inter, servida por la propia web (public/fonts) */
 export const FONT_FAMILY = Platform.select({
   web: '-apple-system, BlinkMacSystemFont, "Inter", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
   default: undefined,

@@ -27,11 +27,11 @@ const CASES = [
     await ctx.route('https://ixsosbtieclihoizmszq.supabase.co/**', r => mock.handler(r));
     await ctx.route('wss://**', r => r.abort());
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-    // Peticiones a otros sitios desde que se elige el archivo (la letra de Google Fonts se carga con la app, no con el lector)
+    // Peticiones a otros sitios desde que se elige el archivo: ninguna
     let watching = false; const outside = [];
     p.on('request', r => {
       const u = new URL(r.url());
-      if (watching && u.protocol.startsWith('http') && !/^(localhost|127\.0\.0\.1)$/.test(u.hostname) && !u.hostname.endsWith('supabase.co') && !/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) outside.push(u.hostname);
+      if (watching && u.protocol.startsWith('http') && u.origin !== new URL(base).origin && !u.hostname.endsWith('supabase.co')) outside.push(u.hostname);
     });
     const wt = ms => p.waitForTimeout(ms);
     await p.goto(base + '/', { waitUntil: 'networkidle' }); await wt(800);
