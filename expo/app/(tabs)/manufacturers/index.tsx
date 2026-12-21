@@ -1,5 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { NATIVE_DRIVER } from '@/constants/animation';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -9,15 +8,16 @@ import {
   Alert,
   TextInput,
   Modal,
-  Animated,
-  Easing,
   Platform,
 } from 'react-native';
 import { Building2, Plus, Check, MoreHorizontal, Package, Euro, Layers } from '@/components/icons';
 import { PageHeader, PAGE_MAX, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
-import { canvas, cardShadow, webInputReset } from '@/constants/theme';
+import { CodeTile, StatTile } from '@/components/Tiles';
+import EmptyState from '@/components/EmptyState';
+import { canvas, panel, webInputReset } from '@/constants/theme';
+import { enter, fx } from '@/constants/motion';
 import SelectSheet from '@/components/SelectSheet';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
@@ -28,8 +28,7 @@ import { formatCurrency, formatDate } from '@/utils/calculations';
 import { plural } from '@/utils/text';
 import * as Haptics from 'expo-haptics';
 
-/** Quita acentos y mayúsculas para buscar */
-
+/** Referencias de pedido (ESP, ONS…): cada una con sus pedidos, su importe y los años en los que se usa */
 export default function ManufacturersScreen() {
   const { manufacturers, years, orders, isLoading, addManufacturer, updateManufacturer, deleteManufacturer, duplicateManufacturer } = useData();
   // Desde el Buscador: «?id=<referencia>» la resalta y la trae a la vista
@@ -43,6 +42,7 @@ export default function ManufacturersScreen() {
   const { width, pad, content, bottomSpace } = usePageLayout();
   // Ordenador: rejilla de tarjetas (2-4 columnas de ~300 px); móvil: lista agrupada como en iOS
   const grid = width >= 1024;
+  const wideRow = width >= 600;
   const navWidth = width >= NAV_FULL_MIN ? NAV_WIDTH_FULL : width >= NAV_SIDE_MIN ? NAV_WIDTH_COMPACT : 0;
   const innerWidth = Math.min(width - navWidth, PAGE_MAX) - pad * 2;
   const GAP = 16;
@@ -57,32 +57,6 @@ export default function ManufacturersScreen() {
   const [formName, setFormName] = useState('');
   const [formCode, setFormCode] = useState('');
   const [selectedYears, setSelectedYears] = useState<number[]>([]);
-
-  const headerFade = useRef(new Animated.Value(0)).current;
-  const headerSlide = useRef(new Animated.Value(-30)).current;
-  const headerScale = useRef(new Animated.Value(0.96)).current;
-  const modalScale = useRef(new Animated.Value(0.96)).current;
-  const modalOpacity = useRef(new Animated.Value(0)).current;
-  const modalSlide = useRef(new Animated.Value(12)).current;
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.spring(headerFade, { toValue: 1, friction: 5, tension: 40, useNativeDriver: NATIVE_DRIVER }),
-      Animated.spring(headerSlide, { toValue: 0, friction: 5, tension: 40, useNativeDriver: NATIVE_DRIVER }),
-      Animated.spring(headerScale, { toValue: 1, friction: 4, tension: 50, useNativeDriver: NATIVE_DRIVER }),
-    ]).start();
-  }, [headerFade, headerScale, headerSlide]);
-
-  const animateModal = useCallback(() => {
-    modalScale.setValue(0.7);
-    modalOpacity.setValue(0);
-    modalSlide.setValue(40);
-    Animated.parallel([
-      Animated.spring(modalScale, { toValue: 1, friction: 5, tension: 70, useNativeDriver: NATIVE_DRIVER }),
-      Animated.timing(modalOpacity, { toValue: 1, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE_DRIVER }),
-      Animated.spring(modalSlide, { toValue: 0, friction: 6, tension: 60, useNativeDriver: NATIVE_DRIVER }),
-    ]).start();
-  }, [modalScale, modalOpacity, modalSlide]);
 
   const handleCreate = useCallback(async () => {
     if (!formName.trim() || !formCode.trim()) {
@@ -159,15 +133,13 @@ export default function ManufacturersScreen() {
     setFormName(m.name);
     setFormCode(m.code);
     setEditDialogOpen(true);
-    setTimeout(animateModal, 10);
-  }, [animateModal]);
+  }, []);
 
   const openYears = useCallback((m: Manufacturer) => {
     setSelectedManufacturer(m);
     setSelectedYears(m.active_years || []);
     setYearsDialogOpen(true);
-    setTimeout(animateModal, 10);
-  }, [animateModal]);
+  }, []);
 
   const toggleYear = useCallback((year: number) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -209,7 +181,17 @@ export default function ManufacturersScreen() {
     return { withOrders, orders: orders.length, amount };
   }, [manufacturers, orders, stats]);
 
-  /** Años asignados a mano (naranja) + años en los que ya tiene pedidos sin estar asignados (gris) */
+  /** Año: en gris si está asignado; con borde discontinuo si solo tiene pedidos de ese año */
+  const yearBadge = useCallback(
+    (year: number, assigned: boolean) => (
+      <View style={[styles.yearBadge, assigned ? { backgroundColor: colors.fill } : [styles.yearBadgeLoose, { borderColor: colors.border }]]}>
+        <Text style={[styles.yearBadgeText, { color: assigned ? colors.text : colors.textSecondary }]}>{year}</Text>
+      </View>
+    ),
+    [colors],
+  );
+
+  /** Años asignados a mano + años en los que ya tiene pedidos sin estar asignados */
   const yearChips = useCallback((item: Manufacturer) => {
     const assigned = new Set(item.active_years ?? []);
     const withOrders = stats.get(item.id)?.years ?? new Set<number>();
@@ -218,81 +200,68 @@ export default function ManufacturersScreen() {
     return all.map(year => {
       const onlyOrders = !assigned.has(year);
       return (
-        <View
-          key={year}
-          style={[styles.yearBadge, { backgroundColor: onlyOrders ? colors.fill : colors.primarySoft }]}
-          accessibilityLabel={onlyOrders ? `${year}: tiene pedidos, sin asignar` : `${year}: asignado`}
-        >
-          <Text style={[styles.yearBadgeText, { color: onlyOrders ? colors.textSecondary : colors.primaryOnTint }]}>{year}</Text>
+        <View key={year} accessibilityLabel={onlyOrders ? `${year}: tiene pedidos, sin asignar` : `${year}: asignado`}>
+          {yearBadge(year, !onlyOrders)}
         </View>
       );
     });
-  }, [stats, colors]);
+  }, [stats, colors, yearBadge]);
 
   const [menuFor, setMenuFor] = useState<Manufacturer | null>(null);
 
   const menuButton = (item: Manufacturer) => (
     <Pressable
       onPress={() => setMenuFor(item)}
-      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.menuBtn, { backgroundColor: hovered ? colors.primarySoftAlt : colors.primarySoft }]}
+      style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [styles.menuBtn, (hovered || pressed) && { backgroundColor: colors.fill }]}
       accessibilityRole="button"
       accessibilityLabel={`Más acciones para ${item.name}`}
       testID={`manufacturer-menu-${item.id}`}
     >
-      <MoreHorizontal size={18} color={colors.primary} />
+      <MoreHorizontal size={20} color={colors.textSecondary} />
     </Pressable>
   );
 
-  const codeIcon = (item: Manufacturer, size = 44) => (
-    <View style={[styles.mIcon, { width: size, height: size, borderRadius: size * 0.25, backgroundColor: colors.primaryFill }]}>
-      <Text style={[styles.mIconText, { color: colors.onPrimary, fontSize: size > 40 ? 13 : 11 }]} numberOfLines={1}>{item.code.slice(0, 4)}</Text>
-    </View>
-  );
-
-  /** Tarjeta de fabricante (ordenador) */
-  const renderCard = (item: Manufacturer) => {
+  /** Tarjeta de una referencia (ordenador): como su carpeta en Pedidos, con los años debajo del nombre y las cifras al pie */
+  const renderCard = (item: Manufacturer, i: number) => {
     const st = stats.get(item.id);
     const count = st?.count ?? 0;
+    const cell = (label: string, value: string, extra?: object) => (
+      <View style={[styles.cardStat, extra]}>
+        <Text style={[styles.cardStatValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+        <Text style={[styles.cardStatLabel, { color: colors.textSecondary }]} numberOfLines={1}>{label}</Text>
+      </View>
+    );
     return (
       <Pressable
         key={item.id}
         onPress={() => openEdit(item)}
-        style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        style={({ pressed }: { pressed: boolean; hovered?: boolean }) => [
           styles.card,
-          { width: cardWidth, backgroundColor: colors.surface, borderColor: flash === item.id ? colors.primary : hovered ? colors.primary : 'transparent' },
-          flash === item.id && { borderWidth: 2.5 },
-          cardShadow(isDark),
-          pressed && { opacity: 0.9 },
-          Platform.OS === 'web' && ({ cursor: 'pointer', transitionProperty: 'border-color', transitionDuration: '150ms' } as object),
+          panel(colors, isDark),
+          { width: cardWidth, borderColor: flash === item.id ? colors.primary : 'transparent' },
+          enter(i, 'rise', { base: 200, step: 45 }),
+          pressed && { transform: [{ scale: 0.985 }] },
+          Platform.OS === 'web' && ({ cursor: 'pointer' } as object),
         ]}
         accessibilityRole="button"
         accessibilityLabel={`${item.name}, código ${item.code}, ${plural(count, 'pedido')}. Editar`}
         testID={`edit-manufacturer-${item.id}`}
+        {...fx('lift')}
       >
-        <View style={[styles.cardBar, { backgroundColor: colors.primaryFill }]} />
         <View style={styles.cardTop}>
-          {codeIcon(item)}
+          <CodeTile code={item.code} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={[styles.cardName, { color: colors.text }]} numberOfLines={2}>{item.name}</Text>
             <Text style={[styles.mfCode, { color: colors.textSecondary }]}>Código {item.code}</Text>
           </View>
           {menuButton(item)}
         </View>
-        <View style={[styles.cardStats, { borderTopColor: colors.divider, borderBottomColor: colors.divider }]}>
-          <View style={[styles.cardStat, { flex: 0.55 }]}>
-            <Text style={[styles.cardStatLabel, { color: colors.textSecondary }]}>Pedidos</Text>
-            <Text style={[styles.cardStatValue, { color: colors.text }]}>{count}</Text>
-          </View>
-          <View style={[styles.cardStat, { flex: 1.45 }]}>
-            <Text style={[styles.cardStatLabel, { color: colors.textSecondary }]}>Importe</Text>
-            <Text style={[styles.cardStatValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(st?.amount ?? 0)}</Text>
-          </View>
-          <View style={[styles.cardStat, { flex: 0, minWidth: 96 }]}>
-            <Text style={[styles.cardStatLabel, { color: colors.textSecondary }]}>Último pedido</Text>
-            <Text style={[styles.cardStatValue, { color: colors.text }]} numberOfLines={1}>{st?.last ? formatDate(st.last) : '—'}</Text>
-          </View>
-        </View>
         <View style={styles.yearBadges}>{yearChips(item)}</View>
+        <View style={[styles.cardStats, { borderTopColor: colors.divider }]}>
+          {cell('Pedidos', String(count), { width: 64 })}
+          {cell('Último pedido', st?.last ? formatDate(st.last) : '—', { flex: 1, minWidth: 96 })}
+          {cell('Importe', formatCurrency(st?.amount ?? 0), styles.cardStatEnd)}
+        </View>
       </Pressable>
     );
   };
@@ -308,23 +277,24 @@ export default function ManufacturersScreen() {
         onPress={() => openEdit(item)}
         style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
           styles.mRow,
-          { backgroundColor: flash === item.id ? colors.primarySoft : (pressed || hovered) ? colors.surfaceAlt : colors.surface },
+          { backgroundColor: flash === item.id ? colors.primarySoft : pressed || hovered ? colors.surfaceAlt : 'transparent' },
           !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
         ]}
         accessibilityRole="button"
         accessibilityLabel={`${item.name}, código ${item.code}, ${plural(count, 'pedido')}. Editar`}
         testID={`edit-manufacturer-${item.id}`}
       >
-        {codeIcon(item, 40)}
-        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-          <Text style={[styles.mfName, { color: colors.text }]} numberOfLines={1}>{item.name}</Text>
-          {/* El importe en su propia línea: en móvil se cortaba a medias */}
+        <CodeTile code={item.code} size={44} />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text style={[styles.mfName, { color: colors.text }]} numberOfLines={2}>{item.name}</Text>
           <Text style={[styles.mfCode, { color: colors.textSecondary }]} numberOfLines={1}>
             {item.code} · {count} pedido{count !== 1 ? 's' : ''}
           </Text>
-          <Text style={[styles.mfCode, { color: colors.text, fontWeight: '700' }]} numberOfLines={1}>{formatCurrency(st?.amount ?? 0)}</Text>
-          <View style={[styles.yearBadges, { marginTop: 4 }]}>{yearChips(item)}</View>
+          {/* El importe: en su propia línea en el móvil (se cortaba a medias) y a la derecha en la tableta */}
+          {!wideRow && <Text style={[styles.mfAmount, { color: colors.text }]} numberOfLines={1}>{formatCurrency(st?.amount ?? 0)}</Text>}
+          <View style={[styles.yearBadges, { marginTop: 6 }]}>{yearChips(item)}</View>
         </View>
+        {wideRow && <Text style={[styles.mfAmount, styles.mfAmountWide, { color: colors.text }]} numberOfLines={1}>{formatCurrency(st?.amount ?? 0)}</Text>}
         {menuButton(item)}
       </Pressable>
     );
@@ -336,31 +306,26 @@ export default function ManufacturersScreen() {
     { label: 'Pedidos en total', value: String(totals.orders), Icon: Package },
     { label: 'Importe total', value: formatCurrency(totals.amount), Icon: Euro, hint: 'sin cancelados' },
   ];
-  const summaryTiles = summary.map(t => (
-    <View key={t.label} style={[styles.tile, grid ? { flex: 1 } : styles.tileScroll, { backgroundColor: colors.surface }, cardShadow(isDark)]}>
-      <View style={[styles.tileIcon, { backgroundColor: colors.primaryFill }]}>
-        <t.Icon size={17} color={colors.onPrimary} strokeWidth={2.3} />
-      </View>
-      <Text style={[styles.tileValue, { color: colors.text }, !grid && { fontSize: 20 }]} numberOfLines={1}>{t.value}</Text>
-      <Text style={[styles.tileLabel, { color: colors.textSecondary }]} numberOfLines={2}>
-        {t.label}
-        {t.hint ? <Text style={{ fontSize: 12 }}>{'\n'}{t.hint}</Text> : null}
-      </Text>
-    </View>
+  const summaryTiles = summary.map((t, i) => (
+    <StatTile key={t.label} Icon={t.Icon} label={t.label} value={t.value} sub={t.hint} compact={!grid} index={i} style={!grid && styles.tileHalf} />
   ));
 
   const legend = (
     <View style={styles.legend}>
-      <View style={[styles.yearBadge, { backgroundColor: colors.primarySoft }]}><Text style={[styles.yearBadgeText, { color: colors.primaryOnTint }]}>2026</Text></View>
-      <Text style={[styles.legendText, { color: colors.textSecondary }]}>año asignado</Text>
-      <View style={[styles.yearBadge, { backgroundColor: colors.fill, marginLeft: 8 }]}><Text style={[styles.yearBadgeText, { color: colors.textSecondary }]}>2025</Text></View>
-      <Text style={[styles.legendText, { color: colors.textSecondary }]}>tiene pedidos de ese año pero no está asignado</Text>
+      <View style={styles.legendItem}>
+        {yearBadge(2026, true)}
+        <Text style={[styles.legendText, { color: colors.textSecondary }]}>año asignado</Text>
+      </View>
+      <View style={styles.legendItem}>
+        {yearBadge(2025, false)}
+        <Text style={[styles.legendText, { color: colors.textSecondary }]}>tiene pedidos de ese año pero no está asignado</Text>
+      </View>
     </View>
   );
 
-  const openCreate = () => { setFormName(''); setFormCode(''); setCreateDialogOpen(true); setTimeout(animateModal, 10); };
+  const openCreate = () => { setFormName(''); setFormCode(''); setCreateDialogOpen(true); };
 
-  // ---------- modales con estilo de marca
+  // ---------- ventanas
   const modalButtons = (onCancel: () => void, onConfirm: () => void, confirmLabel: string) => (
     <View style={styles.modalActions}>
       <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.modalBtn, { backgroundColor: hovered ? colors.surfaceAlt : colors.fill }]} onPress={onCancel} accessibilityRole="button">
@@ -371,23 +336,17 @@ export default function ManufacturersScreen() {
       </Pressable>
     </View>
   );
-  const modalShell = (visible: boolean, onClose: () => void, title: string, subtitle: string | undefined, children: React.ReactNode) => (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <Animated.View style={[styles.modalOverlay, { backgroundColor: colors.overlay, opacity: modalOpacity }]}>
-        <Animated.View style={[styles.modalContent, { backgroundColor: colors.surface, transform: [{ scale: modalScale }, { translateY: modalSlide }] }]} accessibilityViewIsModal>
-          <View style={[styles.modalBar, { backgroundColor: colors.primaryFill }]} />
-          <View style={styles.modalHead}>
-            <View style={[styles.tileIcon, { backgroundColor: colors.primaryFill }]}>
-              <Building2 size={17} color={colors.onPrimary} strokeWidth={2.3} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.modalTitle, { color: colors.text }]} accessibilityRole="header">{title}</Text>
-              {!!subtitle && <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>{subtitle}</Text>}
-            </View>
-          </View>
-          {children}
-        </Animated.View>
-      </Animated.View>
+  const modalShell = (visible: boolean, onClose: () => void, title: string, subtitle: string | undefined, children: React.ReactNode, buttons: React.ReactNode) => (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
+        <View style={[styles.modalContent, { backgroundColor: colors.surface }, enter(0, 'pop', { duration: 420 })]} accessibilityViewIsModal>
+          <Text style={[styles.modalTitle, { color: colors.text }]} accessibilityRole="header">{title}</Text>
+          {!!subtitle && <Text style={[styles.modalSubtitle, { color: colors.textSecondary }]}>{subtitle}</Text>}
+          {/* con muchos años o en el móvil tumbado se desplaza el contenido y los botones siguen a la vista */}
+          <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalScrollBody} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          {buttons}
+        </View>
+      </View>
     </Modal>
   );
   const field = (label: string, input: React.ReactNode) => (
@@ -401,40 +360,33 @@ export default function ManufacturersScreen() {
   return (
     <View style={[styles.container, { backgroundColor: canvas(colors) }]}>
       <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={[content, { paddingBottom: bottomSpace }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <Animated.View style={{ opacity: headerFade, transform: [{ translateY: headerSlide }, { scale: headerScale }] }}>
-          <PageHeader
-            title="Referencias de pedido"
-            subtitle={`${manufacturers.length} referencia${manufacturers.length !== 1 ? 's' : ''} · el código va al principio de cada pedido`}
-            actions={<Button label="Crear" icon={Plus} variant="primary" onPress={openCreate} accessibilityLabel="Crear referencia de pedido" testID="create-manufacturer-btn" />}
-          />
-        </Animated.View>
+        <PageHeader
+          title="Referencias de pedido"
+          subtitle={`${manufacturers.length} referencia${manufacturers.length !== 1 ? 's' : ''} · el código va al principio de cada pedido`}
+          actions={<Button label="Crear" icon={Plus} variant="primary" onPress={openCreate} accessibilityLabel="Crear referencia de pedido" testID="create-manufacturer-btn" />}
+        />
 
         {manufacturers.length === 0 ? (
-          <View style={[styles.emptyContainer, { backgroundColor: colors.surface }, cardShadow(isDark)]}>
-            <View style={[styles.emptyIconWrap, { backgroundColor: colors.primarySoft }]}>
-              <Building2 size={36} color={colors.primary} />
-            </View>
-            <Text style={[styles.emptyTitle, { color: colors.text }]}>No hay referencias de pedido</Text>
-            <Text style={[styles.emptyDescription, { color: colors.textSecondary }]}>Crea el primero para poder asignarle pedidos.</Text>
-            <View style={{ marginTop: 16 }}>
-              <Button label="Crear referencia" icon={Plus} variant="primary" onPress={openCreate} />
-            </View>
+          <View style={[styles.emptyCard, panel(colors, isDark)]}>
+            <EmptyState
+              icon={<Building2 size={34} color={colors.textTertiary} strokeWidth={1.6} />}
+              title="No hay referencias de pedido"
+              description="Crea el primero para poder asignarle pedidos."
+              actionLabel="Crear referencia"
+              onAction={openCreate}
+            />
           </View>
         ) : (
           <>
-            {grid ? (
-              <View style={styles.tiles}>{summaryTiles}</View>
-            ) : (
-              // En móvil, 2 × 2 en vez de una fila que se corta por la derecha
-              <View style={styles.tilesWrap}>{summaryTiles}</View>
-            )}
+            {/* En móvil, 2 × 2 en vez de una fila que se corta por la derecha */}
+            <View style={[styles.tiles, !grid && styles.tilesWrap]}>{summaryTiles}</View>
 
             {legend}
 
             {grid ? (
               <View style={[styles.cardGrid, { gap: GAP }]}>{manufacturers.map(renderCard)}</View>
             ) : (
-              <View style={[styles.groupCard, { backgroundColor: colors.surface }, cardShadow(isDark)]}>{manufacturers.map(renderRow)}</View>
+              <View style={[styles.groupCard, panel(colors, isDark), enter(0, 'rise', { base: 200 })]}>{manufacturers.map(renderRow)}</View>
             )}
           </>
         )}
@@ -465,17 +417,15 @@ export default function ManufacturersScreen() {
         <>
           {field('Nombre *', <TextInput style={inputStyle} value={formName} onChangeText={setFormName} placeholder="Ej.: Acme Industries" placeholderTextColor={colors.textTertiary} accessibilityLabel="Nombre de la referencia" testID="create-name-input" />)}
           {field('Código *', <TextInput style={inputStyle} value={formCode} onChangeText={(v) => setFormCode(v.toUpperCase())} placeholder="Ej.: ACM" placeholderTextColor={colors.textTertiary} maxLength={30} autoCapitalize="characters" accessibilityLabel="Código de la referencia" testID="create-code-input" />)}
-          {modalButtons(() => setCreateDialogOpen(false), handleCreate, 'Crear')}
         </>
-      ))}
+      ), modalButtons(() => setCreateDialogOpen(false), handleCreate, 'Crear'))}
 
       {modalShell(editDialogOpen, () => setEditDialogOpen(false), 'Editar referencia de pedido', selectedManufacturer?.name, (
         <>
           {field('Nombre *', <TextInput style={inputStyle} value={formName} onChangeText={setFormName} accessibilityLabel="Nombre de la referencia" testID="edit-name-input" />)}
           {field('Código *', <TextInput style={inputStyle} value={formCode} onChangeText={(v) => setFormCode(v.toUpperCase())} maxLength={30} autoCapitalize="characters" accessibilityLabel="Código de la referencia" testID="edit-code-input" />)}
-          {modalButtons(() => { setEditDialogOpen(false); setSelectedManufacturer(null); }, handleEdit, 'Actualizar')}
         </>
-      ))}
+      ), modalButtons(() => { setEditDialogOpen(false); setSelectedManufacturer(null); }, handleEdit, 'Actualizar'))}
 
       {modalShell(yearsDialogOpen, () => setYearsDialogOpen(false), 'Asignar años', selectedManufacturer?.name, (
         <>
@@ -498,9 +448,8 @@ export default function ManufacturersScreen() {
               );
             })}
           </View>
-          {modalButtons(() => { setYearsDialogOpen(false); setSelectedManufacturer(null); }, saveYears, 'Guardar')}
         </>
-      ))}
+      ), modalButtons(() => { setYearsDialogOpen(false); setSelectedManufacturer(null); }, saveYears, 'Guardar'))}
     </View>
   );
 }
@@ -508,57 +457,53 @@ export default function ManufacturersScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center' },
   // resumen
-  tiles: { flexDirection: 'row', gap: 16, marginBottom: 20 },
-  tilesWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
-  tile: { borderRadius: 16, padding: 16, gap: 4 },
-  tileScroll: { flexGrow: 1, flexBasis: '40%' as unknown as number, minWidth: 0, padding: 14 },
-  tileIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
-  tileValue: { fontSize: 24, fontWeight: '800' as const, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-  tileLabel: { fontSize: 14, fontWeight: '600' as const },
-  legend: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 14, paddingHorizontal: 2 },
-  legendText: { fontSize: 13 },
+  tiles: { flexDirection: 'row', gap: 14, marginBottom: 20 },
+  tilesWrap: { flexWrap: 'wrap', gap: 10, marginBottom: 16 },
+  tileHalf: { flexBasis: '40%' as unknown as number },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 8, marginBottom: 14, paddingHorizontal: 2 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 },
+  legendText: { fontSize: 13, lineHeight: 17, flexShrink: 1 },
   // tarjetas (ordenador)
   cardGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  card: { borderRadius: 18, padding: 18, paddingTop: 20, gap: 14, borderWidth: 1.5, overflow: 'hidden' },
-  cardBar: { position: 'absolute', left: 0, right: 0, top: 0, height: 4 },
+  card: { borderRadius: 22, padding: 18, gap: 14, borderWidth: 2 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  cardName: { fontSize: 19, fontWeight: '700' as const, letterSpacing: -0.3 },
-  cardStats: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 12, gap: 8 },
-  cardStat: { flex: 1, minWidth: 0, gap: 2 },
-  cardStatLabel: { fontSize: 12, fontWeight: '600' as const },
-  cardStatValue: { fontSize: 16, fontWeight: '700' as const, fontVariant: ['tabular-nums'] },
-  // lista (móvil)
-  groupCard: { borderRadius: 16, overflow: 'hidden' },
-  mRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 64 },
-  mIcon: { alignItems: 'center', justifyContent: 'center' },
-  mIconText: { fontWeight: '800' as const, letterSpacing: 0.2 },
-  mfName: { fontSize: 17, fontWeight: '700' as const, letterSpacing: -0.3 },
-  mfCode: { fontSize: 13.5, fontVariant: ['tabular-nums'] },
+  cardName: { fontSize: 18, lineHeight: 22, fontWeight: '600' as const, letterSpacing: -0.35 },
+  // mismas columnas que las carpetas de Pedidos: pedidos, último pedido e importe a la derecha
+  cardStats: { flexDirection: 'row', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, marginTop: 'auto' },
+  cardStat: { minWidth: 0, gap: 2 },
+  cardStatEnd: { flexShrink: 0, maxWidth: '55%', alignItems: 'flex-end' },
+  cardStatValue: { fontSize: 16, lineHeight: 19, fontWeight: '600' as const, letterSpacing: -0.2, fontVariant: ['tabular-nums'] },
+  cardStatLabel: { fontSize: 13 },
+  // lista (móvil y tableta)
+  groupCard: { borderRadius: 22, overflow: 'hidden' },
+  mRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingRight: 8, paddingVertical: 14 },
+  mfName: { fontSize: 17, lineHeight: 22, fontWeight: '600' as const, letterSpacing: -0.35 },
+  mfCode: { fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
+  mfAmount: { fontSize: 15, lineHeight: 20, fontWeight: '600' as const, letterSpacing: -0.2, fontVariant: ['tabular-nums'] },
+  mfAmountWide: { fontSize: 17, lineHeight: 22 },
   menuBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   yearBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  yearBadge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
-  yearBadgeText: { fontSize: 13, fontWeight: '700' as const, fontVariant: ['tabular-nums'] },
-  noYears: { fontSize: 13, fontStyle: 'italic' as const },
+  yearBadge: { paddingHorizontal: 10, minHeight: 24, borderRadius: 999, justifyContent: 'center' },
+  yearBadgeLoose: { borderWidth: 1, borderStyle: 'dashed', paddingHorizontal: 9 },
+  yearBadgeText: { fontSize: 13, fontWeight: '600' as const, fontVariant: ['tabular-nums'] },
+  noYears: { fontSize: 13 },
   // vacío
-  emptyContainer: { borderRadius: 18, padding: 32, alignItems: 'center', marginTop: 8 },
-  emptyIconWrap: { width: 72, height: 72, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  emptyTitle: { fontSize: 19, fontWeight: '700' as const, letterSpacing: -0.2, textAlign: 'center' },
-  emptyDescription: { fontSize: 14, marginTop: 6, textAlign: 'center' },
-  // modales
+  emptyCard: { borderRadius: 22 },
+  // ventanas
   modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalContent: { borderRadius: 20, padding: 24, paddingTop: 26, width: '100%' as any, maxWidth: 460, overflow: 'hidden' },
-  modalBar: { position: 'absolute', left: 0, right: 0, top: 0, height: 4 },
-  modalHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
-  modalTitle: { fontSize: 21, fontWeight: '800' as const, letterSpacing: -0.4 },
-  modalSubtitle: { fontSize: 14, marginTop: 2 },
+  modalContent: { borderRadius: 22, padding: 24, width: '100%' as any, maxWidth: 460, maxHeight: '100%' as any },
+  modalScroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: -4 },
+  modalScrollBody: { paddingHorizontal: 4 },
+  modalTitle: { fontSize: 21, lineHeight: 26, fontWeight: '700' as const, letterSpacing: -0.4 },
+  modalSubtitle: { fontSize: 14, lineHeight: 19, marginTop: 4 },
   modalDescription: { fontSize: 14, marginTop: 12, marginBottom: 14 },
   modalField: { marginTop: 16, gap: 6 },
   modalLabel: { fontSize: 13, fontWeight: '600' as const },
-  modalInput: { borderRadius: 12, ...webInputReset, paddingHorizontal: 14, height: 48, fontSize: 16 },
+  modalInput: { borderRadius: 14, borderWidth: 1.5, borderColor: 'transparent', ...webInputReset, paddingHorizontal: 14, height: 48, fontSize: 16 },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 24 },
   modalBtn: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  modalBtnText: { fontSize: 16, fontWeight: '700' as const },
+  modalBtnText: { fontSize: 16, fontWeight: '600' as const },
   yearsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  yearToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18, minHeight: 48, borderRadius: 12, borderWidth: 2, minWidth: 90, justifyContent: 'center' },
-  yearToggleText: { fontSize: 16, fontWeight: '700' as const, fontVariant: ['tabular-nums'] },
+  yearToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18, minHeight: 48, borderRadius: 14, borderWidth: 1, minWidth: 90, justifyContent: 'center' },
+  yearToggleText: { fontSize: 16, fontWeight: '600' as const, fontVariant: ['tabular-nums'] },
 });

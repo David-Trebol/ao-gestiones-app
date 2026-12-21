@@ -177,12 +177,14 @@ function FileCard({ entry, onKind, onRemove, onView }: { entry: FileEntry; onKin
       </Pressable>
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         {onKind ? (
-          <Pressable onPress={onKind} style={[s.kind, { backgroundColor: tint + (isDark ? '33' : '1F'), borderColor: tint + '80' }]} accessibilityRole="button" accessibilityLabel={`Tipo: ${DOC_KIND_LABEL[kind]}. Cambiar`} testID={`file-kind-${entry.key}`}>
+          <Pressable onPress={onKind} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.kind, { backgroundColor: hovered ? colors.surfaceAlt : colors.fill }]} accessibilityRole="button" accessibilityLabel={`Tipo: ${DOC_KIND_LABEL[kind]}. Cambiar`} testID={`file-kind-${entry.key}`}>
+            <View style={[s.tabDot, { backgroundColor: tint }]} />
             <Text style={[s.kindText, { color: colors.text }]} numberOfLines={1}>{DOC_KIND_LABEL[kind]}</Text>
             <ChevronDown size={13} color={colors.text} />
           </Pressable>
         ) : (
-          <View style={[s.kind, { backgroundColor: tint + (isDark ? '33' : '1F'), borderColor: tint + '80' }]} testID={`file-kind-${entry.key}`}>
+          <View style={[s.kind, { backgroundColor: colors.fill }]} testID={`file-kind-${entry.key}`}>
+            <View style={[s.tabDot, { backgroundColor: tint }]} />
             <Text style={[s.kindText, { color: colors.text }]} numberOfLines={1}>{DOC_KIND_LABEL[kind]}</Text>
           </View>
         )}
@@ -317,7 +319,7 @@ export function FilesPanel({ entries, activeKey, onSelect, onHide, width }: Pane
             const on = e.key === active.key;
             const tint = DOC_KIND_TINT[kindOf(e)];
             return (
-              <Pressable key={e.key} onPress={() => onSelect(e.key)} style={[s.tab, on ? { backgroundColor: tint + (isDark ? '40' : '26'), borderColor: tint } : { borderColor: colors.border }]} accessibilityRole="tab" aria-selected={on} testID={`files-tab-${e.key}`}>
+              <Pressable key={e.key} onPress={() => onSelect(e.key)} style={[s.tab, on ? { backgroundColor: colors.fill, borderColor: 'transparent' } : { borderColor: colors.divider }]} accessibilityRole="tab" aria-selected={on} testID={`files-tab-${e.key}`}>
                 <View style={[s.tabDot, { backgroundColor: tint }]} />
                 <Text style={[s.tabText, { color: colors.text }, on && { fontWeight: '700' }]} numberOfLines={1}>{DOC_KIND_LABEL[kindOf(e)]}</Text>
               </Pressable>
@@ -343,8 +345,9 @@ function makeStyles(c: ThemeColors) {
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     card: { flexGrow: 1, flexBasis: 300, minWidth: 0, maxWidth: '100%', flexDirection: 'row', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1 },
     thumb: { width: 64, height: 86, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border },
-    kind: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, minHeight: 28 },
-    kindText: { fontSize: 12.5, fontWeight: '700' },
+    // tipo de documento: gris con un punto de su color, como los estados
+    kind: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, minHeight: 28 },
+    kindText: { fontSize: 13, fontWeight: '600' },
     name: { fontSize: 14.5, fontWeight: '600', color: c.text },
     meta: { fontSize: 12.5, color: c.textSecondary },
     cardBtns: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, marginLeft: -8 },

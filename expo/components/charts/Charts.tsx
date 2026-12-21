@@ -9,12 +9,13 @@ import type { ThemeColors } from '@/constants/colors';
  * rejilla en línea fina; cifras en tinta de texto, nunca del color de la barra; cada valor también en la tabla.
  */
 
-/** Azul de las barras: validado para contraste (≥ 3:1) y daltonismo en claro (#2A6FB8 sobre blanco) y oscuro (#338CED sobre #0A2A37) */
+/** Barras en el azul de la app (rediseño, paso 3d): 4,7:1 sobre la tarjeta blanca y 5,6:1 sobre la gris del modo oscuro */
 export function chartPalette(isDark: boolean) {
   return {
-    series: isDark ? '#338CED' : '#2A6FB8',
+    series: isDark ? '#2997FF' : '#0071E3',
     /** gris de contexto («Sin fabricante asignado») */
-    other: isDark ? '#5E7480' : '#A3AEB4',
+    // también llega a 3:1 sobre el carril gris de la barra
+    other: isDark ? '#8E8E93' : '#7C7C82',
     grid: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
     axis: isDark ? 'rgba(255, 255, 255, 0.30)' : 'rgba(0, 0, 0, 0.24)',
   };
@@ -312,44 +313,6 @@ export function DataTable<T>({
   );
 }
 
-// ------------------------------------------------------------------ selector segmentado
-
-export function Segmented<K extends string | number>({
-  options,
-  value,
-  onChange,
-  testID,
-}: {
-  options: { key: K; label: string }[];
-  value: K;
-  onChange: (k: K) => void;
-  testID?: string;
-}) {
-  const { colors } = useTheme();
-  const s = useMemo(() => makeStyles(colors), [colors]);
-  return (
-    <View style={[s.segment, { backgroundColor: colors.fill }]} accessibilityRole="tablist" testID={testID}>
-      {options.map(o => {
-        const on = o.key === value;
-        return (
-          <Pressable
-            key={String(o.key)}
-            onPress={() => onChange(o.key)}
-            style={[s.segBtn, on && [s.segOn, { backgroundColor: colors.surface }], web && ({ cursor: 'pointer' } as ViewStyle)]}
-            accessibilityRole="tab"
-            aria-selected={on}
-            testID={testID ? `${testID}-${o.key}` : undefined}
-          >
-            <Text style={[s.segText, { color: on ? colors.text : colors.textSecondary }]} numberOfLines={1}>
-              {o.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
     grid: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth > 0.5 ? StyleSheet.hairlineWidth : 1 },
@@ -358,30 +321,27 @@ const makeStyles = (c: ThemeColors) =>
     barDown: { borderBottomLeftRadius: 4, borderBottomRightRadius: 4 },
     scrollHint: { fontSize: 12, color: c.textSecondary, marginTop: 2 },
     capLabel: { position: 'absolute', textAlign: 'center', fontSize: 12, fontWeight: '700', color: c.text, ...tabular },
-    xLabel: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: 11, color: c.textSecondary },
-    yLabel: { position: 'absolute', right: 8, left: 0, textAlign: 'right', fontSize: 11, color: c.textSecondary, ...tabular },
+    xLabel: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: 11.5, color: c.textSecondary },
+    yLabel: { position: 'absolute', right: 8, left: 0, textAlign: 'right', fontSize: 11.5, color: c.textSecondary, ...tabular },
 
-    rankRow: { paddingVertical: 10 },
+    rankRow: { paddingVertical: 12 },
     rankSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider },
     rankHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-    rankName: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '600', color: c.text },
-    rankTag: { fontSize: 12, fontWeight: '600', color: c.textSecondary },
-    rankValue: { fontSize: 14, fontWeight: '800', color: c.text, flexShrink: 0, ...tabular },
-    rankTrack: { height: 10, marginTop: 6 },
-    rankBar: { height: 10, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
-    rankDetail: { marginTop: 6, fontSize: 12, lineHeight: 17, color: c.textSecondary },
+    rankName: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 20, fontWeight: '600', color: c.text, letterSpacing: -0.2 },
+    rankTag: { fontSize: 13, fontWeight: '500', color: c.textSecondary },
+    rankValue: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: c.text, letterSpacing: -0.2, flexShrink: 0, ...tabular },
+    // sobre un carril gris, como la barra de estados de las carpetas de Pedidos
+    rankTrack: { height: 8, marginTop: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: c.fill },
+    rankBar: { height: 8, borderRadius: 4 },
+    rankDetail: { marginTop: 7, fontSize: 13, lineHeight: 18, color: c.textSecondary },
 
-    tr: { flexDirection: 'row', alignItems: 'center', minHeight: 38, paddingVertical: 6 },
+    tr: { flexDirection: 'row', alignItems: 'center', minHeight: 42, paddingVertical: 8 },
     trSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider },
-    trTotal: { borderTopWidth: 1, borderTopColor: c.divider },
-    thRow: { minHeight: 32, borderBottomWidth: 1, borderBottomColor: c.divider },
-    th: { fontSize: 11, fontWeight: '700', color: c.textSecondary, textTransform: 'uppercase', letterSpacing: 0.3, paddingHorizontal: 8 },
-    td: { fontSize: 13, color: c.text, paddingHorizontal: 8 },
+    trTotal: { borderTopWidth: 1, borderTopColor: c.border },
+    // misma cabecera que la tabla de pedidos
+    thRow: { minHeight: 36, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.divider },
+    th: { fontSize: 13, fontWeight: '600', color: c.textSecondary, paddingHorizontal: 8 },
+    td: { fontSize: 14, lineHeight: 19, color: c.text, paddingHorizontal: 8 },
     tdNum: { textAlign: 'right', ...tabular },
-    tdStrong: { fontWeight: '800' },
-
-    segment: { flexDirection: 'row', borderRadius: 10, padding: 2, gap: 2, alignSelf: 'flex-start', maxWidth: '100%' },
-    segBtn: { minHeight: 36, paddingHorizontal: 12, borderRadius: 8, alignItems: 'center', justifyContent: 'center', flexShrink: 1 },
-    segOn: { ...(web ? ({ boxShadow: '0 1px 3px rgba(0,0,0,0.12)' } as object) : { elevation: 1 }) },
-    segText: { fontSize: 13, fontWeight: '600' },
+    tdStrong: { fontWeight: '700' },
   });

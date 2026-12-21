@@ -75,10 +75,10 @@ export default function WebAlertHost() {
                   style={({ pressed }) => [
                     styles.button,
                     !stacked && styles.buttonFlex,
-                    isCancel && { backgroundColor: 'transparent', borderColor: colors.border, borderWidth: 1 },
+                    isCancel && { backgroundColor: colors.fill },
                     isDestructive && { backgroundColor: colors.error },
                     isPrimary && { backgroundColor: colors.primaryFill },
-                    !isCancel && !isDestructive && !isPrimary && { backgroundColor: colors.surfaceAlt },
+                    !isCancel && !isDestructive && !isPrimary && { backgroundColor: colors.fill },
                     pressed && { opacity: 0.8 },
                   ]}
                   testID={`web-alert-btn-${b.text}`}
@@ -87,7 +87,7 @@ export default function WebAlertHost() {
                     style={[
                       styles.buttonText,
                       // Texto que se lee bien sobre cada fondo (en oscuro, el rojo y el naranja son claros: texto navy)
-                      { color: isCancel ? colors.textSecondary : isPrimary ? colors.onPrimary : isDestructive ? (isDark ? colors.onPrimary : '#FFFFFF') : colors.text },
+                      { color: isCancel ? colors.text : isPrimary ? colors.onPrimary : isDestructive ? (isDark ? colors.onPrimary : '#FFFFFF') : colors.text },
                     ]}
                   >
                     {b.text ?? 'OK'}
@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
   message: { fontSize: 15, lineHeight: 21, marginBottom: 4, letterSpacing: -0.15 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 18 },
   actionsStacked: { flexDirection: 'column' },
-  button: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center', ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}) },
+  button: { minHeight: 48, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, alignItems: 'center', justifyContent: 'center', ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : {}) },
   buttonFlex: { flex: 1 },
   buttonText: { fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
 });

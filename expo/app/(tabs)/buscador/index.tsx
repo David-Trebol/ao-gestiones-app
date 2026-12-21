@@ -2,11 +2,12 @@ import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useSt
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TextStyle, View, ViewStyle } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { hrefDe, useAbrirDesde } from '@/components/home/Ruta';
-import { ArrowRight, Building2, CalendarDays, ChevronRight, Factory, FolderOpen, Package, Search, Tags, X } from '@/components/icons';
+import { ArrowRight, Building2, CalendarDays, ChevronRight, Factory, FolderOpen, Package, Search, X } from '@/components/icons';
 import { PageHeader, usePageLayout } from '@/components/Page';
-import { TintChip } from '@/components/AppNav';
+import { CodeTile, IconTile } from '@/components/Tiles';
 import { OrderStatusBadge } from '@/components/StatusBadge';
 import { canvas, heroFill, panel, webInputReset } from '@/constants/theme';
+import { enter } from '@/constants/motion';
 import { FOCUS_SEARCH_EVENT } from '@/constants/navigation';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
@@ -25,9 +26,6 @@ const KINDS: { key: Exclude<Kind, 'all'>; label: string }[] = [
   { key: 'clients', label: 'Clientes' },
   { key: 'products', label: 'Productos' },
 ];
-
-// Colores de los grupos: los mismos que sus pestañas
-const TINT = { orders: '#FF8718', references: '#3F6E92', suppliers: '#0F8B8D', years: '#5B6B73', clients: '#8A5A9E', products: '#B7791F' } as const;
 
 const web = Platform.OS === 'web';
 /** Nombre del atajo según el equipo: «⌘ K» en Mac, «Ctrl + K» en el resto */
@@ -128,7 +126,7 @@ export default function SearchScreen() {
     setKind('all');
   };
 
-  const mark: TextStyle = { fontWeight: '800', color: colors.text, backgroundColor: colors.primarySoftAlt, borderRadius: 3 };
+  const mark: TextStyle = { fontWeight: '700', color: colors.text, backgroundColor: colors.primarySoftAlt, borderRadius: 3 };
   const card = [s.card, panel(colors, isDark)];
   const refLabel = (o: Order) => {
     const m = refById.get(o.manufacturer_id);
@@ -180,7 +178,7 @@ export default function SearchScreen() {
                 </Text>
               )}
             </Text>
-            <OrderStatusBadge order={o} size="sm" />
+            {!tinyRows && <OrderStatusBadge order={o} size="sm" />}
           </View>
           {narrow && !!contact && (
             // móvil: el contacto en su línea, para que no se corte al final de la del cliente
@@ -188,10 +186,12 @@ export default function SearchScreen() {
               <Marked value={contact} ranges={markRanges(contact, q)} mark={mark} />
             </Text>
           )}
-          <View style={s.rowTop}>
+          <View style={[s.rowTop, tinyRows && s.rowTopWrap]}>
             <Text style={[s.ref, { color: colors.reference }]} numberOfLines={1}>
               <Marked value={o.reference_number} ranges={markRanges(o.reference_number, q)} mark={mark} />
             </Text>
+            {/* a 320–360 px, el estado junto a la referencia: al lado del cliente le partía el nombre */}
+            {tinyRows && <OrderStatusBadge order={o} size="sm" />}
             {!!own && !tinyRows && (
               <Text style={[s.meta, { flexShrink: 1, minWidth: 0 }]} numberOfLines={1}>
                 Ref. <Marked value={own} ranges={ownRanges} mark={mark} />
@@ -199,7 +199,7 @@ export default function SearchScreen() {
             )}
           </View>
           <View style={s.rowTop}>
-            <Text style={[s.meta, { flex: 1 }]} numberOfLines={1}>
+            <Text style={[s.meta, { flex: 1 }]} numberOfLines={2}>
               {o.year} › {refLabel(o)}
             </Text>
             <Text style={s.amount}>{formatCurrency(o.total_with_vat)}</Text>
@@ -243,11 +243,7 @@ export default function SearchScreen() {
     entityRow({
       key: h.manufacturer.id,
       first: i === 0,
-      icon: (
-        <View style={[s.code, { backgroundColor: colors.primaryFill }]}>
-          <Text style={[s.codeText, { color: colors.onPrimary }]} numberOfLines={1}>{h.manufacturer.code.slice(0, 4)}</Text>
-        </View>
-      ),
+      icon: <CodeTile code={h.manufacturer.code} size={40} />,
       title: <Marked value={h.manufacturer.name} ranges={markRanges(h.manufacturer.name, q)} mark={mark} />,
       lines: [
         <Text key="m" style={s.meta} numberOfLines={1}>
@@ -267,11 +263,11 @@ export default function SearchScreen() {
     return entityRow({
       key: x.id,
       first: i === 0,
-      icon: <TintChip Icon={Factory} tint={TINT.suppliers} size={34} />,
+      icon: <IconTile Icon={Factory} />,
       title: <Marked value={x.name} ranges={markRanges(x.name, q)} mark={mark} />,
       lines: [
         <Text key="n" style={s.meta} numberOfLines={1}>{h.products ? `${plural(h.products, 'producto', 'productos')} en ${plural(h.orders, 'pedido', 'pedidos')}` : 'Aún sin productos en pedidos'}</Text>,
-        ...(contact ? [<Text key="c" style={s.meta} numberOfLines={1}><Marked value={contact} ranges={markRanges(contact, q)} mark={mark} /></Text>] : []),
+        ...(contact ? [<Text key="c" style={s.meta} numberOfLines={2}><Marked value={contact} ranges={markRanges(contact, q)} mark={mark} /></Text>] : []),
         ...snippetLines(h.snippets.filter(sn => !['Contacto', 'Teléfono', 'Email'].includes(sn.label))),
       ],
       onPress: () => openSupplier(x),
@@ -285,7 +281,7 @@ export default function SearchScreen() {
     entityRow({
       key: `y${h.year}`,
       first: i === 0,
-      icon: <TintChip Icon={CalendarDays} tint={TINT.years} size={34} />,
+      icon: <IconTile Icon={CalendarDays} />,
       title: String(h.year),
       lines: [<Text key="n" style={s.meta}>{`${plural(h.orders, 'pedido', 'pedidos')} en ${plural(h.references, 'referencia', 'referencias')}`}</Text>],
       onPress: () => openYear(h.year),
@@ -298,7 +294,7 @@ export default function SearchScreen() {
     entityRow({
       key: `f${h.year}-${h.manufacturer.id}`,
       first: i === 0,
-      icon: <TintChip Icon={FolderOpen} tint={TINT.orders} size={34} />,
+      icon: <IconTile Icon={FolderOpen} />,
       title: `${h.manufacturer.name} (${h.manufacturer.code}) · ${h.year}`,
       lines: [<Text key="n" style={s.meta}>{h.orders ? plural(h.orders, 'pedido', 'pedidos') : 'Sin pedidos todavía'}</Text>],
       onPress: () => openFolder(h.year, h.manufacturer),
@@ -312,7 +308,7 @@ export default function SearchScreen() {
     return entityRow({
       key: h.key,
       first: i === 0,
-      icon: <TintChip Icon={Building2} tint={TINT.clients} size={34} />,
+      icon: <IconTile Icon={Building2} />,
       title: <Marked value={h.name} ranges={markRanges(h.name, q)} mark={mark} />,
       lines: [
         <Text key="n" style={s.meta} numberOfLines={1}>{`${plural(h.orders, 'pedido', 'pedidos')} · último ${ddmmyyyy(h.last)}`}</Text>,
@@ -330,10 +326,10 @@ export default function SearchScreen() {
     entityRow({
       key: h.key,
       first: i === 0,
-      icon: <TintChip Icon={Package} tint={TINT.products} size={34} />,
+      icon: <IconTile Icon={Package} />,
       title: <Marked value={h.name} ranges={markRanges(h.name, q)} mark={mark} />,
       lines: [
-        <Text key="n" style={s.meta} numberOfLines={1}>
+        <Text key="n" style={s.meta} numberOfLines={2}>
           {`${plural(h.orders, 'pedido', 'pedidos')} · ${h.units} ${h.units === 1 ? 'ud.' : 'uds.'}`}
           {h.suppliers.length ? ` · ${h.suppliers.join(', ')}` : ''}
         </Text>,
@@ -345,16 +341,17 @@ export default function SearchScreen() {
     });
 
   // ---- grupos
-  const group = (key: Exclude<Kind, 'all'>, title: string, Icon: typeof Search, rows: React.ReactNode[], count: number, limit: number) => {
+  const group = (key: Exclude<Kind, 'all'>, title: string, rows: React.ReactNode[], count: number, limit: number) => {
     if (!count) return null;
     const max = shownKind === 'all' ? limit + (more[key] ?? 0) : 60 + (more[key] ?? 0);
     const step = shownKind === 'all' ? Math.max(limit, 10) : 60;
     return (
-      <View key={key} style={card} testID={`search-group-${key}`}>
+      <View key={key} style={[...card, s.groupCard]} testID={`search-group-${key}`}>
         <View style={s.groupHead}>
-          <TintChip Icon={Icon} tint={TINT[key]} size={26} />
-          <Text style={s.groupTitle} accessibilityRole="header">{title}</Text>
-          <Text style={s.groupCount}>{count}</Text>
+          <Text style={s.groupTitle} accessibilityRole="header">
+            {title}
+            <Text style={s.groupCount}>{`\u2002${count}`}</Text>
+          </Text>
         </View>
         {rows.slice(0, max)}
         {count > max && (
@@ -367,12 +364,12 @@ export default function SearchScreen() {
   };
 
   const groups: Record<Exclude<Kind, 'all'>, React.ReactNode> = {
-    orders: group('orders', 'Pedidos', FolderOpen, res.orders.map(orderRow), res.orders.length, twoCols ? 15 : 10),
-    references: group('references', 'Referencias de pedido', Tags, res.references.map(referenceRow), res.references.length, 4),
-    suppliers: group('suppliers', 'Fabricantes', Factory, res.suppliers.map(supplierRow), res.suppliers.length, 4),
-    years: group('years', 'Años y carpetas', CalendarDays, [...res.folders.map(folderRow), ...res.years.map((h, i) => yearRow(h, res.folders.length + i))], res.years.length + res.folders.length, 6),
-    clients: group('clients', 'Clientes', Building2, res.clients.map(clientRow), res.clients.length, 4),
-    products: group('products', 'Productos', Package, res.products.map(productRow), res.products.length, 4),
+    orders: group('orders', 'Pedidos', res.orders.map(orderRow), res.orders.length, twoCols ? 15 : 10),
+    references: group('references', 'Referencias de pedido', res.references.map(referenceRow), res.references.length, 4),
+    suppliers: group('suppliers', 'Fabricantes', res.suppliers.map(supplierRow), res.suppliers.length, 4),
+    years: group('years', 'Años y carpetas', [...res.folders.map(folderRow), ...res.years.map((h, i) => yearRow(h, res.folders.length + i))], res.years.length + res.folders.length, 6),
+    clients: group('clients', 'Clientes', res.clients.map(clientRow), res.clients.length, 4),
+    products: group('products', 'Productos', res.products.map(productRow), res.products.length, 4),
   };
 
   // ---- lo que más se parece: lleva directamente
@@ -432,8 +429,8 @@ export default function SearchScreen() {
           <Text style={[s.topSub, { color: colors.textSecondary }]} numberOfLines={2}>{sub}</Text>
         </View>
         <View style={[s.topBtn, { backgroundColor: colors.primaryFill }]}>
-          {!narrow && <Text style={[s.topBtnText, { color: '#FFFFFF' }]}>{action}</Text>}
-          <ArrowRight size={18} color="#FFFFFF" />
+          {!narrow && <Text style={[s.topBtnText, { color: colors.onPrimary }]}>{action}</Text>}
+          <ArrowRight size={18} color={colors.onPrimary} />
         </View>
       </Pressable>
     );
@@ -442,7 +439,7 @@ export default function SearchScreen() {
   const body = () => {
     if (!q) {
       return (
-        <View style={card} testID="search-intro">
+        <View style={[...card, enter(0, 'rise')]} testID="search-intro">
           <Text style={s.cardTitle}>Busca en todo a la vez</Text>
           {[
             'Pedidos: referencia, referencia propia, su nº de pedido, factura, proforma, importe o fecha.',
@@ -498,7 +495,7 @@ export default function SearchScreen() {
               <Pressable
                 key={k.key}
                 onPress={() => setKind(k.key)}
-                style={[s.kind, { backgroundColor: on ? colors.text : colors.fill }, pointer]}
+                style={[s.kind, on ? { backgroundColor: colors.text, borderColor: colors.text } : { backgroundColor: colors.surface, borderColor: colors.divider }, pointer]}
                 accessibilityRole="button"
                 aria-selected={on}
                 testID={`search-kind-${k.key}`}
@@ -583,47 +580,50 @@ function makeStyles(c: ThemeColors) {
     searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, height: 56, borderRadius: 20, marginBottom: 16 },
     input: { flex: 1, minWidth: 0, fontSize: 18, height: 54, letterSpacing: -0.2, ...webInputReset },
     clear: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
-    card: { borderRadius: 22, paddingVertical: 14, paddingHorizontal: 16, marginBottom: 16 },
-    cardTitle: { fontSize: 18, fontWeight: '800', color: c.text, letterSpacing: -0.3, marginBottom: 6 },
-    body: { fontSize: 14, lineHeight: 21, color: c.text, flex: 1 },
-    bullet: { flexDirection: 'row', gap: 8, marginTop: 4 },
-    bulletDot: { fontSize: 14, lineHeight: 21, color: c.textSecondary },
+    card: { borderRadius: 22, padding: 18, marginBottom: 16 },
+    // las filas ya traen su aire: abajo queda lo mismo que arriba
+    groupCard: { paddingBottom: 8 },
+    cardTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700', color: c.text, letterSpacing: -0.44, marginBottom: 6 },
+    body: { fontSize: 15, lineHeight: 21, color: c.text, flex: 1 },
+    bullet: { flexDirection: 'row', gap: 8, marginTop: 6 },
+    bulletDot: { fontSize: 15, lineHeight: 21, color: c.textSecondary },
     examples: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-    example: { paddingHorizontal: 12, minHeight: 34, borderRadius: 999, justifyContent: 'center', maxWidth: '100%' },
-    exampleText: { fontSize: 14, fontWeight: '600' },
+    example: { paddingHorizontal: 14, minHeight: 40, borderRadius: 999, justifyContent: 'center', maxWidth: '100%' },
+    exampleText: { fontSize: 14, fontWeight: '500', letterSpacing: -0.15 },
+    // filtros por tipo: las mismas píldoras de 44 px que los filtros de Pedidos
     kinds: { flexDirection: 'row', gap: 8, paddingRight: 8 },
-    kind: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 36, borderRadius: 999 },
-    kindText: { fontSize: 14, fontWeight: '600' },
+    kind: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 15, height: 44, borderRadius: 999, borderWidth: 1 },
+    kindText: { fontSize: 14, fontWeight: '500', letterSpacing: -0.15 },
     kindCount: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
-    top: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 26, paddingVertical: 18, paddingHorizontal: 20, marginBottom: 16 },
-    topLabel: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
-    topTitle: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
-    topSub: { fontSize: 14, fontWeight: '600', marginTop: 2 },
-    topBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, height: 44, minWidth: 44, justifyContent: 'center', borderRadius: 999 },
-    topBtnText: { fontSize: 14, fontWeight: '700' },
+    top: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, paddingVertical: 18, paddingHorizontal: 18, marginBottom: 16 },
+    topLabel: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
+    topTitle: { fontSize: 26, lineHeight: 32, fontWeight: '700', letterSpacing: -0.6, marginTop: 2 },
+    topSub: { fontSize: 15, lineHeight: 20, marginTop: 2 },
+    topBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 44, minWidth: 44, justifyContent: 'center', borderRadius: 999 },
+    topBtnText: { fontSize: 15, fontWeight: '600', letterSpacing: -0.2 },
     cols: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
     colMain: { flex: 1.5, minWidth: 0 },
     colSide: { flex: 1, minWidth: 0 },
-    groupHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 8 },
-    groupTitle: { fontSize: 17, fontWeight: '800', color: c.text, letterSpacing: -0.3, flex: 1 },
-    groupCount: { fontSize: 14, fontWeight: '700', color: c.textSecondary, fontVariant: ['tabular-nums'] },
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 12 },
+    // título de cada grupo, como el de los bloques de la ficha: nombre y cuántos hay en gris
+    groupHead: { paddingBottom: 6 },
+    groupTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700', color: c.text, letterSpacing: -0.44 },
+    groupCount: { fontSize: 17, fontWeight: '600', color: c.textSecondary, letterSpacing: 0, fontVariant: ['tabular-nums'] },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 12 },
     rowSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider, borderRadius: 0 },
     rowBody: { flex: 1, minWidth: 0, gap: 3 },
     rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    ref: { fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'], flexShrink: 0 },
-    title: { fontSize: 15, fontWeight: '700', color: c.text },
-    titleMain: { flex: 1, minWidth: 0, fontSize: 16.5, lineHeight: 21, fontWeight: '800', letterSpacing: -0.2 },
-    titleSoft: { fontWeight: '500', color: c.textSecondary },
-    contact: { fontSize: 14, fontWeight: '500', color: c.textSecondary },
-    meta: { fontSize: 13, color: c.textSecondary },
-    amount: { fontSize: 14, fontWeight: '800', color: c.text, fontVariant: ['tabular-nums'] },
+    rowTopWrap: { flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 4, marginVertical: 1 },
+    ref: { fontSize: 15, lineHeight: 20, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 0 },
+    title: { fontSize: 16, lineHeight: 21, fontWeight: '600', color: c.text, letterSpacing: -0.25 },
+    titleMain: { flex: 1, minWidth: 0, fontSize: 17, lineHeight: 22, letterSpacing: -0.35 },
+    titleSoft: { fontWeight: '400', color: c.textSecondary },
+    contact: { fontSize: 14, lineHeight: 19, color: c.textSecondary },
+    meta: { fontSize: 13, lineHeight: 18, color: c.textSecondary },
+    amount: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: c.text, letterSpacing: -0.2, fontVariant: ['tabular-nums'] },
     snippet: { fontSize: 13, lineHeight: 18, color: c.text },
-    snippetLabel: { color: c.textSecondary, fontWeight: '600' },
-    action: { fontSize: 13, fontWeight: '600', color: c.textSecondary },
-    code: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-    codeText: { fontSize: 11, fontWeight: '800' },
-    moreBtn: { alignSelf: 'flex-start', marginTop: 6, paddingVertical: 8, paddingHorizontal: 4 },
-    moreText: { fontSize: 14, fontWeight: '700', color: c.primary },
+    snippetLabel: { color: c.textSecondary },
+    action: { fontSize: 13, color: c.textSecondary },
+    moreBtn: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 2 },
+    moreText: { fontSize: 15, fontWeight: '500', letterSpacing: -0.2, color: c.primary },
   });
 }

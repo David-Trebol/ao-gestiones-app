@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { Copy } from '@/components/icons';
+import { CodeTile } from '@/components/Tiles';
 import { useTheme } from '@/contexts/ThemeContext';
 import { cardShadow } from '@/constants/theme';
 import { enter, fx } from '@/constants/motion';
@@ -66,11 +67,7 @@ export default function FolderTile({ kind, title, code, orders, extraLabel, extr
           </Text>
         ) : (
           <View style={[styles.mfHead, onDuplicate && { paddingRight: 44 }]}>
-            <View style={[styles.codeTile, { backgroundColor: colors.fill }]}>
-              <Text style={[styles.codeText, { color: colors.text }]} numberOfLines={1}>
-                {(code || title).slice(0, 4)}
-              </Text>
-            </View>
+            <CodeTile code={code || title} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[styles.mfName, { color: colors.text }]} numberOfLines={2} accessibilityRole="header">
                 {title}
@@ -145,8 +142,6 @@ const styles = StyleSheet.create({
   card: { flex: 1, borderRadius: 22, padding: 20, gap: 12 },
   year: { fontSize: 40, lineHeight: 44, fontWeight: '700', letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
   mfHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0 },
-  codeTile: { minWidth: 52, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  codeText: { fontSize: 15, fontWeight: '700', letterSpacing: 0.3 },
   mfName: { fontSize: 18, lineHeight: 22, fontWeight: '600', letterSpacing: -0.35 },
   dup: { position: 'absolute', right: 12, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden', flexDirection: 'row', gap: 3 },

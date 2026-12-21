@@ -56,15 +56,6 @@ export function AppIcon({ size = 34 }: { size?: number }) {
   );
 }
 
-/** Icono en un cuadrado de color (como los de Ajustes de iOS y la barra lateral de macOS) */
-export function TintChip({ Icon, tint, size = 28 }: { Icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>; tint: string; size?: number }) {
-  return (
-    <View style={[styles.chip, { width: size, height: size, borderRadius: size * 0.27, backgroundColor: tint }]}>
-      <Icon size={size * 0.58} color="#FFFFFF" strokeWidth={2.2} />
-    </View>
-  );
-}
-
 /**
  * Navegación principal (rediseño del 18/12/2026):
  * - ordenador (≥ 1200 px): barra lateral como una tarjeta, con logo, «Nuevo pedido», pestañas y el usuario
@@ -322,7 +313,6 @@ export default function AppNav({ state, navigation }: BottomTabBarProps) {
 }
 
 const styles = StyleSheet.create({
-  chip: { alignItems: 'center', justifyContent: 'center' },
   bottomWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center', paddingHorizontal: 12 },
   bottom: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6, borderRadius: 33, width: '100%', maxWidth: 440 },
   bottomPill: { position: 'absolute', left: 6, top: 6, bottom: 6, borderRadius: 27 },

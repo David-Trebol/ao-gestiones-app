@@ -106,7 +106,7 @@ export default function SelectSheet<T extends string>({ visible, title, options,
                   aria-selected={isSel}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.optionLabel, { color: o.destructive ? colors.error : colors.text }, isSel && { fontWeight: '800' }]}>{o.label}</Text>
+                    <Text style={[styles.optionLabel, { color: o.destructive ? colors.error : colors.text }, isSel && { fontWeight: '700' }]}>{o.label}</Text>
                     {!!o.hint && <Text style={[styles.hint, { color: colors.textSecondary }]}>{o.hint}</Text>}
                   </View>
                   {isSel && (
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   shadow: Platform.OS === 'web' ? ({ boxShadow: '0 30px 80px rgba(0,0,0,0.28), 0 8px 24px rgba(0,0,0,0.12)' } as object) : {},
   grabber: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 20, paddingRight: 12, paddingBottom: 10 },
-  title: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '800', letterSpacing: -0.4 },
+  title: { flex: 1, minWidth: 0, fontSize: 19, fontWeight: '700', letterSpacing: -0.4 },
   x: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   list: { paddingHorizontal: 10, gap: 3 },
   check: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, minWidth: 0, height: 40, fontSize: 17, letterSpacing: -0.2, ...webInputReset },
   noResults: { paddingHorizontal: 20, paddingVertical: 16 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, borderWidth: 1, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'background-color, transform, border-color', transitionDuration: '160ms' } as object) : {}) },
-  optionLabel: { fontSize: 16, fontWeight: '600', letterSpacing: -0.2 },
+  optionLabel: { fontSize: 16, fontWeight: '500', letterSpacing: -0.2 },
   hint: { fontSize: 13, marginTop: 2 },
   cancel: { margin: 12, marginTop: 8, minHeight: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   cancelText: { fontSize: 16, fontWeight: '600' },

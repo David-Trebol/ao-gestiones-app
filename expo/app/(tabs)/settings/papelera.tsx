@@ -3,9 +3,9 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { useAbrirDesde } from '@/components/home/Ruta';
 import { RotateCcw, Trash2 } from '@/components/icons';
 import { usePageLayout } from '@/components/Page';
-import { TintChip } from '@/components/AppNav';
-import { SystemTint } from '@/constants/colors';
-import { canvas, cardShadow } from '@/constants/theme';
+import EmptyState from '@/components/EmptyState';
+import { canvas, panel } from '@/constants/theme';
+import { enter } from '@/constants/motion';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { useDeletedOrders, type DeletedOrder } from '@/hooks/useDeletedOrders';
@@ -64,7 +64,7 @@ export default function TrashScreen() {
           <ActivityIndicator color={colors.primary} />
         </View>
       ) : isError ? (
-        <View style={[styles.card, { backgroundColor: colors.surface }, cardShadow(isDark)]}>
+        <View style={[styles.card, panel(colors, isDark)]}>
           <Text style={[styles.title, { color: colors.text }]}>No se pudo abrir la papelera</Text>
           <Text style={[styles.detail, { color: colors.textSecondary }]}>{(error as Error)?.message}</Text>
           <Pressable onPress={() => void refetch()} style={[styles.btn, { backgroundColor: colors.primarySoft, alignSelf: 'flex-start', marginTop: 12 }]} accessibilityRole="button">
@@ -72,24 +72,27 @@ export default function TrashScreen() {
           </Pressable>
         </View>
       ) : items.length === 0 ? (
-        <View style={[styles.card, styles.empty, { backgroundColor: colors.surface }, cardShadow(isDark)]} testID="trash-empty">
-          <TintChip Icon={Trash2} tint={SystemTint.gray} size={36} />
-          <Text style={[styles.title, { color: colors.text, textAlign: 'center' }]}>La papelera está vacía</Text>
-          <Text style={[styles.detail, { color: colors.textSecondary, textAlign: 'center' }]}>Cuando se elimine un pedido, aparecerá aquí para poder recuperarlo.</Text>
+        <View style={[styles.empty, panel(colors, isDark), enter(0, 'rise')]} testID="trash-empty">
+          <EmptyState
+            icon={<Trash2 size={32} color={colors.textTertiary} strokeWidth={1.6} />}
+            title="La papelera está vacía"
+            description="Cuando se elimine un pedido, aparecerá aquí para poder recuperarlo."
+          />
         </View>
       ) : (
-        <View style={[styles.list, { backgroundColor: colors.surface }, cardShadow(isDark)]}>
+        <View style={[styles.list, panel(colors, isDark), enter(0, 'rise')]}>
           {items.map((d, i) => {
             const o = d.order;
             const working = busy === o.id;
             return (
               <View key={d.historyId} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider }]} testID={`trash-row-${o.id}`}>
                 <View style={styles.rowText}>
+                  {/* como en la lista de pedidos: el cliente primero y la referencia debajo */}
+                  <Text style={[styles.company, { color: colors.text }]} numberOfLines={2}>{o.customer?.nombre_empresa?.trim() || 'Sin empresa'}</Text>
                   <View style={styles.rowTop}>
                     <Text style={[styles.ref, { color: colors.text }]} numberOfLines={1}>{orderRefLabel(o)}</Text>
                     <Text style={[styles.amount, { color: colors.text }]}>{formatCurrency(o.total_with_vat)}</Text>
                   </View>
-                  <Text style={[styles.company, { color: colors.text }]} numberOfLines={1}>{o.customer?.nombre_empresa?.trim() || 'Sin empresa'}</Text>
                   <Text style={[styles.detail, { color: colors.textSecondary }]}>
                     Eliminado el {historyDate(d.deletedAt)}{d.deletedBy ? ` por ${d.deletedBy}` : ''}
                   </Text>
@@ -120,20 +123,20 @@ export default function TrashScreen() {
 }
 
 const styles = StyleSheet.create({
-  intro: { fontSize: 14, lineHeight: 20, marginBottom: 16, maxWidth: 720 },
+  intro: { fontSize: 15, lineHeight: 21, marginBottom: 16, maxWidth: 720 },
   center: { paddingVertical: 48, alignItems: 'center' },
-  card: { borderRadius: 14, padding: 18, gap: 6 },
-  empty: { alignItems: 'center', paddingVertical: 32 },
-  list: { borderRadius: 14, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, flexWrap: 'wrap' },
+  card: { borderRadius: 22, padding: 18, gap: 6 },
+  empty: { borderRadius: 22 },
+  list: { borderRadius: 22, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', columnGap: 16, rowGap: 12, paddingHorizontal: 18, paddingVertical: 14, flexWrap: 'wrap' },
   rowText: { flex: 1, minWidth: 200, gap: 2 },
   rowTop: { flexDirection: 'row', alignItems: 'baseline', gap: 10, justifyContent: 'space-between' },
-  ref: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2, flexShrink: 1 },
-  amount: { fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  company: { fontSize: 14 },
-  title: { fontSize: 17, fontWeight: '700' },
+  company: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.35 },
+  ref: { fontSize: 15, lineHeight: 20, fontWeight: '600', fontVariant: ['tabular-nums'], flexShrink: 1 },
+  amount: { fontSize: 15, lineHeight: 20, fontWeight: '700', letterSpacing: -0.2, fontVariant: ['tabular-nums'] },
+  title: { fontSize: 17, lineHeight: 22, fontWeight: '700', letterSpacing: -0.3 },
   detail: { fontSize: 13, lineHeight: 18 },
   footer: { fontSize: 13, lineHeight: 18, marginTop: 8, paddingHorizontal: 4 },
-  btn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, justifyContent: 'center' },
+  btn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 16, borderRadius: 999, justifyContent: 'center' },
   btnText: { fontSize: 15, fontWeight: '600' },
 });

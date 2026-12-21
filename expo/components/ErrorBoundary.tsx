@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontWeight: '800' as const,
+    fontWeight: '700' as const,
     color: Colors.text,
     marginBottom: 8,
     textAlign: 'center' as const,

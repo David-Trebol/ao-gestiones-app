@@ -52,7 +52,7 @@ const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   icon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   texts: { flex: 1, minWidth: 0 },
-  label: { fontSize: 16, fontWeight: '800', letterSpacing: -0.2 },
+  label: { fontSize: 16, fontWeight: '700', letterSpacing: -0.2 },
   count: { fontSize: 13, fontWeight: '600', marginTop: 1 },
   hint: { fontSize: 12.5, lineHeight: 17 },
   btn: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, borderWidth: 1 },

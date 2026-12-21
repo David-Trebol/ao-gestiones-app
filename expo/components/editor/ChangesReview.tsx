@@ -88,7 +88,7 @@ function makeStyles(c: ThemeColors) {
     title: { fontSize: 20, fontWeight: '700', color: c.text, letterSpacing: -0.3 },
     sub: { fontSize: 13.5, color: c.textSecondary, lineHeight: 18, marginTop: 2 },
     close: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-    section: { fontSize: 13, fontWeight: '800', color: c.textSecondary, textTransform: 'uppercase', letterSpacing: 0.4 },
+    section: { fontSize: 13, fontWeight: '700', color: c.textSecondary, textTransform: 'uppercase', letterSpacing: 0.4 },
     line: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, gap: 3 },
     label: { fontSize: 13, fontWeight: '700', color: c.text },
     values: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },

@@ -35,6 +35,8 @@ export default function WebGlobalStyles() {
       input::placeholder, textarea::placeholder { color: ${colors.textTertiary}; opacity: 1; }
       input:focus, textarea:focus { outline: none; }
       input:focus-visible, textarea:focus-visible { outline: none; }
+      /* Campo activo en las ventanas: borde azul, como en la entrada y en el editor (si avisa de un error, sigue en rojo) */
+      [aria-modal="true"] input:focus:not([aria-invalid="true"]), [aria-modal="true"] textarea:focus:not([aria-invalid="true"]) { border-color: ${colors.primary} !important; }
       [role="button"]:focus-visible, [role="link"]:focus-visible, button:focus-visible, [tabindex]:not(input):not(textarea):focus-visible {
         outline: 2px solid ${colors.primary}; outline-offset: 2px; border-radius: 10px;
       }

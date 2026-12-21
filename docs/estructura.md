@@ -22,11 +22,12 @@ expo/
                            papelera.tsx = Papelera de pedidos (recuperar borrados)
   components/              StatusBadge, SelectSheet, DocumentReview, DateField, WebAlertHost (Alert en web), Toast (aviso breve con botón, p. ej. «Deshacer»; `showToast({…})` desde cualquier sitio), home/OrdersDashboard…
                            home/Ruta.tsx = navegación de Pedidos como un explorador (botón «‹ adónde vuelve», ruta «Pedidos › 2026 › ESP», barra fija); home/Carpetas.tsx = página y cuadrícula de las carpetas; utils/ruta.ts = direcciones y tramos; hooks/usePedidosVista = Lista o Carpetas, recordado
+                           Tiles.tsx = piezas comunes: IconTile (icono sobre gris), CodeTile (código de la referencia) y StatTile (cifra con icono y etiqueta); Segmented.tsx = selector de opciones (Gráficos y tema de Ajustes)
                            icons.ts = los iconos de la app, uno a uno (importar de 'lucide-react-native' mete sus ~1.500 iconos en la descarga); un icono nuevo se añade ahí
     editor/                piezas del editor del pedido: ItemTrackingEditor (estado, fabricante y registro de cada producto),
                            OrderFiles (archivos del pedido, visor a pantalla completa y panel al lado; FilesGrid = solo ver), ChangesReview (resumen antes de guardar),
                            EditLockScreen (pantalla de espera si otra persona está editando el pedido)
-    charts/                Charts.tsx: columnas por periodo, barras ordenadas, tabla y selector segmentado (vistas normales, sin librería)
+    charts/                Charts.tsx: columnas por periodo, barras ordenadas y tabla (vistas normales, sin librería)
     order/                 HistoryList (historial de cambios de la ficha, con «Restaurar»)
   hooks/                   useOrderHistory (lee order_history y calcula qué cambió en cada versión), useOrderEditLock (bloqueo de edición), useOrderActions (duplicar y eliminar un pedido, con «Deshacer»; lo usa el editor),
                            useDeletedOrders (papelera), useJumpTarget (llegar desde el Buscador: resaltar y enseñar un elemento)

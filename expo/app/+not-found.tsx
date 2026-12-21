@@ -2,6 +2,7 @@ import { Stack, useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { SearchX } from '@/components/icons';
 import Button from '@/components/Button';
+import { IconTile } from '@/components/Tiles';
 import { useTheme } from '@/contexts/ThemeContext';
 import { canvas, panel } from '@/constants/theme';
 
@@ -13,9 +14,7 @@ export default function NotFoundScreen() {
     <View style={[styles.root, { backgroundColor: canvas(colors) }]} testID="not-found">
       <Stack.Screen options={{ title: 'Página no encontrada', headerShown: false }} />
       <View style={[panel(colors, isDark), styles.card]}>
-        <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
-          <SearchX size={28} color={colors.primary} strokeWidth={2} />
-        </View>
+        <IconTile Icon={SearchX} size={60} />
         <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
           Esta página no existe
         </Text>
@@ -34,8 +33,7 @@ export default function NotFoundScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { width: '100%', maxWidth: 440, borderRadius: 22, padding: 28, alignItems: 'center', gap: 12 },
-  icon: { width: 56, height: 56, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  title: { fontSize: 22, fontWeight: '800', textAlign: 'center', letterSpacing: -0.3 },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: '700', textAlign: 'center', letterSpacing: -0.45, marginTop: 4 },
   text: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 8 },
 });

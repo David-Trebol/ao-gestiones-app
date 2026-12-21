@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { canvas, panel, webInputReset } from '@/constants/theme';
 import Button from '@/components/Button';
+import { IconTile } from '@/components/Tiles';
 
 /** Pantalla que aparece al abrir el enlace del email «crear/restablecer contraseña» (con los colores de la app) */
 export default function ResetPasswordScreen() {
@@ -30,9 +31,7 @@ export default function ResetPasswordScreen() {
   return (
     <View style={[styles.container, { backgroundColor: canvas(colors) }]}>
       <View style={[panel(colors, isDark), styles.card]}>
-        <View style={[styles.iconWrap, { backgroundColor: colors.primarySoft }]}>
-          <KeyRound size={22} color={colors.primary} />
-        </View>
+        <IconTile Icon={KeyRound} size={48} />
         <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Crea tu nueva contraseña</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Mínimo 8 caracteres. La usarás para entrar en AO Gestiones.</Text>
         {error !== '' && (
@@ -84,8 +83,7 @@ export default function ResetPasswordScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: { width: '100%', maxWidth: 420, borderRadius: 22, padding: 24 },
-  iconWrap: { width: 46, height: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
-  title: { fontSize: 21, fontWeight: '800', letterSpacing: -0.3 },
+  title: { fontSize: 21, lineHeight: 26, fontWeight: '700', letterSpacing: -0.4, marginTop: 14 },
   subtitle: { fontSize: 14, lineHeight: 20, marginTop: 6, marginBottom: 16 },
   error: { borderRadius: 10, padding: 10, marginBottom: 12, fontSize: 14, fontWeight: '600' },
   label: { fontSize: 13, fontWeight: '600', marginBottom: 6, marginTop: 6 },

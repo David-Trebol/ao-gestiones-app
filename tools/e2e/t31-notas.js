@@ -22,7 +22,7 @@ const one = s => String(s).replace(/\s+/g, ' ').trim();
     await p.goto(base() + '/order-detail?orderId=o1', { waitUntil: 'networkidle' }); await wait(2600);
     check(`[${tag}] la ficha tiene «Notas», vacías y con su explicación`, (await n('[data-testid="notes-card"]')) === 1 && /Sin notas/.test(await p.getByTestId('notes-empty').innerText().catch(() => '')));
     const ys = await p.evaluate(() => ['edit-block-documentos', 'notes-card', 'files-card', 'history-card'].map(id => { const e = document.querySelector(`[data-testid="${id}"]`); return e ? e.getBoundingClientRect().top : -1; }));
-    check(`[${tag}] orden: pedido y documentos → notas → archivos → historial`, ys.every(y => y >= 0) && ys[0] < ys[1] && ys[1] < ys[2] && ys[2] < ys[3], ys.map(Math.round).join(' < '));
+    check(`[${tag}] orden: pedido y documentos → notas → archivos (al lado en el ordenador) → historial`, ys.every(y => y >= 0) && ys[0] < ys[1] && (tag === 'ordenador' ? ys[1] <= ys[2] : ys[1] < ys[2]) && ys[2] < ys[3], ys.map(Math.round).join(' < '));
     check(`[${tag}] el historial empieza plegado`, (await p.getByTestId('history-card-toggle').getAttribute('aria-expanded')) === 'false' && (await n('[data-testid="history-entry-0"]')) === 0);
 
     // 2. «Editar» de Notas abre el editor en su apartado; se escriben y se guardan

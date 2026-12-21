@@ -34,8 +34,6 @@ export const SUPPLIER_EVENT_TINT: Record<SupplierEventType, string> = {
 };
 /** Trámite pendiente (el siguiente que toca hacer) */
 export const SUPPLIER_PENDING_TINT = '#E0A800';
-/** Color de la sección «Fabricantes» */
-export const SUPPLIER_TINT = '#0F8B8D';
 
 export const SUPPLIER_EVENT_ICON = {
   ordered: ShoppingCart,

@@ -33,12 +33,14 @@ import {
 } from '@/components/icons';
 import { useRouter } from 'expo-router';
 import { CompactTitleBar, PageHeader, useCollapsingTitle, usePageLayout } from '@/components/Page';
-import { canvas, cardShadow, webInputReset } from '@/constants/theme';
+import Button from '@/components/Button';
+import Segmented from '@/components/Segmented';
+import { IconTile } from '@/components/Tiles';
+import { canvas, panel, webInputReset } from '@/constants/theme';
+import { enter } from '@/constants/motion';
 import { exportOrdersToExcel } from '@/utils/exportExcel';
 import { downloadBackup } from '@/utils/backup';
 import { useDeletedOrders } from '@/hooks/useDeletedOrders';
-import { TintChip } from '@/components/AppNav';
-import { SystemTint } from '@/constants/colors';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { useAuth, AppUser } from '@/contexts/AuthContext';
@@ -85,6 +87,7 @@ export default function SettingsScreen() {
   const liveIds = React.useMemo(() => new Set(orders.map(o => o.id)), [orders]);
   const trash = useDeletedOrders(liveIds);
   const deleteReady = deleteConfirm.trim() === DELETE_WORD;
+  const deleteWrong = !!deleteConfirm && !DELETE_WORD.startsWith(deleteConfirm.trim());
 
   /** Copia de seguridad completa (JSON con todas las tablas y el historial): solo administradores */
   const handleBackup = useCallback(async () => {
@@ -278,10 +281,10 @@ export default function SettingsScreen() {
 
 
   const chevron = <ChevronRight size={18} color={colors.textTertiary} />;
-  const row = (opts: { icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>; tint: string; title: string; detail?: string; value?: string; onPress?: () => void; destructive?: boolean; testID?: string; first?: boolean; disabled?: boolean; trailing?: React.ReactNode }) => {
+  const row = (opts: { icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>; title: string; detail?: string; value?: string; onPress?: () => void; destructive?: boolean; testID?: string; first?: boolean; disabled?: boolean; trailing?: React.ReactNode }) => {
     const body = (
       <>
-        <TintChip Icon={opts.icon} tint={opts.tint} size={30} />
+        <IconTile Icon={opts.icon} danger={opts.destructive} />
         <View style={styles.rowText}>
           <Text style={[styles.rowTitle, { color: opts.destructive ? colors.error : colors.text }]}>{opts.title}</Text>
           {!!opts.detail && <Text style={[styles.rowDetail, { color: colors.textSecondary }]}>{opts.detail}</Text>}
@@ -306,94 +309,80 @@ export default function SettingsScreen() {
       <View style={style} testID={opts.testID}>{body}</View>
     );
   };
-  const group = (title: string | null, children: React.ReactNode, footer?: string) => (
-    <View style={styles.group}>
-      {!!title && <Text style={[styles.groupTitle, { color: colors.text }]} accessibilityRole="header">{title}</Text>}
-      <View style={[styles.groupCard, { backgroundColor: colors.surface }, cardShadow(isDark)]}>{children}</View>
+  /** Interruptor azul con el botón blanco; en la web hay que decirlo aparte, o sale verde azulado */
+  const switchColors = (on: boolean) => ({
+    trackColor: { false: colors.border, true: colors.primaryFill },
+    thumbColor: on || !isDark ? '#FFFFFF' : colors.textTertiary,
+    ...(Platform.OS === 'web' ? ({ activeThumbColor: '#FFFFFF' } as object) : {}),
+  });
+
+  /** Bloque de Ajustes: tarjeta con el título dentro, como los de la ficha y el editor */
+  let groupN = 0;
+  const group = (title: string, children: React.ReactNode, footer?: string) => (
+    <View style={[styles.groupCard, panel(colors, isDark), enter(++groupN, 'rise', { base: 60, step: 60 })]}>
+      <Text style={[styles.groupTitle, { color: colors.text }]} accessibilityRole="header">{title}</Text>
+      {children}
       {!!footer && <Text style={[styles.groupFooter, { color: colors.textSecondary }]}>{footer}</Text>}
     </View>
   );
 
-  const stat = (label: string, value: string, Icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>, tint: string, big?: boolean) => (
-    <View style={[styles.statTile, big && styles.statTileBig, { backgroundColor: colors.surface }, cardShadow(isDark)]}>
-      <View style={[styles.statStripe, { backgroundColor: tint }]} />
-      <View style={[styles.statTop, !twoCols && !big && styles.statTopStacked]}>
-        <View style={[styles.statIcon, { backgroundColor: tint }]}>
-          <Icon size={17} color="#FFFFFF" strokeWidth={2.3} />
-        </View>
-        {/* Etiqueta y luego la cifra, en textos separados */}
-        <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{label}</Text>
+  /** Cifra del resumen: icono gris junto a la etiqueta y el número debajo, como las cifras de la ficha */
+  const stat = (label: string, value: string, Icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>, big?: boolean) => (
+    <View style={[styles.stat, width < 480 && styles.statNarrow, big && [styles.statBig, { borderTopColor: colors.divider }]]}>
+      <View style={styles.statTop}>
+        <Icon size={15} color={colors.textSecondary} strokeWidth={2.2} />
+        <Text style={[styles.statLabel, { color: colors.textSecondary }]} numberOfLines={1}>{label}</Text>
       </View>
       <Text style={[styles.statValue, big && styles.statValueBig, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
     </View>
   );
 
   const profileCard = (
-    <View style={[styles.profileCard, { backgroundColor: colors.nav }, !twoCols && styles.profileCardStacked]}>
+    <View style={[styles.profileCard, panel(colors, isDark), width < 560 && styles.profileCardStacked, enter(0, 'rise')]}>
       <View style={styles.profileLeft}>
-        <View style={[styles.profileAvatarBrand, { backgroundColor: colors.primaryFill }]}>
-          <Text style={[styles.profileInitialBrand, { color: colors.onPrimary }]}>{(currentUser?.displayName || currentUser?.email || '?').slice(0, 1).toUpperCase()}</Text>
+        <View style={[styles.profileAvatar, { backgroundColor: colors.fill }]}>
+          <Text style={[styles.profileInitial, { color: colors.text }]}>{(currentUser?.displayName || currentUser?.email || '?').slice(0, 1).toUpperCase()}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.profileNameBrand, { color: colors.navText }]} numberOfLines={1}>{currentUser?.displayName}</Text>
-          {!!currentUser?.email && <Text style={[styles.profileMeta, { color: colors.navMuted }]} numberOfLines={1}>{currentUser.email}</Text>}
-          <View style={[styles.rolePill, { backgroundColor: colors.navActiveBg }]}>
-            {isAdmin ? <Shield size={13} color={colors.navActiveText} /> : <User size={13} color={colors.navActiveText} />}
-            <Text style={[styles.rolePillText, { color: colors.navActiveText }]}>{isAdmin ? 'Administrador' : 'Usuario'}</Text>
+          <Text style={[styles.profileName, { color: colors.text }]} numberOfLines={1}>{currentUser?.displayName}</Text>
+          {!!currentUser?.email && <Text style={[styles.profileMeta, { color: colors.textSecondary }]} numberOfLines={1}>{currentUser.email}</Text>}
+          <View style={[styles.rolePill, { backgroundColor: colors.fill }]}>
+            {isAdmin ? <Shield size={13} color={colors.textSecondary} /> : <User size={13} color={colors.textSecondary} />}
+            <Text style={[styles.rolePillText, { color: colors.text }]}>{isAdmin ? 'Administrador' : 'Usuario'}</Text>
           </View>
         </View>
       </View>
-      <Pressable
-        onPress={handleLogout}
-        style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.logoutBrand, !twoCols && { alignSelf: 'stretch' }, { backgroundColor: hovered || pressed ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.10)' }]}
-        accessibilityRole="button"
-        testID="logout-btn"
-      >
-        <LogOut size={17} color={colors.navText} />
-        <Text style={[styles.logoutBrandText, { color: colors.navText }]}>Cerrar sesión</Text>
-      </Pressable>
+      <Button label="Cerrar sesión" icon={LogOut} onPress={handleLogout} testID="logout-btn" />
     </View>
   );
 
-  const resumen = (
-    <View style={styles.group}>
-      <Text style={[styles.groupTitle, { color: colors.text }]} accessibilityRole="header">Resumen</Text>
-      <View style={styles.statGrid}>
-        {stat('Pedidos', String(totalOrders), FileText, '#FF8718')}
-        {stat('Referencias', String(totalManufacturers), Building2, '#3F6E92')}
-        {stat('Años', String(totalYears), FolderOpen, '#5B6B73')}
-        {stat('Facturación total', formatCurrency(totalAmount), Euro, SystemTint.green, true)}
-      </View>
-      <Text style={[styles.groupFooter, { color: colors.textSecondary }]}>
-        {`Suma del total con IVA de los pedidos que no están cancelados${cancelledCount ? ` (no cuenta ${cancelledCount} cancelado${cancelledCount === 1 ? '' : 's'})` : ''}.`}
-      </Text>
-    </View>
+  const resumen = group(
+    'Resumen',
+    <View style={styles.statGrid}>
+      {stat('Pedidos', String(totalOrders), FileText)}
+      {stat('Referencias', String(totalManufacturers), Building2)}
+      {stat('Años', String(totalYears), FolderOpen)}
+      {stat('Facturación total', formatCurrency(totalAmount), Euro, true)}
+    </View>,
+    `Suma del total con IVA de los pedidos que no están cancelados${cancelledCount ? ` (no cuenta ${cancelledCount} cancelado${cancelledCount === 1 ? '' : 's'})` : ''}.`,
   );
 
   const apariencia = group(
     'Apariencia',
     <>
       <View style={styles.row}>
-        <TintChip Icon={isDark ? Moon : Sun} tint="#FF8718" size={30} />
+        <IconTile Icon={isDark ? Moon : Sun} />
         <Text style={[styles.rowTitle, styles.rowText, { color: colors.text }]}>Tema</Text>
-        <View style={[styles.segment, { backgroundColor: colors.fill }]} accessibilityRole="tablist">
-          {(['light', 'dark'] as const).map(m => (
-            <Pressable
-              key={m}
-              onPress={() => handleSetTheme(m)}
-              style={[styles.segBtn, themeMode === m && [styles.segOn, { backgroundColor: colors.primaryFill }]]}
-              accessibilityRole="tab"
-              aria-selected={themeMode === m}
-              testID={`theme-${m}`}
-            >
-              <Text style={[styles.segText, { color: themeMode === m ? colors.onPrimary : colors.text }]}>{m === 'light' ? 'Claro' : 'Oscuro'}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <Segmented
+          options={[{ key: 'light' as const, label: 'Claro' }, { key: 'dark' as const, label: 'Oscuro' }]}
+          value={themeMode === 'dark' ? 'dark' : 'light'}
+          onChange={handleSetTheme}
+          testID="theme"
+        />
       </View>
       {Platform.OS !== 'web' && biometricAvailable && row({
-        icon: Fingerprint, tint: SystemTint.green, title: 'Acceso con huella', detail: 'Desbloquea la app con tu huella digital',
-        trailing: <Switch value={biometricEnabled} onValueChange={handleToggleBiometric} trackColor={{ false: colors.border, true: SystemTint.green }} />,
+        icon: Fingerprint, title: 'Acceso con huella', detail: 'Desbloquea la app con tu huella digital',
+        trailing: <Switch value={biometricEnabled} onValueChange={handleToggleBiometric} accessibilityLabel="Acceso con huella" {...switchColors(biometricEnabled)} />,
       })}
     </>,
   );
@@ -411,12 +400,12 @@ export default function SettingsScreen() {
               accessibilityLabel={`Editar ${user.displayName}`}
               testID={`user-row-${user.id}`}
             >
-              <View style={[styles.userAvatarSmall, { backgroundColor: user.role === 'admin' ? colors.primaryFill : '#5B6B73' }]}>
-                <Text style={[styles.userInitial, { color: user.role === 'admin' ? colors.onPrimary : '#FFFFFF' }]}>{(user.displayName || user.email || '?').slice(0, 1).toUpperCase()}</Text>
+              <View style={[styles.userAvatar, { backgroundColor: colors.fill }]}>
+                <Text style={[styles.userInitial, { color: colors.text }]}>{(user.displayName || user.email || '?').slice(0, 1).toUpperCase()}</Text>
               </View>
               <View style={styles.rowText}>
-                <Text style={[styles.rowTitle, { color: colors.text, fontWeight: '600' }]} numberOfLines={1}>{user.displayName}</Text>
-                <Text style={[styles.rowDetail, { color: colors.textSecondary }]} numberOfLines={1}>
+                <Text style={[styles.rowTitle, { color: colors.text }]} numberOfLines={1}>{user.displayName}</Text>
+                <Text style={[styles.rowDetail, { color: colors.textSecondary }]} numberOfLines={2}>
                   {user.email} · {user.role === 'admin' ? 'Administrador' : 'Usuario'}{user.active ? '' : ' · Inactivo'}
                 </Text>
               </View>
@@ -434,10 +423,10 @@ export default function SettingsScreen() {
             accessibilityRole="button"
             testID="add-user-btn"
           >
-            <View style={[styles.userAvatarSmall, { backgroundColor: colors.primarySoftAlt }]}>
-              <UserPlus size={16} color={colors.primary} />
+            <View style={[styles.userAvatar, { backgroundColor: colors.primarySoft }]}>
+              <UserPlus size={19} color={colors.primary} />
             </View>
-            <Text style={[styles.rowTitle, styles.rowText, { color: colors.primary, fontWeight: '600' }]}>Añadir usuario</Text>
+            <Text style={[styles.rowTitle, styles.rowText, { color: colors.primary }]}>Añadir usuario</Text>
           </Pressable>
         </>,
       )
@@ -445,16 +434,16 @@ export default function SettingsScreen() {
 
   const cuenta = group(
     'Cuenta',
-    row({ icon: KeyRound, tint: '#5B6B73', title: 'Cambiar mi contraseña', detail: 'Te enviamos un enlace seguro por email', onPress: handleChangePassword, testID: 'change-password-btn', first: true }),
+    row({ icon: KeyRound, title: 'Cambiar mi contraseña', detail: 'Te enviamos un enlace seguro por email', onPress: handleChangePassword, testID: 'change-password-btn', first: true }),
   );
 
   const datos = group(
     'Datos',
     <>
-      {Platform.OS === 'web' && row({ icon: Download, tint: SystemTint.green, title: 'Descargar en Excel', detail: 'Pedidos, líneas, envíos y fabricantes, para consultar o imprimir', onPress: () => void handleExportAll(), testID: 'export-all-btn', first: true, disabled: exporting || orders.length === 0 })}
-      {Platform.OS !== 'web' && <Text style={[styles.rowDetail, { color: colors.textSecondary, padding: 16 }]}>El Excel y la copia de seguridad se descargan desde la web en el ordenador.</Text>}
-      {isAdmin && Platform.OS === 'web' && row({ icon: ShieldCheck, tint: SystemTint.blue, title: backingUp ? 'Preparando la copia…' : 'Copia de seguridad', detail: 'Todos los datos y el historial de cambios en un archivo, para poder recuperarlo todo', onPress: () => void handleBackup(), testID: 'backup-btn', disabled: backingUp })}
-      {row({ icon: RotateCcw, tint: SystemTint.orange, title: 'Papelera de pedidos', detail: trash.isPending ? 'Pedidos eliminados, para recuperarlos' : trash.items.length === 0 ? 'Vacía' : `${trash.items.length} pedido${trash.items.length === 1 ? '' : 's'} eliminado${trash.items.length === 1 ? '' : 's'}: se pueden recuperar`, onPress: () => router.push('/settings/papelera' as never), testID: 'trash-btn' })}
+      {Platform.OS === 'web' && row({ icon: Download, title: 'Descargar en Excel', detail: 'Pedidos, líneas, envíos y fabricantes, para consultar o imprimir', onPress: () => void handleExportAll(), testID: 'export-all-btn', first: true, disabled: exporting || orders.length === 0 })}
+      {Platform.OS !== 'web' && <Text style={[styles.rowDetail, { color: colors.textSecondary, paddingHorizontal: 18, paddingBottom: 14 }]}>El Excel y la copia de seguridad se descargan desde la web en el ordenador.</Text>}
+      {isAdmin && Platform.OS === 'web' && row({ icon: ShieldCheck, title: backingUp ? 'Preparando la copia…' : 'Copia de seguridad', detail: 'Todos los datos y el historial de cambios en un archivo, para poder recuperarlo todo', onPress: () => void handleBackup(), testID: 'backup-btn', disabled: backingUp })}
+      {row({ icon: RotateCcw, title: 'Papelera de pedidos', detail: trash.isPending ? 'Pedidos eliminados, para recuperarlos' : trash.items.length === 0 ? 'Vacía' : `${trash.items.length} pedido${trash.items.length === 1 ? '' : 's'} eliminado${trash.items.length === 1 ? '' : 's'}: se pueden recuperar`, onPress: () => router.push('/settings/papelera' as never), testID: 'trash-btn' })}
     </>,
     isAdmin ? undefined : 'Solo los administradores pueden borrar datos o gestionar usuarios.',
   );
@@ -463,7 +452,7 @@ export default function SettingsScreen() {
   const peligro = isAdmin
     ? group(
         'Zona peligrosa',
-        row({ icon: Trash2, tint: SystemTint.red, title: 'Eliminar todos los datos', detail: 'Borra pedidos, referencias de pedido y años para todos los usuarios', onPress: openDeleteAll, destructive: true, testID: 'delete-all-btn', first: true, disabled: deleting }),
+        row({ icon: Trash2, title: 'Eliminar todos los datos', detail: 'Borra pedidos, referencias de pedido y años para todos los usuarios', onPress: openDeleteAll, destructive: true, testID: 'delete-all-btn', first: true, disabled: deleting }),
         'Antes de borrar se descarga una copia de seguridad completa. Los pedidos quedan en la Papelera.',
       )
     : null;
@@ -480,7 +469,7 @@ export default function SettingsScreen() {
               {apariencia}
               {cuenta}
               {datos}
-              {peligro && <View style={styles.dangerZone}>{peligro}</View>}
+              {peligro}
             </View>
             <View style={styles.colRight}>
               {resumen}
@@ -494,7 +483,7 @@ export default function SettingsScreen() {
             {usuarios}
             {cuenta}
             {datos}
-            {peligro && <View style={styles.dangerZone}>{peligro}</View>}
+            {peligro}
           </>
         )}
         {/* qué versión de la app tienes abierta (fecha de la publicación y código del cambio) */}
@@ -505,48 +494,48 @@ export default function SettingsScreen() {
 
       <Modal visible={deleteOpen} transparent animationType="fade" onRequestClose={() => setDeleteOpen(false)}>
         <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
-          <View style={[styles.modalContent, { backgroundColor: colors.surface, overflow: 'hidden' }]} accessibilityViewIsModal>
-            <View style={[styles.modalStripe, { backgroundColor: SystemTint.red }]} />
+          <View style={[styles.modalContent, { backgroundColor: colors.surface }, enter(0, 'pop', { duration: 420 })]} accessibilityViewIsModal>
             <View style={styles.modalTitleRow}>
-              <View style={[styles.statIcon, { backgroundColor: SystemTint.red }]}>
-                <Trash2 size={17} color="#FFFFFF" strokeWidth={2.3} />
-              </View>
-              <Text style={[styles.modalTitle, { color: colors.text, marginBottom: 0 }]}>Eliminar todos los datos</Text>
+              <IconTile Icon={Trash2} danger />
+              <Text style={[styles.modalTitle, { color: colors.text }]} accessibilityRole="header">Eliminar todos los datos</Text>
             </View>
-            <Text style={[styles.deleteText, { color: colors.text }]}>
-              Se borrarán {orders.length} pedidos, {manufacturers.length} referencias de pedido y {years.length} años para todos los usuarios.
-            </Text>
-            <Text style={[styles.deleteText, { color: colors.textSecondary, marginTop: -4 }]}>
-              {Platform.OS === 'web'
-                ? 'Antes de borrar se descargará una copia de seguridad completa en este ordenador. Si no se puede descargar, no se borra nada. Los pedidos quedarán en la Papelera para recuperarlos uno a uno.'
-                : 'Solo se puede hacer desde la web en el ordenador, porque antes hay que descargar la copia de seguridad.'}
-            </Text>
-            <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>Escribe {DELETE_WORD} para confirmar</Text>
-            <TextInput
-              style={[styles.modalInput, { backgroundColor: colors.fill, borderColor: deleteConfirm && !deleteReady && !DELETE_WORD.startsWith(deleteConfirm.trim()) ? colors.error : 'transparent', color: colors.text }]}
-              value={deleteConfirm}
-              onChangeText={t => setDeleteConfirm(t.toUpperCase())}
-              placeholder={DELETE_WORD}
-              placeholderTextColor={colors.textTertiary}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              accessibilityLabel={`Escribe ${DELETE_WORD} para confirmar`}
-              testID="delete-confirm-input"
-            />
+            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalScrollBody} keyboardShouldPersistTaps="handled">
+              <Text style={[styles.deleteText, { color: colors.text }]}>
+                Se borrarán {orders.length} pedidos, {manufacturers.length} referencias de pedido y {years.length} años para todos los usuarios.
+              </Text>
+              <Text style={[styles.deleteText, { color: colors.textSecondary, marginTop: -4 }]}>
+                {Platform.OS === 'web'
+                  ? 'Antes de borrar se descargará una copia de seguridad completa en este ordenador. Si no se puede descargar, no se borra nada. Los pedidos quedarán en la Papelera para recuperarlos uno a uno.'
+                  : 'Solo se puede hacer desde la web en el ordenador, porque antes hay que descargar la copia de seguridad.'}
+              </Text>
+              <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>Escribe {DELETE_WORD} para confirmar</Text>
+              <TextInput
+                style={[styles.modalInput, { backgroundColor: colors.fill, borderColor: deleteWrong ? colors.error : 'transparent', color: colors.text }]}
+                {...({ 'aria-invalid': deleteWrong } as object)}
+                value={deleteConfirm}
+                onChangeText={t => setDeleteConfirm(t.toUpperCase())}
+                placeholder={DELETE_WORD}
+                placeholderTextColor={colors.textTertiary}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                accessibilityLabel={`Escribe ${DELETE_WORD} para confirmar`}
+                testID="delete-confirm-input"
+              />
+            </ScrollView>
             {/* En móvil, uno encima de otro (con «Cancelar» abajo): en fila, «Copiar y eliminar todo» no cabía y se cortaba */}
-            <View style={[styles.deleteActions, width < 480 && styles.deleteActionsStacked]}>
-              <Pressable onPress={() => setDeleteOpen(false)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.deleteBtn, width < 480 && styles.deleteBtnStacked, { backgroundColor: hovered ? colors.surfaceAlt : colors.fill }]} accessibilityRole="button" testID="delete-cancel-btn">
-                <Text style={[styles.deleteBtnText, { color: colors.text }]}>Cancelar</Text>
+            <View style={[styles.modalActions, width < 480 && styles.modalActionsStacked]}>
+              <Pressable onPress={() => setDeleteOpen(false)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.modalBtn, width < 480 && styles.modalBtnStacked, { backgroundColor: hovered ? colors.surfaceAlt : colors.fill }]} accessibilityRole="button" testID="delete-cancel-btn">
+                <Text style={[styles.modalBtnText, { color: colors.text }]}>Cancelar</Text>
               </Pressable>
               <Pressable
                 onPress={() => void confirmDeleteAll()}
                 disabled={!deleteReady || deleting || Platform.OS !== 'web'}
-                style={[styles.deleteBtn, width < 480 && styles.deleteBtnStacked, { backgroundColor: SystemTint.red, opacity: deleteReady && !deleting && Platform.OS === 'web' ? 1 : 0.4 }]}
+                style={[styles.modalBtn, width < 480 && styles.modalBtnStacked, { backgroundColor: '#D70015', opacity: deleteReady && !deleting && Platform.OS === 'web' ? 1 : 0.4 }]}
                 accessibilityRole="button"
                 aria-disabled={!deleteReady || deleting || Platform.OS !== 'web'}
                 testID="delete-confirm-btn"
               >
-                <Text style={[styles.deleteBtnText, { color: '#FFFFFF' }]}>{deleting ? 'Eliminando…' : 'Copiar y eliminar todo'}</Text>
+                <Text style={[styles.modalBtnText, { color: '#FFFFFF' }]}>{deleting ? 'Eliminando…' : 'Copiar y eliminar todo'}</Text>
               </Pressable>
             </View>
           </View>
@@ -555,103 +544,101 @@ export default function SettingsScreen() {
 
       <Modal visible={userModalOpen} transparent animationType="fade" onRequestClose={() => setUserModalOpen(false)}>
         <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
-          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
-            <View style={[styles.modalStripe, { backgroundColor: colors.primaryFill }]} />
+          <View style={[styles.modalContent, { backgroundColor: colors.surface }, enter(0, 'pop', { duration: 420 })]} accessibilityViewIsModal>
             <View style={styles.modalHeader}>
-              <View style={styles.modalTitleRow}>
-                <View style={[styles.statIcon, { backgroundColor: colors.primaryFill }]}>
-                  {editingUser ? <User size={17} color={colors.onPrimary} strokeWidth={2.3} /> : <UserPlus size={17} color={colors.onPrimary} strokeWidth={2.3} />}
-                </View>
-                <Text style={[styles.modalTitle, { color: colors.text, marginBottom: 0 }]}>{editingUser ? 'Editar usuario' : 'Nuevo usuario'}</Text>
-              </View>
+              <Text style={[styles.modalTitle, { color: colors.text }]} accessibilityRole="header">{editingUser ? 'Editar usuario' : 'Nuevo usuario'}</Text>
               <Pressable onPress={() => setUserModalOpen(false)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.iconBtn, hovered && { backgroundColor: colors.fill }]} accessibilityRole="button" accessibilityLabel="Cerrar">
                 <X size={20} color={colors.textSecondary} />
               </Pressable>
             </View>
 
-            <View style={styles.modalField}>
-              <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>Email *</Text>
-              <TextInput
-                style={[styles.modalInput, { backgroundColor: colors.fill, borderColor: 'transparent', color: colors.text }]}
-                value={formUsername}
-                onChangeText={setFormUsername}
-                placeholder="persona@empresa.com"
-                placeholderTextColor={colors.textTertiary}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                testID="user-form-username"
-              />
-            </View>
-
-            <View style={styles.modalField}>
-              <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>{editingUser ? 'Nueva contraseña (vacío = no cambiar)' : 'Contraseña * (mínimo 8 caracteres)'}</Text>
-              <TextInput
-                style={[styles.modalInput, { backgroundColor: colors.fill, borderColor: 'transparent', color: colors.text }]}
-                value={formPassword}
-                onChangeText={setFormPassword}
-                placeholder={editingUser ? '••••••' : 'Contraseña'}
-                placeholderTextColor={colors.textTertiary}
-                secureTextEntry
-                autoCapitalize="none"
-                testID="user-form-password"
-              />
-            </View>
-
-            <View style={styles.modalField}>
-              <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>Nombre visible *</Text>
-              <TextInput
-                style={[styles.modalInput, { backgroundColor: colors.fill, borderColor: 'transparent', color: colors.text }]}
-                value={formDisplayName}
-                onChangeText={setFormDisplayName}
-                placeholder="Nombre completo"
-                placeholderTextColor={colors.textTertiary}
-                testID="user-form-displayname"
-              />
-            </View>
-
-            <View style={styles.modalField}>
-              <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>Rol</Text>
-              <View style={styles.roleSelector}>
-                <Pressable
-                  style={[styles.roleOption, { borderColor: formRole === 'admin' ? colors.primaryFill : colors.border, backgroundColor: formRole === 'admin' ? colors.primaryFill : colors.surface }]}
-                  onPress={() => setFormRole('admin')}
-                  accessibilityRole="radio"
-                  aria-selected={formRole === 'admin'}
-                >
-                  <Shield size={14} color={formRole === 'admin' ? colors.onPrimary : colors.textSecondary} />
-                  <Text style={[styles.roleOptionText, { color: formRole === 'admin' ? colors.onPrimary : colors.textSecondary }]}>Administrador</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.roleOption, { borderColor: formRole === 'user' ? colors.primaryFill : colors.border, backgroundColor: formRole === 'user' ? colors.primaryFill : colors.surface }]}
-                  onPress={() => setFormRole('user')}
-                  accessibilityRole="radio"
-                  aria-selected={formRole === 'user'}
-                >
-                  <User size={14} color={formRole === 'user' ? colors.onPrimary : colors.textSecondary} />
-                  <Text style={[styles.roleOptionText, { color: formRole === 'user' ? colors.onPrimary : colors.textSecondary }]}>Usuario</Text>
-                </Pressable>
-              </View>
-            </View>
-
-            {editingUser && (
-              <View style={styles.switchRow}>
-                <Text style={[styles.switchLabel, { color: colors.text }]}>Cuenta activa</Text>
-                <Switch
-                  value={formActive}
-                  onValueChange={setFormActive}
-                  trackColor={{ false: colors.border, true: colors.primaryFill }}
-                  thumbColor={formActive ? '#FFFFFF' : colors.textTertiary}
+            {/* en el móvil tumbado se desplazan los campos y los botones siguen a la vista */}
+            <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalScrollBody} keyboardShouldPersistTaps="handled">
+              <View style={styles.modalField}>
+                <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>Email *</Text>
+                <TextInput
+                  style={[styles.modalInput, { backgroundColor: colors.fill, borderColor: 'transparent', color: colors.text }]}
+                  value={formUsername}
+                  onChangeText={setFormUsername}
+                  placeholder="persona@empresa.com"
+                  placeholderTextColor={colors.textTertiary}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="email-address"
+                  testID="user-form-username"
                 />
               </View>
-            )}
 
-            <View style={[styles.modalActions, { borderTopColor: colors.divider }]}>
-              <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.modalCancelBtn, { borderColor: 'transparent', backgroundColor: hovered ? colors.surfaceAlt : colors.fill }]} onPress={() => setUserModalOpen(false)} accessibilityRole="button">
-                <Text style={[styles.modalCancelText, { color: colors.text }]}>Cancelar</Text>
+              <View style={styles.modalField}>
+                <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>{editingUser ? 'Nueva contraseña (vacío = no cambiar)' : 'Contraseña * (mínimo 8 caracteres)'}</Text>
+                <TextInput
+                  style={[styles.modalInput, { backgroundColor: colors.fill, borderColor: 'transparent', color: colors.text }]}
+                  value={formPassword}
+                  onChangeText={setFormPassword}
+                  placeholder={editingUser ? '••••••' : 'Contraseña'}
+                  placeholderTextColor={colors.textTertiary}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  testID="user-form-password"
+                />
+              </View>
+
+              <View style={styles.modalField}>
+                <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>Nombre visible *</Text>
+                <TextInput
+                  style={[styles.modalInput, { backgroundColor: colors.fill, borderColor: 'transparent', color: colors.text }]}
+                  value={formDisplayName}
+                  onChangeText={setFormDisplayName}
+                  placeholder="Nombre completo"
+                  placeholderTextColor={colors.textTertiary}
+                  testID="user-form-displayname"
+                />
+              </View>
+
+              <View style={styles.modalField}>
+                <Text style={[styles.modalLabel, { color: colors.textSecondary }]}>Rol</Text>
+                <View style={[styles.roleSelector, { backgroundColor: colors.fill }]}>
+                  <Pressable
+                    style={[styles.roleOption, formRole === 'admin' && [styles.roleOptionOn, { backgroundColor: isDark ? '#636366' : '#FFFFFF' }]]}
+                    onPress={() => setFormRole('admin')}
+                    accessibilityRole="radio"
+                    aria-selected={formRole === 'admin'}
+                  >
+                    {width >= 360 && <Shield size={15} color={formRole === 'admin' ? colors.text : colors.textSecondary} />}
+                    <Text style={[styles.roleOptionText, { color: colors.text }, formRole === 'admin' && { fontWeight: '600' }]}>Administrador</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.roleOption, formRole === 'user' && [styles.roleOptionOn, { backgroundColor: isDark ? '#636366' : '#FFFFFF' }]]}
+                    onPress={() => setFormRole('user')}
+                    accessibilityRole="radio"
+                    aria-selected={formRole === 'user'}
+                  >
+                    {width >= 360 && <User size={15} color={formRole === 'user' ? colors.text : colors.textSecondary} />}
+                    <Text style={[styles.roleOptionText, { color: colors.text }, formRole === 'user' && { fontWeight: '600' }]}>Usuario</Text>
+                  </Pressable>
+                </View>
+              </View>
+
+              {editingUser && (
+                <View style={styles.switchRow}>
+                  <Text style={[styles.switchLabel, { color: colors.text }]}>Cuenta activa</Text>
+                  <Switch
+                    value={formActive}
+                    onValueChange={setFormActive}
+                  accessibilityLabel="Cuenta activa"
+                    {...switchColors(formActive)}
+                  />
+                </View>
+              )}
+            </ScrollView>
+
+            {/* a 320 px «Guardar cambios» no cabe al lado de «Cancelar»: uno encima de otro, como al borrar los datos */}
+            <View style={[styles.modalActions, width < 375 && styles.modalActionsStacked]}>
+              <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.modalBtn, width < 375 && styles.modalBtnStacked, { backgroundColor: hovered ? colors.surfaceAlt : colors.fill }]} onPress={() => setUserModalOpen(false)} accessibilityRole="button">
+                <Text style={[styles.modalBtnText, { color: colors.text }]}>Cancelar</Text>
               </Pressable>
-              <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.modalConfirmBtn, { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill, opacity: savingUser ? 0.6 : 1 }]} onPress={handleSaveUser} disabled={savingUser} accessibilityRole="button" testID="user-form-save">
-                <Text style={[styles.modalConfirmText, { color: colors.onPrimary }]}>{savingUser ? 'Guardando…' : editingUser ? 'Guardar cambios' : 'Crear usuario'}</Text>
+              <Pressable style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [styles.modalBtn, width < 375 && styles.modalBtnStacked, { backgroundColor: hovered ? colors.primaryDark : colors.primaryFill, opacity: savingUser ? 0.6 : 1 }]} onPress={handleSaveUser} disabled={savingUser} accessibilityRole="button" testID="user-form-save">
+                <Text style={[styles.modalBtnText, { color: colors.onPrimary }]}>{savingUser ? 'Guardando…' : editingUser ? 'Guardar cambios' : 'Crear usuario'}</Text>
               </Pressable>
             </View>
           </View>
@@ -671,64 +658,59 @@ const styles = StyleSheet.create({
   content: {
     paddingBottom: 40,
   },
-  cols: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
+  cols: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
   colLeft: { flex: 1, minWidth: 0 },
-  colRight: { flex: 1.15, minWidth: 0 },
-  profileCard: { borderRadius: 18, padding: 20, marginBottom: 28, flexDirection: 'row', alignItems: 'center', gap: 16, overflow: 'hidden' },
+  colRight: { flex: 1, minWidth: 0 },
+  profileCard: { borderRadius: 22, padding: 18, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 },
   profileCardStacked: { flexDirection: 'column', alignItems: 'stretch' },
-  profileLeft: { flexDirection: 'row', alignItems: 'center', gap: 16, flex: 1, minWidth: 0 },
-  profileAvatarBrand: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
-  profileInitialBrand: { fontSize: 26, fontWeight: '800' as const },
-  profileNameBrand: { fontSize: 22, fontWeight: '800' as const, letterSpacing: -0.4 },
-  profileMeta: { fontSize: 14, marginTop: 2 },
-  rolePill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, marginTop: 8 },
-  rolePillText: { fontSize: 13, fontWeight: '700' as const },
-  logoutBrand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, paddingHorizontal: 18, borderRadius: 999 },
-  logoutBrandText: { fontSize: 15, fontWeight: '700' as const },
-  versionText: { fontSize: 13, lineHeight: 18, textAlign: 'center' as const, marginTop: 20 },
-  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  // Pedidos, Fabricantes y Años en una fila de tres; la facturación ocupa la fila entera
-  statTile: { flexGrow: 1, flexBasis: '30%' as unknown as number, minWidth: 96, borderRadius: 14, padding: 14, paddingTop: 16, gap: 10, overflow: 'hidden' },
-  statTileBig: { flexBasis: '100%' as unknown as number },
-  statStripe: { position: 'absolute', top: 0, left: 0, right: 0, height: 4 },
-  statTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  // En móvil, icono encima de la etiqueta para que «Fabricantes» quepa en una tarjeta de un tercio
-  statTopStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 6 },
-  statIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  statLabel: { fontSize: 14, fontWeight: '600' as const, flexShrink: 1 },
-  statValue: { fontSize: 30, fontWeight: '800' as const, letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
-  statValueBig: { fontSize: 34 },
-  userInitial: { fontSize: 14, fontWeight: '800' as const },
-  modalStripe: { position: 'absolute', top: 0, left: 0, right: 0, height: 4 },
-  modalTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14, flexShrink: 1 },
+  profileLeft: { flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1, minWidth: 0 },
+  profileAvatar: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+  profileInitial: { fontSize: 25, fontWeight: '600' as const },
+  profileName: { fontSize: 21, lineHeight: 26, fontWeight: '700' as const, letterSpacing: -0.45 },
+  profileMeta: { fontSize: 14, lineHeight: 19 },
+  rolePill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, minHeight: 24, borderRadius: 999, marginTop: 7 },
+  rolePillText: { fontSize: 13, fontWeight: '600' as const },
+  versionText: { fontSize: 13, lineHeight: 18, textAlign: 'center' as const, marginTop: 8 },
+  // resumen: pedidos, referencias y años en una fila de tres; la facturación ocupa la fila entera
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 18, paddingTop: 4, columnGap: 14 },
+  stat: { flexGrow: 1, flexBasis: '27%' as unknown as number, minWidth: 0, paddingBottom: 14 },
+  // en el móvil, cada cifra ocupa lo que mide su etiqueta: así «Referencias» no se corta
+  statNarrow: { flexBasis: 'auto', marginRight: -4 },
+  statBig: { flexBasis: '100%' as unknown as number, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 14, paddingBottom: 10, marginRight: 0 },
+  statTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  statLabel: { fontSize: 13, fontWeight: '600' as const, flexShrink: 1 },
+  statValue: { marginTop: 5, fontSize: 27, lineHeight: 32, fontWeight: '700' as const, letterSpacing: -0.7, fontVariant: ['tabular-nums'] },
+  statValueBig: { fontSize: 32, lineHeight: 38, letterSpacing: -1 },
+  userInitial: { fontSize: 16, fontWeight: '600' as const },
+  modalTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14, flexShrink: 1 },
   modalOverlay: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24,
+    padding: 20,
   },
-  modalContent: { borderRadius: 22, padding: 24, width: '100%' as any, maxWidth: 440, },
+  modalContent: { borderRadius: 22, padding: 24, width: '100%' as any, maxWidth: 440, maxHeight: '100%' as any },
+  modalScroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: -4 },
+  modalScrollBody: { paddingHorizontal: 4 },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
+    marginTop: -6,
+    marginRight: -10,
   },
-  modalTitle: { fontSize: 21, fontWeight: '700' as const, letterSpacing: -0.4, },
+  modalTitle: { fontSize: 21, lineHeight: 26, fontWeight: '700' as const, letterSpacing: -0.4, flexShrink: 1 },
   modalField: {
     marginBottom: 16,
   },
-  modalLabel: { fontSize: 13, fontWeight: '500' as const, marginBottom: 6, },
-  modalInput: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, ...webInputReset, },
-  roleSelector: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  roleOption: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 12, borderRadius: 12, borderWidth: 1.5, },
-  roleOptionText: {
-    fontSize: 14,
-    fontWeight: '600' as const,
-  },
+  modalLabel: { fontSize: 13, fontWeight: '600' as const, marginBottom: 6 },
+  modalInput: { borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, ...webInputReset, },
+  // los dos roles, como el selector de Pedidos: el elegido en una pastilla clara
+  roleSelector: { flexDirection: 'row', borderRadius: 14, padding: 3 },
+  roleOption: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 11, ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : {}) },
+  roleOptionOn: { ...(Platform.OS === 'web' ? ({ boxShadow: '0 3px 8px rgba(0,0,0,0.12), 0 1px 1px rgba(0,0,0,0.04)' } as object) : { elevation: 1 }) },
+  roleOptionText: { fontSize: 14, fontWeight: '500' as const, letterSpacing: -0.15 },
   switchRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -736,35 +718,22 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginBottom: 8,
   },
-  switchLabel: {
-    fontSize: 14,
-    fontWeight: '600' as const,
-  },
-  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 20, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, },
-  modalCancelBtn: { paddingHorizontal: 20, paddingVertical: 11, borderRadius: 999, borderWidth: 1, },
-  modalCancelText: { fontSize: 15, fontWeight: '600' as const, },
-  modalConfirmBtn: { paddingHorizontal: 22, paddingVertical: 11, borderRadius: 999, },
-  modalConfirmText: { fontSize: 15, fontWeight: '600' as const, },
-  dangerZone: { marginTop: 28 },
-  group: { marginBottom: 28 },
-  groupTitle: { fontSize: 20, fontWeight: '700' as const, letterSpacing: -0.4, marginBottom: 8, paddingHorizontal: 4 },
-  groupCard: { borderRadius: 14, overflow: 'hidden' },
-  groupFooter: { fontSize: 13, lineHeight: 18, marginTop: 8, paddingHorizontal: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 14, paddingVertical: 10 },
+  switchLabel: { fontSize: 16, fontWeight: '500' as const, letterSpacing: -0.25 },
+  // botones de las ventanas: ocupan todo el ancho y cada uno crece según su texto; en estrecho, uno encima de otro
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  modalActionsStacked: { flexDirection: 'column-reverse' },
+  modalBtn: { flexGrow: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  modalBtnStacked: { flexGrow: 0, alignSelf: 'stretch' },
+  modalBtnText: { fontSize: 16, fontWeight: '600' as const, letterSpacing: -0.2, textAlign: 'center' },
+  groupCard: { borderRadius: 22, overflow: 'hidden', marginBottom: 16, paddingBottom: 6 },
+  groupTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700' as const, letterSpacing: -0.44, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 6 },
+  groupFooter: { fontSize: 13, lineHeight: 18, paddingHorizontal: 18, paddingTop: 6, paddingBottom: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 18, paddingVertical: 10 },
   rowText: { flex: 1, minWidth: 0 },
-  rowTitle: { fontSize: 16, letterSpacing: -0.2 },
+  rowTitle: { fontSize: 16, lineHeight: 21, fontWeight: '500' as const, letterSpacing: -0.25 },
   rowDetail: { fontSize: 13, lineHeight: 18, marginTop: 1 },
   rowValue: { fontSize: 16, fontVariant: ['tabular-nums'] },
-  segment: { flexDirection: 'row', borderRadius: 9, padding: 2, gap: 2 },
-  segBtn: { minHeight: 32, paddingHorizontal: 16, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  segOn: { ...(Platform.OS === 'web' ? ({ boxShadow: '0 1px 3px rgba(0,0,0,0.14)' } as object) : { elevation: 1 }) },
-  segText: { fontSize: 14, fontWeight: '600' as const },
-  userAvatarSmall: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  userAvatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   deleteText: { fontSize: 15, lineHeight: 21, marginBottom: 16 },
-  deleteActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  deleteActionsStacked: { flexDirection: 'column-reverse' },
-  deleteBtn: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  deleteBtnStacked: { flex: 0, alignSelf: 'stretch' },
-  deleteBtnText: { fontSize: 16, fontWeight: '600' as const },
 });

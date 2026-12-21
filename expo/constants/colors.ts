@@ -77,14 +77,12 @@ export interface ThemeColors {
   navActiveText: string;
 }
 
-/** Colores del sistema para iconos de colores (como los de Ajustes de iOS) */
+/** Colores del sistema para los puntos de estado de los contadores (los iconos decorativos van en gris) */
 export const SystemTint = {
-  blue: '#007AFF',
   red: '#FF3B30',
   orange: '#FF9500',
   yellow: '#FFCC00',
   green: '#34C759',
-  gray: '#8E8E93',
 } as const;
 
 export const LightColors: ThemeColors = {

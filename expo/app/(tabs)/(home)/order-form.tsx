@@ -1107,7 +1107,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
             <View style={[styles.restoreBanner, { backgroundColor: colors.primarySoft, borderColor: colors.primary + '55' }]} accessibilityLiveRegion="polite" testID="lock-lost-banner">
               <Lock size={20} color={colors.primary} />
               <Text style={[styles.restoreText, { color: colors.text }]}>
-                <Text style={{ fontWeight: '800' }}>{lock.holder} ha abierto este pedido para editarlo.</Text> Mientras lo tenga abierto no podrás guardar. Tus cambios siguen aquí y no se pierden.
+                <Text style={{ fontWeight: '700' }}>{lock.holder} ha abierto este pedido para editarlo.</Text> Mientras lo tenga abierto no podrás guardar. Tus cambios siguen aquí y no se pierden.
               </Text>
             </View>
           )}
@@ -1118,7 +1118,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
               <Text style={[styles.restoreText, { color: colors.text }]}>
                 {restoredFrom ? (
                   <>
-                    <Text style={{ fontWeight: '800' }}>
+                    <Text style={{ fontWeight: '700' }}>
                       Restaurando el pedido como estaba antes del cambio del {historyDate(restoredFrom.changed_at)}
                       {restoredFrom.changed_by_name ? ` (${restoredFrom.changed_by_name})` : ''}.
                     </Text>{' '}
@@ -1996,7 +1996,7 @@ const formFieldStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   missing: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 },
-  missingTitle: { fontSize: 20, fontWeight: '800', textAlign: 'center' },
+  missingTitle: { fontSize: 20, fontWeight: '700', textAlign: 'center' },
   missingText: { fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 380 },
   container: {
     flex: 1,
@@ -2146,21 +2146,6 @@ const styles = StyleSheet.create({
   scanErrorBtnText: {
     fontSize: 14,
     fontWeight: '600' as const,
-  },
-  section: {
-    backgroundColor: StaticColors.surface,
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 18,
-    borderWidth: 0,
-    borderColor: StaticColors.borderLight,
-    shadowColor: StaticColors.cardShadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 16,
-    elevation: 2,
-  },
-  sectionTitle: { fontSize: 20, fontWeight: '700' as const, color: StaticColors.text, letterSpacing: -0.4,
   },
   fieldLabel: { fontSize: 13, fontWeight: '500' as const, color: StaticColors.textSecondary, marginBottom: 8,
   },

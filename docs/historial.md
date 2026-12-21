@@ -221,6 +221,20 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
 - En los productos del móvil, las etiquetas largas («Precio venta unit. (sin IVA)») partían en dos líneas y descolocaban las casillas: ahora las casillas de cada fila quedan a la misma altura, y un aviso bajo una casilla (por ejemplo el del email) no mueve a la de al lado.
 - Icono del fabricante, prefijo de la referencia («ACM-») y los iconos de «Revisa los cambios» y del aviso de pedido abierto por otra persona, en gris; el botón «Añadir» de fabricante nuevo, en el azul de los botones. Los colores de los estados y de los trámites del fabricante (Pedido, Recibido, Pagado) se quedan: son estados, no adorno.
 
+## 21/12/2026 · Rediseño del resto de pantallas (paso 3d, el último)
+
+- Aprobó seguir («Sí, sigue»). Solo cambia el aspecto: mismos textos, datos, cálculos y funciones.
+- **Referencias:** tarjetas como las carpetas de Pedidos, con el código en gris; años asignados en gris y los que tienen pedidos sin estar asignados, con borde discontinuo.
+- **Fabricantes:** icono en gris, teléfono y email en azul, y las cifras al pie con un punto de color solo cuando hay algo pendiente. Al desplegar uno, la tarjeta de al lado ya no se estira.
+- **Gráficos:** barras en el azul de la app (antes naranja) sobre un carril gris; «Sin fabricante asignado», en gris.
+- **Buscador:** grupos sin iconos de color, con el número en gris al lado del título.
+- **Ajustes:** título dentro de cada tarjeta, «Resumen» en una sola, «Cerrar sesión» como botón a la vista. **Papelera:** primero el cliente, luego la referencia y el importe.
+- **Entrada:** el naranja, solo en el logo; en el móvil tumbado, la marca a la izquierda y el formulario a la derecha.
+- **Ficha y editor:** el tipo de archivo (Oferta, Factura…) era un cuadro naranja; ahora, una etiqueta gris con un punto de su color.
+- **Ventanas** (editar, crear, borrar): si no caben, se desplaza el contenido y los botones siguen a la vista. Antes, en el móvil tumbado, «Guardar» podía quedar fuera de la pantalla. El campo en el que se escribe se marca con borde azul.
+- Revisado con Codex (solo lectura, sin datos de clientes): de ahí salieron el desplazamiento de «Asignar años», el contraste del gris de los gráficos y los nombres de los interruptores para lectores de pantalla.
+- No se ha probado en un iPhone de verdad; las pruebas son con un navegador que simula los tamaños.
+
 ## Decisiones ya tomadas (no volver a preguntar)
 
 | Tema | Decisión |

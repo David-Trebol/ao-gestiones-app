@@ -26,7 +26,7 @@ const check = (name, ok, extra = '') => { console.log(`${ok ? 'OK  ' : 'FAIL'} $
     // 1) pedido abierto → «Pedidos»
     await p.locator('[data-testid^="order-row-"],[data-testid^="order-card-"]').first().click(); await p.waitForTimeout(150);
     const anims = await p.evaluate(() => [...new Set(document.getAnimations().map(a => a.animationName))].join(' '));
-    check(`[${tag}] la ficha entra con animación`, /ao-pop/.test(anims) && /ao-rise/.test(anims), anims);
+    check(`[${tag}] la ficha entra con animación`, /ao-rise/.test(anims), anims);
     await p.waitForTimeout(1400);
     check(`[${tag}] se abre el pedido`, await detailVisible());
     await p.getByTestId('nav-Pedidos').click(); await p.waitForTimeout(1500);

@@ -36,13 +36,14 @@ export function PageHeader({ title, subtitle, actions, topInset = true }: Props)
   const insets = useSafeAreaInsets();
   const { pad, short } = usePageLayout();
   const { width } = useWindowDimensions();
-  // En móvil el título largo baja a dos líneas en vez de cortarse («Referencias de…»)
+  // En móvil el título largo baja a dos líneas en vez de cortarse («Referencias de…»). En los más estrechos, con un
+  // botón al lado, también se reduce «Fabricantes»: a tamaño normal se partía («Fabricante / s»)
   const narrow = width < 520 && !short;
   return (
     <View style={[styles.wrap, enter(0, 'fade', { duration: 380 }), { paddingTop: (topInset ? insets.top : 0) + (short ? 12 : pad > 16 ? 28 : 16) }]}>
       {/* alto mínimo de 44 px: el título no salta al aparecer o desaparecer el botón de la derecha */}
       <View style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }}>
-        <Text style={[styles.title, { color: colors.text }, width >= 600 && !short && styles.titleWide, short && { fontSize: 22, lineHeight: 28 }, narrow && title.length > 14 && { fontSize: 28, lineHeight: 33 }]} accessibilityRole="header" numberOfLines={narrow ? 2 : 1}>
+        <Text style={[styles.title, { color: colors.text }, width >= 600 && !short && styles.titleWide, short && { fontSize: 22, lineHeight: 28 }, narrow && (title.length > 14 || (!!actions && width < 375)) && { fontSize: 28, lineHeight: 33 }]} accessibilityRole="header" numberOfLines={narrow ? 2 : 1}>
           {title}
         </Text>
         {!!subtitle && (

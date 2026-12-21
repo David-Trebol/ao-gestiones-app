@@ -2,8 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import { ChartColumn, CircleAlert, Euro, Info, Lock, Package, Truck, TrendingUp } from '@/components/icons';
 import { PageHeader, usePageLayout } from '@/components/Page';
-import { ColumnChart, DataTable, RankedBars, Segmented, type RankRow, type TableColumn } from '@/components/charts/Charts';
+import { ColumnChart, DataTable, RankedBars, type RankRow, type TableColumn } from '@/components/charts/Charts';
+import Segmented from '@/components/Segmented';
+import { StatTile } from '@/components/Tiles';
 import { canvas, heroFill, panel } from '@/constants/theme';
+import { enter } from '@/constants/motion';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
@@ -134,18 +137,15 @@ export default function ChartsScreen() {
     </View>
   );
 
+  // Al lado de lo facturado (ordenador) o de dos en dos debajo
+  let tileN = 0;
   const tile = (Icon: typeof Euro, label: string, value: string, sub: string, testID: string, tone?: string) => (
-    <View style={[s.tile, panel(colors, isDark)]} testID={testID}>
-      <View style={s.tileIcon}><Icon size={16} color={colors.primary} /></View>
-      <Text style={s.tileLabel} numberOfLines={1}>{label}</Text>
-      <Text style={[s.tileValue, narrow && { fontSize: 18 }, tone ? { color: tone } : null]} numberOfLines={1} testID={`${testID}-value`}>{value}</Text>
-      <Text style={s.tileSub} numberOfLines={2}>{sub}</Text>
-    </View>
+    <StatTile Icon={Icon} label={label} value={value} sub={sub} tone={tone} compact={width < 768} index={++tileN} style={s.tile} testID={testID} />
   );
 
   const mg = margin(inv);
   const periodText = year === 'all' ? 'Desde el primer pedido' : `Pedidos de ${year}`;
-  const card = [s.card, panel(colors, isDark)];
+  const card = [s.card, panel(colors, isDark), enter(0, 'rise', { base: 260 })];
 
   const body = () => {
     if (!isAdmin) {
@@ -179,9 +179,9 @@ export default function ChartsScreen() {
           <>
             {/* Cifras: una tarjeta protagonista (lo facturado) y cuatro de apoyo */}
             <View style={[s.kpis, wide && s.kpisWide]}>
-              <View style={[s.hero, heroFill(colors), wide && { flex: 1 }]} testID="kpi-facturado">
+              <View style={[s.hero, heroFill(colors), wide && { flex: 1 }, enter(0, 'rise')]} testID="kpi-facturado">
                 <View style={s.heroTop}>
-                  <ChartColumn size={18} color={colors.textSecondary} />
+                  <ChartColumn size={16} color={colors.textSecondary} strokeWidth={2.2} />
                   <Text style={s.heroLabel}>Facturado con IVA</Text>
                 </View>
                 <Text style={[s.heroValue, narrow && { fontSize: 32, lineHeight: 38 }]} numberOfLines={1} adjustsFontSizeToFit testID="kpi-facturado-value">{fc(inv.total)}</Text>
@@ -367,48 +367,45 @@ const makeStyles = (c: ThemeColors) =>
     root: { flex: 1 },
     filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 16 },
 
-    kpis: { gap: 12, marginBottom: 16 },
+    kpis: { gap: 14, marginBottom: 16 },
     kpisWide: { flexDirection: 'row', alignItems: 'stretch' },
-    hero: { borderRadius: 26, padding: 22, justifyContent: 'center', minHeight: 180 },
-    heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    heroLabel: { fontSize: 15, fontWeight: '700', color: c.textSecondary },
-    heroValue: { fontSize: 44, lineHeight: 52, fontWeight: '800', color: c.onHero, marginTop: 8, letterSpacing: -1 },
-    heroSub: { fontSize: 14, fontWeight: '600', color: c.onHero, marginTop: 4 },
-    heroPeriod: { fontSize: 13, color: c.textSecondary, marginTop: 2 },
-    tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-    tile: { flexBasis: '45%', flexGrow: 1, minWidth: 0, borderRadius: 18, padding: 14 },
-    tileIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-    tileLabel: { fontSize: 13, fontWeight: '600', color: c.textSecondary },
-    tileValue: { fontSize: 22, fontWeight: '800', color: c.text, marginTop: 2, ...tabular },
-    tileSub: { fontSize: 12, color: c.textSecondary, marginTop: 2 },
+    hero: { borderRadius: 22, paddingVertical: 20, paddingHorizontal: 20, justifyContent: 'center', minHeight: 176 },
+    heroTop: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+    heroLabel: { fontSize: 14, fontWeight: '600', color: c.textSecondary },
+    heroValue: { fontSize: 44, lineHeight: 52, fontWeight: '700', color: c.onHero, marginTop: 8, letterSpacing: -1.4, ...tabular },
+    heroSub: { fontSize: 15, lineHeight: 20, color: c.onHero, marginTop: 4 },
+    heroPeriod: { fontSize: 13, lineHeight: 18, color: c.textSecondary, marginTop: 2 },
+    tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+    tile: { flexBasis: '40%' as unknown as number },
 
-    notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: 18, padding: 14, marginBottom: 16 },
+    notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 18, marginBottom: 16 },
     noticeText: { flex: 1, fontSize: 14, lineHeight: 20, color: c.text },
 
+    // tarjetas con el título dentro, como los bloques de la ficha
     card: { borderRadius: 22, padding: 18, marginBottom: 16 },
     cardHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12, marginBottom: 6 },
     cardHeadRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    cardTitle: { fontSize: 18, fontWeight: '800', color: c.text, letterSpacing: -0.3 },
+    cardTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700', color: c.text, letterSpacing: -0.44, flexShrink: 1 },
     cardSub: { fontSize: 13, lineHeight: 18, color: c.textSecondary, marginTop: 2, marginBottom: 6 },
     grid: {},
     gridWide: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' },
     gridCell: { flex: 1, minWidth: 0 },
 
-    readout: { marginTop: 8, marginBottom: 4 },
-    readValue: { fontSize: 24, fontWeight: '800', color: c.text, ...tabular },
-    readLabel: { fontSize: 13, fontWeight: '600', color: c.textSecondary, marginTop: 1 },
-    readMeta: { fontSize: 12, lineHeight: 17, color: c.textSecondary, marginTop: 4 },
-    hint: { fontSize: 12, color: c.textTertiary, marginTop: 4 },
+    readout: { marginTop: 8, marginBottom: 6 },
+    readValue: { fontSize: 27, lineHeight: 32, fontWeight: '700', color: c.text, letterSpacing: -0.7, ...tabular },
+    readLabel: { fontSize: 14, lineHeight: 19, fontWeight: '600', color: c.text, marginTop: 2 },
+    readMeta: { fontSize: 13, lineHeight: 18, color: c.textSecondary, marginTop: 3 },
+    hint: { fontSize: 13, color: c.textTertiary, marginTop: 6 },
 
     note: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 12 },
     noteText: { flex: 1, fontSize: 14, lineHeight: 20, color: c.textSecondary },
 
-    toggle: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center', marginTop: 6 },
-    toggleText: { fontSize: 14, fontWeight: '700', color: c.primary },
+    toggle: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 4, marginBottom: -8 },
+    toggleText: { fontSize: 15, fontWeight: '500', letterSpacing: -0.2, color: c.primary },
 
-    body: { fontSize: 14, lineHeight: 21, color: c.text, marginTop: 6 },
-    strong: { fontWeight: '800', ...tabular },
+    body: { fontSize: 15, lineHeight: 21, color: c.text, marginTop: 6 },
+    strong: { fontWeight: '700', ...tabular },
     muted: { color: c.textSecondary },
     bullet: { flexDirection: 'row', gap: 8, marginTop: 8 },
-    bulletDot: { fontSize: 14, lineHeight: 21, color: c.textSecondary },
+    bulletDot: { fontSize: 15, lineHeight: 21, color: c.textSecondary },
   });

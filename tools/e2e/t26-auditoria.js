@@ -30,11 +30,13 @@ const check = (name, ok, extra = '') => {
     const alertText = async () => ((await p.getByTestId('web-alert').count()) ? p.getByTestId('web-alert').last().innerText() : '');
 
     await p.goto(base + '/', { waitUntil: 'networkidle' }); await wt(800);
-    const btnColor = await p.getByTestId('login-submit').evaluate(el => {
+    const btn = await p.getByTestId('login-submit').evaluate(el => {
       const leaf = [...el.querySelectorAll('*')].find(n => n.childElementCount === 0 && n.textContent.trim().length > 0);
-      return getComputedStyle(leaf || el).color;
+      const lum = rgb => { const [r, g, b] = rgb.match(/[\d.]+/g).slice(0, 3).map(v => v / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const [a, b] = [lum(getComputedStyle(leaf || el).color), lum(getComputedStyle(el).backgroundColor)].sort((x, y) => y - x);
+      return (a + 0.05) / (b + 0.05);
     });
-    check(`[${tag}] botón «Entrar» con texto oscuro sobre el naranja (contraste)`, btnColor === 'rgb(0, 42, 57)', btnColor);
+    check(`[${tag}] el texto del botón «Entrar» se lee bien (contraste de 4,5 o más)`, btn >= 4.5, btn.toFixed(2));
     await p.getByTestId('login-username').fill('admin@ao-gestiones.test');
     await p.getByTestId('login-password').fill(PASSWORD);
     await p.getByTestId('login-submit').click(); await wt(2200);

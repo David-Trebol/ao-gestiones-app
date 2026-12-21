@@ -5,17 +5,17 @@ import { ChevronDown, ChevronUp, Factory, Mail, MoreHorizontal, Phone, Plus, Use
 import { PageHeader, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
 import SelectSheet from '@/components/SelectSheet';
+import EmptyState from '@/components/EmptyState';
+import { IconTile } from '@/components/Tiles';
 import { canvas, panel, webInputReset } from '@/constants/theme';
 import { enter, fx } from '@/constants/motion';
-import { SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_STEPS, SUPPLIER_TINT, dmy, supplierSteps } from '@/constants/supplierLog';
+import { SUPPLIER_EVENT_SHORT, SUPPLIER_EVENT_TINT, SUPPLIER_STEPS, dmy, supplierSteps } from '@/constants/supplierLog';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { useJumpTarget } from '@/hooks/useJumpTarget';
 import type { ThemeColors } from '@/constants/colors';
 import type { OrderItem, Supplier } from '@/types';
 import { mailtoUrl, telUrl } from '@/utils/contact';
-
-const TINT = SUPPLIER_TINT;
 
 type Form = { name: string; contact: string; phone: string; email: string; notes: string };
 const EMPTY: Form = { name: '', contact: '', phone: '', email: '', notes: '' };
@@ -92,10 +92,14 @@ export default function SuppliersScreen() {
     );
   };
 
-  const stat = (label: string, value: number, tint?: string) => (
+  /** Cifra al pie de la tarjeta; si queda algo pendiente, un punto con el color de ese paso */
+  const stat = (label: string, value: number, dot?: string) => (
     <View style={s.stat}>
-      <Text style={[s.statValue, tint && value > 0 ? { color: tint } : null]}>{value}</Text>
-      <Text style={s.statLabel} numberOfLines={1}>{label}</Text>
+      <Text style={s.statValue}>{value}</Text>
+      <View style={s.statLabelRow}>
+        {!!dot && value > 0 && <View style={[s.statDot, { backgroundColor: dot }]} />}
+        <Text style={s.statLabel} numberOfLines={2}>{label}</Text>
+      </View>
     </View>
   );
 
@@ -105,30 +109,32 @@ export default function SuppliersScreen() {
     const toReceive = steps.filter(st => !st.received).length;
     const toPay = steps.filter(st => !st.paid).length;
     const expanded = open === x.id;
+    // en dos columnas, la vecina de una tarjeta abierta no se estira con ella
+    const mateOpen = grid && !!open && suppliers[i ^ 1]?.id === open;
     return (
       <View
         key={x.id}
-        style={[s.card, panel(colors, isDark), grid && { width: '49%' as unknown as number }, enter(i, 'rise', { base: 120, step: 45 }), flash === x.id && { borderColor: colors.primary, borderWidth: 2 }]}
+        style={[s.card, panel(colors, isDark), grid && { width: '49%' as unknown as number }, mateOpen && { alignSelf: 'flex-start' }, enter(i, 'rise', { base: 120, step: 45 }), flash === x.id && { borderColor: colors.primary, borderWidth: 2 }]}
         testID={`supplier-card-${x.id}`}
       >
         <View style={s.cardTop}>
-          <View style={[s.icon, { backgroundColor: TINT }]}><Factory size={18} color="#FFFFFF" strokeWidth={2.3} /></View>
-          <Text style={s.name} numberOfLines={2}>{x.name}</Text>
-          <Pressable onPress={() => setMenuFor(x)} style={s.menuBtn} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Opciones de ${x.name}`} testID={`supplier-menu-${x.id}`}>
+          <IconTile Icon={Factory} size={44} />
+          <Text style={s.name} numberOfLines={3}>{x.name}</Text>
+          <Pressable onPress={() => setMenuFor(x)} style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [s.menuBtn, (hovered || pressed) && { backgroundColor: colors.fill }]} accessibilityRole="button" accessibilityLabel={`Opciones de ${x.name}`} testID={`supplier-menu-${x.id}`}>
             <MoreHorizontal size={20} color={colors.textSecondary} />
           </Pressable>
         </View>
         {(!!x.contact || !!x.phone || !!x.email) && (
           <View style={s.contact}>
-            {!!x.contact && <View style={s.line}><User size={14} color={colors.accent} /><Text style={s.sub} numberOfLines={1}>{x.contact}</Text></View>}
+            {!!x.contact && <View style={s.line}><User size={15} color={colors.textSecondary} /><Text style={s.sub} numberOfLines={1}>{x.contact}</Text></View>}
             {!!x.phone && (
               <Pressable style={s.line} onPress={() => void Linking.openURL(telUrl(x.phone!))} accessibilityRole="link">
-                <Phone size={14} color={colors.accent} /><Text style={s.sub} numberOfLines={1}>{x.phone}</Text>
+                <Phone size={15} color={colors.textSecondary} /><Text style={[s.sub, s.link]} numberOfLines={1}>{x.phone}</Text>
               </Pressable>
             )}
             {!!x.email && (
               <Pressable style={s.line} onPress={() => void Linking.openURL(mailtoUrl(x.email!))} accessibilityRole="link">
-                <Mail size={14} color={colors.accent} /><Text style={[s.sub, { flexShrink: 1 }]} numberOfLines={1}>{x.email}</Text>
+                <Mail size={15} color={colors.textSecondary} /><Text style={[s.sub, s.link]} numberOfLines={1}>{x.email}</Text>
               </Pressable>
             )}
           </View>
@@ -152,7 +158,7 @@ export default function SuppliersScreen() {
               return (
                 <Pressable key={k} onPress={() => abrirDesdeFabricantes(`/order-detail?orderId=${encodeURIComponent(l.orderId)}`)} style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [s.lineRow, k > 0 && s.sep, hovered && { backgroundColor: colors.fill }]} accessibilityRole="link" {...fx('tint')}>
                   <Text style={s.lineTitle} numberOfLines={1}>{`${l.item.quantity}× ${l.item.product_name || 'Sin nombre'}`}</Text>
-                  <Text style={s.lineSub} numberOfLines={1}>{`${l.ref} · ${l.client}`}</Text>
+                  <Text style={s.lineSub} numberOfLines={2}>{`${l.ref} · ${l.client}`}</Text>
                   <View style={s.steps}>
                     {SUPPLIER_STEPS.map(t => (
                       <View key={t} style={[s.step, st[t] ? { backgroundColor: SUPPLIER_EVENT_TINT[t] + '22', borderColor: SUPPLIER_EVENT_TINT[t] + '66' } : { borderColor: colors.border }]}>
@@ -197,15 +203,16 @@ export default function SuppliersScreen() {
         />
         {suppliers.length === 0 ? (
           <View style={[s.empty, panel(colors, isDark)]}>
-            <View style={[s.emptyIcon, { backgroundColor: TINT }]}><Factory size={32} color="#FFFFFF" /></View>
-            <Text style={s.emptyTitle}>Aún no hay fabricantes</Text>
-            <Text style={s.emptyText}>Añade a quién le compras los productos. Después, en cada pedido eliges el fabricante de cada producto y apuntas cuándo se le pidió, cuándo llegó y cuándo se le pagó.</Text>
-            <View style={{ marginTop: 14 }}><Button label="Añadir fabricante" icon={Plus} variant="primary" onPress={openNew} /></View>
+            <EmptyState
+              icon={<Factory size={34} color={colors.textTertiary} strokeWidth={1.6} />}
+              title="Aún no hay fabricantes"
+              description="Añade a quién le compras los productos. Después, en cada pedido eliges el fabricante de cada producto y apuntas cuándo se le pidió, cuándo llegó y cuándo se le pagó."
+              actionLabel="Añadir fabricante"
+              onAction={openNew}
+            />
           </View>
         ) : (
-          <>
-            <View style={[s.list, grid && s.grid]}>{suppliers.map(renderCard)}</View>
-          </>
+          <View style={[s.list, grid && s.grid]}>{suppliers.map(renderCard)}</View>
         )}
       </ScrollView>
 
@@ -219,13 +226,13 @@ export default function SuppliersScreen() {
 
       <Modal visible={editing !== null} transparent animationType="fade" onRequestClose={() => setEditing(null)}>
         <View style={[s.overlay, { backgroundColor: colors.overlay }]}>
-          <View style={[s.modal, { backgroundColor: colors.surface }]} accessibilityViewIsModal>
+          <View style={[s.modal, { backgroundColor: colors.surface }, enter(0, 'pop', { duration: 420 })]} accessibilityViewIsModal>
             <View style={s.modalHead}>
-              <View style={[s.icon, { backgroundColor: TINT }]}><Factory size={18} color="#FFFFFF" /></View>
               <Text style={s.modalTitle} accessibilityRole="header">{editing === 'new' ? 'Añadir fabricante' : 'Editar fabricante'}</Text>
               <Pressable onPress={() => setEditing(null)} style={s.menuBtn} accessibilityRole="button" accessibilityLabel="Cerrar"><X size={20} color={colors.textSecondary} /></Pressable>
             </View>
-            <ScrollView style={{ maxHeight: 460 }} keyboardShouldPersistTaps="handled">
+            {/* en el móvil tumbado se desplazan los campos y los botones siguen a la vista */}
+            <ScrollView style={s.modalScroll} contentContainerStyle={s.modalScrollBody} keyboardShouldPersistTaps="handled">
               {input('name', 'Nombre *', 'Ej.: Suministros Pérez', { autoFocus: true })}
               {input('contact', 'Persona de contacto', 'Ej.: Pepe Pérez')}
               {input('phone', 'Teléfono', 'Ej.: 600 123 456', { keyboardType: 'phone-pad' })}
@@ -250,42 +257,44 @@ const makeStyles = (c: ThemeColors) =>
     root: { flex: 1, alignItems: 'center' },
     list: { gap: 14 },
     grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16 },
-    card: { borderRadius: 18, padding: 16, gap: 12 },
-    cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    icon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-    name: { flex: 1, minWidth: 0, fontSize: 18, fontWeight: '800', letterSpacing: -0.3, color: c.text },
-    menuBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-    contact: { gap: 6 },
-    line: { flexDirection: 'row', alignItems: 'center', gap: 7, minWidth: 0 },
-    sub: { fontSize: 14, color: c.textSecondary },
-    notes: { fontSize: 13.5, color: c.textSecondary, fontStyle: 'italic' },
-    stats: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, paddingTop: 12, gap: 8 },
+    card: { borderRadius: 22, padding: 18, gap: 14 },
+    cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12, marginRight: -8 },
+    name: { flex: 1, minWidth: 0, fontSize: 18, lineHeight: 22, fontWeight: '600', letterSpacing: -0.35, color: c.text },
+    menuBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+    contact: { gap: 7 },
+    line: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
+    sub: { fontSize: 15, lineHeight: 20, color: c.text, flexShrink: 1 },
+    link: { color: c.primary },
+    notes: { fontSize: 14, lineHeight: 19, color: c.textSecondary },
+    stats: { flexDirection: 'row', marginTop: 'auto', borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.divider, paddingTop: 12, gap: 8 },
     stat: { flex: 1, minWidth: 0, gap: 2 },
-    statValue: { fontSize: 20, fontWeight: '800', color: c.text, fontVariant: ['tabular-nums'] },
-    statLabel: { fontSize: 12.5, fontWeight: '600', color: c.textSecondary },
-    toggle: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 36, ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : {}) },
-    toggleText: { fontSize: 14, fontWeight: '700', color: c.primary },
-    lines: { borderRadius: 12, borderWidth: 1, borderColor: c.border, overflow: 'hidden' },
-    lineRow: { paddingHorizontal: 12, paddingVertical: 10, gap: 4 },
-    sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
-    lineTitle: { fontSize: 14.5, fontWeight: '700', color: c.text },
-    lineSub: { fontSize: 12.5, color: c.textSecondary },
-    steps: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-    step: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, minHeight: 24, borderRadius: 999, borderWidth: 1 },
+    statValue: { fontSize: 20, lineHeight: 24, fontWeight: '700', letterSpacing: -0.4, color: c.text, fontVariant: ['tabular-nums'] },
+    statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    statDot: { width: 8, height: 8, borderRadius: 4 },
+    statLabel: { fontSize: 13, color: c.textSecondary, flexShrink: 1 },
+    toggle: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44, marginVertical: -8, ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : {}) },
+    toggleText: { fontSize: 15, fontWeight: '500', letterSpacing: -0.2, color: c.primary },
+    // productos: caja gris por dentro de la tarjeta, como los productos de un pedido en la lista
+    lines: { borderRadius: 14, backgroundColor: c.surfaceAlt, overflow: 'hidden' },
+    lineRow: { paddingHorizontal: 14, paddingVertical: 12, gap: 3 },
+    sep: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.divider },
+    lineTitle: { fontSize: 15, lineHeight: 20, fontWeight: '600', color: c.text, letterSpacing: -0.2 },
+    lineSub: { fontSize: 13, lineHeight: 18, color: c.textSecondary },
+    steps: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 5 },
+    step: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, minHeight: 24, borderRadius: 999, borderWidth: 1 },
     stepDot: { width: 7, height: 7, borderRadius: 4 },
     stepText: { fontSize: 12, fontWeight: '600' },
-    empty: { borderRadius: 18, padding: 28, alignItems: 'center', gap: 6 },
-    emptyIcon: { width: 64, height: 64, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-    emptyTitle: { fontSize: 18, fontWeight: '700', color: c.text, textAlign: 'center' },
-    emptyText: { fontSize: 14, color: c.textSecondary, textAlign: 'center', maxWidth: 460 },
+    empty: { borderRadius: 22 },
     overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-    modal: { width: '100%', maxWidth: 480, borderRadius: 20, padding: 20 },
-    modalHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
-    modalTitle: { flex: 1, fontSize: 20, fontWeight: '800', letterSpacing: -0.3, color: c.text },
+    modal: { width: '100%', maxWidth: 480, maxHeight: '100%', borderRadius: 22, padding: 22 },
+    modalScroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: -4 },
+    modalScrollBody: { paddingHorizontal: 4 },
+    modalHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginRight: -10, marginTop: -8 },
+    modalTitle: { flex: 1, fontSize: 21, lineHeight: 26, fontWeight: '700', letterSpacing: -0.4, color: c.text },
     field: { marginTop: 14, gap: 6 },
     label: { fontSize: 13, fontWeight: '600', color: c.textSecondary },
-    input: { borderRadius: 12, backgroundColor: c.fill, color: c.text, paddingHorizontal: 14, height: 46, fontSize: 16, ...webInputReset },
+    input: { borderRadius: 14, borderWidth: 1.5, borderColor: 'transparent', backgroundColor: c.fill, color: c.text, paddingHorizontal: 14, height: 46, fontSize: 16, ...webInputReset },
     actions: { flexDirection: 'row', gap: 10, marginTop: 20 },
     btn: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-    btnText: { fontSize: 16, fontWeight: '700' },
+    btnText: { fontSize: 16, fontWeight: '600' },
   });
