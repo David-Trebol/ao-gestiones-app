@@ -43,7 +43,12 @@ const plain = t => (t || '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
     if (w === 390) {
       // la barra de pestañas flota abajo (unos 75 px): el importe del primer producto se ve sin desplazar
       const t0 = await box('item-total-0');
-      check(`${T} al abrir se ve el primer producto con su importe`, t0.bottom <= h - 80, `abajo en ${Math.round(t0.bottom)} de ${h}`);
+      // con la letra de Windows, Android y Linux (Inter, más ancha) el nombre del cliente pasa a dos líneas: esa de más no cuenta
+      const deMas = await p.evaluate(() => {
+        const e = [...document.querySelectorAll('*')].filter(x => !x.children.length && x.textContent === 'Construcciones García S.A.').sort((a, b) => parseFloat(getComputedStyle(b).fontSize) - parseFloat(getComputedStyle(a).fontSize))[0];
+        const alto = parseFloat(getComputedStyle(e).lineHeight); return Math.max(0, e.getBoundingClientRect().height - alto);
+      });
+      check(`${T} al abrir se ve el primer producto con su importe`, deMas < 40 && t0.bottom - deMas <= h - 80, `abajo en ${Math.round(t0.bottom)} de ${h}${deMas ? `, con ${Math.round(deMas)} del nombre en dos líneas` : ''}`);
     }
 
     // 2. Cada producto

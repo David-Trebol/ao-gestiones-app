@@ -192,6 +192,22 @@ const recuperar = async (b, talla) => {
   await fin();
 };
 
+/** El mismo enlace en un móvil lento: el aviso de la librería llega antes de que la app escuche, y no se puede perder (25/12/2026) */
+const recuperarLento = async (b, talla) => {
+  const { ctx, p, mock, check, texto, ve, fin } = await abre(b, talla, 'contraseña olvidada, móvil lento');
+  const cdp = await ctx.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  const B64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const token = `${B64({ alg: 'HS256', typ: 'JWT' })}.${B64({ sub: mock.db.profiles[0].id, aal: 'aal1', role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
+  await p.goto(`${base}/#access_token=${token}&expires_in=3600&refresh_token=r-aal1&token_type=bearer&type=recovery`, { waitUntil: 'networkidle' });
+  check('pide la contraseña nueva en vez de entrar', await ve('reset-password'), (await texto()).slice(0, 120));
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await p.getByTestId('reset-password').fill(PASSWORD); await p.getByTestId('reset-password-confirm').fill(PASSWORD); await p.getByTestId('reset-save').click();
+  check('al guardarla entra y no la vuelve a pedir', (await p.getByRole('tab', { name: /Ajustes/ }).first().waitFor({ timeout: 12000 }).then(() => true, () => false)) && (await p.getByTestId('reset-password').count()) === 0);
+  await p.reload({ waitUntil: 'networkidle' });
+  check('y al recargar tampoco', (await p.getByRole('tab', { name: /Ajustes/ }).first().waitFor({ timeout: 12000 }).then(() => true, () => false)) && (await p.getByTestId('reset-password').count()) === 0);
+  await fin();
+};
+
 const copiaYBorrado = async (b, talla) => {
   const fs = require('fs');
   const { p, mock, db, check, wt, aviso, cierraAviso, entra, dentro, ajustes, fin } = await abre(b, talla, 'copia y borrado', { antes: m => m.db.suppliers.push({ id: 's1', name: 'Siemens Distribución', contact: '', phone: '', email: '', notes: '', created_at: '2026-01-02' }) });
@@ -392,7 +408,7 @@ const listaVaciaSinConexion = async (b, talla) => {
   const tareas = [];
   for (const s of SIZES) for (const f of [entrada, activar, registro]) tareas.push(() => f(b, s));
   if (process.env.TANDA === '2') tareas.length = 0;
-  if (process.env.TANDA !== '1') for (const f of [otraCuenta, recuperar, copiaYBorrado, otroDispositivo, usuarioNormal, codigoAMedias, borrarACuentagotas, otraPestana, registroConFallos, alDiaSiguiente, listaVaciaSinConexion]) tareas.push(() => f(b, [1280, 800]));
+  if (process.env.TANDA !== '1') for (const f of [otraCuenta, recuperar, recuperarLento, copiaYBorrado, otroDispositivo, usuarioNormal, codigoAMedias, borrarACuentagotas, otraPestana, registroConFallos, alDiaSiguiente, listaVaciaSinConexion]) tareas.push(() => f(b, [1280, 800]));
   const cola = tareas.map((t, i) => [i, t]);
   await Promise.all(Array.from({ length: 6 }, async () => { for (let x; (x = cola.shift());) await x[1]().catch(e => { fails++; salida.push(`FAIL [tarea ${x[0]}] se paró: ${String(e.message).slice(0, 400)}`); }); }));
   await b.close();

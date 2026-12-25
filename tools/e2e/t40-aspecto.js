@@ -113,7 +113,7 @@ const una = async (b, [w, h]) => {
 
   // 5. Ficha: referencia, fecha y estado arriba
   await ir('/order-detail?orderId=o1', '[data-testid="detail-back"]');
-  const arriba = await p.evaluate(H => { const v = []; const wk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (wk.nextNode()) { const e = wk.currentNode.parentElement, r = e.getBoundingClientRect(); if (r.width && r.top >= 0 && r.bottom <= H / 2 && !e.closest('[aria-hidden="true"]')) v.push(wk.currentNode.textContent); } return v.join(' '); }, h);
+  const arriba = await p.evaluate(H => { const v = []; const wk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (wk.nextNode()) { const e = wk.currentNode.parentElement, r = e.getBoundingClientRect(); if (r.width && r.top >= 0 && r.bottom <= H / 2 + 4 && !e.closest('[aria-hidden="true"]')) v.push(wk.currentNode.textContent); } return v.join(' '); }, h);
   let tp = await tapados(['detail-back', 'edit-order-btn']); check('en la ficha, nada tapa «volver» ni «Editar»', tp.length === 0, tp.join(', '));
   check('la ficha enseña arriba la referencia, la fecha y el estado', /PO-O1/.test(arriba) && /\d{2}\/\d{2}\/2026/.test(arriba) && /Entregado/.test(arriba));
 

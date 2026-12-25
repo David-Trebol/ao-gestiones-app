@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import createContextHook from '@nkzw/create-context-hook';
 import { Platform, Alert } from 'react-native';
 import { isAuthSessionMissingError, type Session } from '@supabase/supabase-js';
-import { supabase, apuntarEnRegistro, describeError, translateServerMessage } from '@/lib/supabase';
+import { supabase, apuntarEnRegistro, describeError, translateServerMessage, vieneARecuperar } from '@/lib/supabase';
 import { clearActivity, lastActivityAnywhere, markActivity, trackActivity } from '@/utils/activity';
 import { codigoDe, faltaCodigo, imagenQr } from '@/utils/codigoMovil';
 
@@ -107,6 +107,8 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
         queryClient.clear();
       }
     });
+    // Desde el correo de «contraseña olvidada», si el aviso llegó antes que esto
+    if (vieneARecuperar()) setPasswordRecovery(true);
     return () => {
       mounted = false;
       sub.subscription.unsubscribe();

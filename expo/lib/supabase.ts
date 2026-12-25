@@ -36,6 +36,20 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
 });
 
 /**
+ * Se ha llegado desde el correo de «contraseña olvidada». La librería lo avisa una sola vez, nada más leer la dirección,
+ * y en un móvil lento eso pasa antes de que la app esté lista para escucharlo: entraría sin pedir la contraseña nueva.
+ * Por eso se apunta aquí desde el primer momento, y la app lo mira al empezar a escuchar.
+ */
+let recuperando = false;
+if (!isServer) {
+  supabase.auth.onAuthStateChange(event => {
+    if (event === 'PASSWORD_RECOVERY') recuperando = true;
+    else if (event === 'SIGNED_OUT' || event === 'USER_UPDATED') recuperando = false;
+  });
+}
+export const vieneARecuperar = () => recuperando;
+
+/**
  * A una sesión que ya no vale (cerrada desde otro dispositivo, o a la que le falta el código del móvil) el servidor no le
  * da error: le contesta «cero filas». Aquí se pregunta si sigue viva; si no lo está, la librería la cierra y la app
  * vuelve a la entrada. Si solo le falta el código, se renueva y la entrada lo pide. Si no se puede saber (sin conexión),
