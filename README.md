@@ -26,11 +26,10 @@ bun run build:web   # genera la web en expo/dist
 
 ## Supabase
 
-- Tablas: `orders`, `manufacturers`, `years`, `profiles` (RLS: solo usuarios **activos** con sesión).
+- Tablas principales: `orders`, `manufacturers` (referencias), `suppliers` (fabricantes), `years` y `profiles` (RLS: solo usuarios **activos** con sesión). Todas, en `docs/datos.md`.
 - Funciones (Edge Functions):
   - `admin-users` — crear / editar / desactivar / borrar usuarios (solo admins).
-  - `extract-order` — desactivada (antes usaba IA). La lectura de documentos ya no usa ningún servicio externo.
-  - `setup-admin` — alta de la primera cuenta de administrador (se desactiva sola cuando ya existe un admin).
+  - `extract-order` y `setup-admin` — retiradas: la app ya no las usa. La lectura de documentos no usa ningún servicio externo.
 - La URL y la clave publicable están en `expo/lib/supabase.ts` (se pueden sobrescribir con `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_KEY`). La clave publicable es pública por diseño; la seguridad la dan las políticas RLS.
 
 ## Origen

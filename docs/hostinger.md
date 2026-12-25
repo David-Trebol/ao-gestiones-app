@@ -13,11 +13,11 @@ La web también puede vivir en Hostinger, a la vez que en Vercel. Las dos usan l
 bash tools/hostinger/preparar.sh
 ```
 
-Crea `tools/out/hostinger/ao-gestiones-web.zip` (no va al repositorio). Lleva la web y tres `.htaccess` que `tools/hostinger/htaccess.py` genera desde `expo/vercel.json`, así las cabeceras de seguridad son las mismas que en Vercel:
+Crea `tools/out/hostinger/ao-gestiones-web.zip` (no va al repositorio). Lleva la web y cuatro `.htaccess` que `tools/hostinger/htaccess.py` genera desde `expo/vercel.json`, así las cabeceras de seguridad son las mismas que en Vercel:
 
 - todas las rutas (`/order-form`, `/settings`…) abren la app; http pasa a https;
 - cabeceras de seguridad (CSP, marcos, HSTS…);
-- caché: `index.html` siempre fresco, el código con huella un año, el lector de documentos una semana.
+- caché: `index.html` siempre fresco, el código con huella y la letra un año, el lector de documentos una semana.
 
 Probado con un Apache local (Hostinger usa LiteSpeed, compatible con `.htaccess`): rutas, cabeceras, entrar, inicio, leer PDF y foto con OCR y permisos.
 

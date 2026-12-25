@@ -10,7 +10,7 @@ En «Mi unidad» se crea la carpeta **AO Gestiones · Copias**:
 
 | Dónde | Qué |
 |---|---|
-| `Base de datos / copia-AAAA-MM-DD_HHMM.zip` | Un `.json` por tabla (pedidos, historial y pedidos borrados, referencias de pedido, fabricantes, años, usuarios), `resumen.json` y un `LEEME.txt`. Al guardarla se abre y se comprueba que cada tabla trae todas sus filas; si no, no se queda. |
+| `Base de datos / copia-AAAA-MM-DD_HHMM.zip` | Un `.json` por tabla (pedidos, historial y pedidos borrados, referencias de pedido, fabricantes, años, usuarios y registro de administración), `resumen.json` y un `LEEME.txt`. Al guardarla se abre y se comprueba que cada tabla trae todas sus filas; si no, no se queda. |
 | `Archivos / order-documents / <pedido> / <archivo>` | Los PDF y fotos de los pedidos, también los que se quitaron de un pedido y siguen en su historial. Cada semana se revisan los archivos del índice. Si faltan, están en la papelera o tienen otro tamaño, se vuelven a copiar desde Supabase. El resumen indica cuántos se recuperaron. Si cambia el tamaño, se conserva también la versión dañada con el mismo nombre. |
 | `Estado de la copia.txt` | Cómo salió la última copia, con los recuentos. |
 
@@ -66,7 +66,7 @@ Abre una sesión con Claude en este proyecto y dile qué quieres recuperar y de 
 - **Solo probado en simulación.** La primera ejecución en Google es la prueba de verdad (autenticación con la clave en Storage, permisos de Drive, el zip).
 - **Tamaño:** pensado para el tamaño actual y algunos miles de pedidos. Con decenas de miles, la copia podría no caber en el tiempo o la memoria que da Google; el correo avisaría y habría que cambiar de sistema.
 - **Solo copia los archivos que algún pedido (o su historial) tiene o tuvo.** Uno subido que nunca se guardó en un pedido no se copia.
-- **No guarda la estructura de la base de datos** (tablas, permisos, funciones: las 14 migraciones del proyecto), que hoy solo existe dentro de Supabase. Sirve para recuperar datos en el mismo proyecto; para reconstruir uno nuevo desde cero haría falta guardar también el esquema (propuesta pendiente).
+- **No guarda la estructura de la base de datos** (tablas, permisos, funciones: las 19 migraciones del proyecto), que hoy solo existe dentro de Supabase. Sirve para recuperar datos en el mismo proyecto; para reconstruir uno nuevo desde cero haría falta guardar también el esquema (propuesta pendiente).
 - **Usuarios:** no guarda correos ni contraseñas; si se perdiera el proyecto, las cuentas habría que crearlas de nuevo.
 - La clave la ve cualquiera que pueda editar ese proyecto de Google Apps Script (solo tú): no lo compartas.
 

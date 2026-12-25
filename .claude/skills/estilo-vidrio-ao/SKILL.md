@@ -21,7 +21,7 @@ Lo eligió el propietario el 18/12/2026 («1-b 2-a 3-a 4-b») y lo aprobó con l
 - Movimiento (`constants/motion.ts`): `enter()` para entradas escalonadas, `fx('lift')` para elevar al pasar el ratón, `useCountUp()` para cifras y la lente que se desliza en pestañas y en el selector de vista. `WebGlobalStyles` anula animaciones y transiciones con «reducir movimiento»: no hace falta nada más, pero no uses JavaScript que mueva cosas sin pasar por ahí.
 
 ## Letra y medidas
-- Letra: `-apple-system, BlinkMacSystemFont, "Inter", …` (`FONT_FAMILY`). Inter se carga de Google Fonts (lo permite la CSP de vercel.json).
+- Letra: `-apple-system, BlinkMacSystemFont, "Inter", …` (`FONT_FAMILY`). Inter la sirve la propia web: `expo/public/fonts` y `@font-face` en `expo/public/index.html`. De fuera no se puede cargar: la CSP de vercel.json solo admite letras propias.
 - Ninguna letra de menos de 12 px; en el móvil, las casillas de 16 px o más (si no, el iPhone amplía la página al escribir). Contraste de 4,5:1 o más.
 - Todo lo que se pulsa tiene 44 px de zona de toque. Si el botón se ve más pequeño, `zona(y, x)` (constants/theme.ts) agranda solo la zona; `hitSlop` no hace nada en la web.
 - Título grande 34/700 (40 desde 600 px de ancho; en el móvil tumbado, 22); títulos de sección 22–26/700; cliente 17/600; referencia 15/600 con el año en gris; totales 700 en `tabular-nums`.
