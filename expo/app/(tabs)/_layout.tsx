@@ -3,6 +3,7 @@ import { Tabs, usePathname, useRouter } from 'expo-router';
 import { Platform, useWindowDimensions } from 'react-native';
 import { useTheme } from '@/contexts/ThemeContext';
 import { sceneBackground } from '@/constants/theme';
+import { usePrecargarPantallas } from '@/components/PantallaDiferida';
 import AppNav, { NAV_SIDE_MIN } from '@/components/AppNav';
 import { FOCUS_SEARCH_EVENT } from '@/constants/navigation';
 
@@ -36,6 +37,7 @@ export default function TabLayout() {
   const { colors } = useTheme();
   const side = width >= NAV_SIDE_MIN;
   useSearchShortcut();
+  usePrecargarPantallas();
 
   return (
     <Tabs

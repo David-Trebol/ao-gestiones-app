@@ -1,0 +1,102 @@
+# Pruebas automáticas en cada subida: si algo se rompe, GitHub avisa por correo.
+# No usa ninguna clave ni la base de datos de verdad: las pantallas se prueban con un Supabase simulado (tools/e2e/mock.js).
+# Vercel publica por su cuenta, sin esperar a esto.
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+    paths: ['expo/**', 'tools/**', '.github/workflows/pruebas.yml']
+  pull_request:
+    paths: ['expo/**', 'tools/**', '.github/workflows/pruebas.yml']
+  workflow_dispatch: {} # también a mano, desde la pestaña Actions
+
+permissions:
+  contents: read
+
+# Si llega otra subida mientras se prueba la anterior, se deja la anterior y se prueba la última
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codigo:
+    name: Código, fórmulas y compilación
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+      - name: Instalar bun
+        run: npm install -g bun@1.4.4
+      - name: Instalar la app
+        working-directory: expo
+        run: bun install --frozen-lockfile
+      - name: Instalar las herramientas
+        working-directory: tools
+        run: npm ci
+      - name: Tipos
+        working-directory: expo
+        run: npx tsc --noEmit
+      - name: Estilo del código
+        working-directory: expo
+        run: npx eslint app components constants contexts hooks lib screens utils --max-warnings 0
+      - name: Fórmulas y reglas
+        working-directory: tools
+        run: |
+          mal=0
+          for f in unit/*.test.ts; do
+            echo "── $f"
+            bun run "$f" > salida.txt 2>&1 || mal=1
+            if grep -qE '^\s*(FAIL|MAL|✗)' salida.txt; then mal=1; fi
+            tail -3 salida.txt
+          done
+          exit $mal
+      - name: Compilar la web, como en Vercel
+        working-directory: expo
+        run: npx expo export --platform web --output-dir ../tools/out/dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: tools/out/dist
+          retention-days: 1
+
+  pantallas:
+    name: Pantallas (${{ matrix.parte }})
+    needs: codigo
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: ['1/6', '2/6', '3/6', '4/6', '5/6', '6/6']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tools/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: tools/out/dist
+      - name: Instalar las herramientas y el navegador
+        working-directory: tools
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Probar las pantallas
+        working-directory: tools
+        env:
+          PARTE: ${{ matrix.parte }}
+          JUNTAS: 2
+        run: node e2e/todo.js

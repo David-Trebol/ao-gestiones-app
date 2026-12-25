@@ -140,6 +140,30 @@ const HTML = `<html><body style="font-family:Arial;font-size:14px;padding:40px">
     check(`[${tag}] sin errores de la página`, errs.length === 0, errs.join(' | '));
     await ctx.close();
   }
+  // Girar una tableta grande (o cambiar el ancho de la ventana) no cierra lo que hay abierto ni quita los avisos
+  {
+    const ctx = await b.newContext({ viewport: { width: 1920, height: 1080 } });
+    const mock = createMock(); seed(mock.db);
+    await ctx.route('https://ixsosbtieclihoizmszq.supabase.co/**', mock.handler);
+    await ctx.route('wss://**', r => r.abort());
+    const p = await ctx.newPage(); p.setDefaultTimeout(12000);
+    await p.goto(base + '/', { waitUntil: 'networkidle' });
+    await p.getByTestId('login-username').fill('admin@ao-gestiones.test'); await p.getByTestId('login-password').fill(PASSWORD); await p.getByTestId('login-submit').click();
+    await p.getByTestId('home-mode-lista').waitFor();
+    await p.goto(base + '/order-form', { waitUntil: 'networkidle' });
+    const cant = p.getByLabel('Cantidad').first(); await cant.fill('1,5'); await cant.blur();
+    await p.getByTestId('num-warn-0').waitFor();
+    await p.setViewportSize({ width: 1024, height: 1366 }); await p.waitForTimeout(500);
+    await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(500);
+    check('[girar] el aviso de un número mal escrito sigue ahí', await p.getByTestId('num-warn-0').isVisible().catch(() => false));
+    const hoja = p.getByRole('dialog', { name: 'Referencia de pedido' });
+    await p.getByTestId('manufacturer-select').click(); await hoja.waitFor();
+    await p.setViewportSize({ width: 1024, height: 1366 }); await p.waitForTimeout(700);
+    check('[girar] la lista de referencias sigue abierta', await hoja.isVisible().catch(() => false));
+    await hoja.getByText(/\(ACM\)/).first().click(); await p.waitForTimeout(500);
+    check('[girar] y se puede elegir', /ACM/.test(await p.getByTestId('manufacturer-select').innerText()));
+    await ctx.close();
+  }
   await b.close();
   console.log(fails ? `\n${fails} FALLO(S)` : '\nTODO OK');
   process.exit(fails ? 1 : 0);

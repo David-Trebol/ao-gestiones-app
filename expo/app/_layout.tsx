@@ -3,11 +3,11 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
 import { View, ActivityIndicator, StyleSheet, Text } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { DataProvider } from "@/contexts/DataContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import RaizGestos from "@/components/RaizGestos";
 import LoginScreen from "@/app/login";
 import ResetPasswordScreen from "@/components/ResetPasswordScreen";
 import WebAlertHost from "@/components/WebAlertHost";
@@ -118,7 +118,7 @@ export default function RootLayout() {
   return (
     <ErrorBoundary fallbackTitle="Error en la aplicación">
       <QueryClientProvider client={queryClient}>
-        <GestureHandlerRootView style={{ flex: 1 }}>
+        <RaizGestos style={{ flex: 1 }}>
           <ThemeProvider>
             <AuthProvider>
               <DataProvider>
@@ -131,7 +131,7 @@ export default function RootLayout() {
               </DataProvider>
             </AuthProvider>
           </ThemeProvider>
-        </GestureHandlerRootView>
+        </RaizGestos>
       </QueryClientProvider>
     </ErrorBoundary>
   );
