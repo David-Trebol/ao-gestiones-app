@@ -1,4 +1,4 @@
-import type { Order, OrderFormData } from '@/types';
+import type { Customer, Order, OrderFormData } from '@/types';
 import { statusToSave, withEffectiveItemStatus } from '@/utils/orderStatus';
 
 /**
@@ -42,6 +42,14 @@ export function orderToFormData(order: Order): OrderFormData {
     })),
     documents: [...(order.documents ?? [])],
   };
+}
+
+/**
+ * Datos del cliente para «Nuevo pedido para este cliente»: todo lo suyo (también la entrega y las condiciones de
+ * siempre), sin los números que son de cada pedido (su nº de pedido, oferta, factura y recibo).
+ */
+export function customerForNewOrder(c: Customer): Customer {
+  return { ...c, numero_referencia_pedido: '', oferta_proforma: '', numero_factura: '', numero_recibo: '' };
 }
 
 /** Partes del editor a las que lleva cada «Editar» de la ficha (`/order-form?editOrderId=…&section=…`) */

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { ChevronDown, Download, Eye, FileText, Image as ImageIcon, PanelLeftClose, Paperclip, ScanLine, Trash2, X, ZoomIn } from '@/components/icons';
+import { ChevronDown, Download, Eye, FileText, Image as ImageIcon, PanelLeftClose, Paperclip, ScanLine, Share, Trash2, X, ZoomIn } from '@/components/icons';
 import SelectSheet from '@/components/SelectSheet';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { ThemeColors } from '@/constants/colors';
@@ -61,6 +61,19 @@ function useRendered(e: FileEntry | null) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return state?.key === key ? state : { key };
+}
+
+/** ¿Puede este equipo enviar archivos con su menú de compartir (WhatsApp, correo, imprimir…)? */
+function puedeCompartir(e: FileEntry | null): boolean {
+  if (Platform.OS !== 'web' || !e?.pending || typeof navigator === 'undefined' || !navigator.canShare) return false;
+  return navigator.canShare({ files: [new File([e.pending.blob], nameOf(e), { type: mimeOfEntry(e) })] });
+}
+async function compartir(e: FileEntry) {
+  try {
+    await navigator.share({ files: [new File([e.pending!.blob], nameOf(e), { type: mimeOfEntry(e) })], title: nameOf(e) });
+  } catch {
+    // se ha cerrado el menú sin elegir nada
+  }
 }
 
 async function download(e: FileEntry) {
@@ -264,8 +277,11 @@ function Pages({ entry, width, onZoom }: { entry: FileEntry; width: number; onZo
 
 // ------------------------------------------------------------------ visor a pantalla completa
 
-export function FileViewerModal({ entry, onClose }: { entry: FileEntry | null; onClose: () => void }) {
+/** `titulo`: lo que se lee encima del nombre (si no, el tipo de archivo). `enviar`: botón para compartirlo, si el equipo puede. */
+export function FileViewerModal({ entry, onClose, titulo, enviar }: { entry: FileEntry | null; onClose: () => void; titulo?: string; enviar?: boolean }) {
   const { width } = useWindowDimensions();
+  const conTexto = width >= 600;
+  const compartible = useMemo(() => !!enviar && puedeCompartir(entry), [enviar, entry]);
   const { colors } = useTheme();
   const s = useMemo(() => makeStyles(colors), [colors]);
   return (
@@ -275,12 +291,19 @@ export function FileViewerModal({ entry, onClose }: { entry: FileEntry | null; o
           <>
             <View style={s.modalHead}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={s.modalKind}>{DOC_KIND_LABEL[kindOf(entry)]}</Text>
+                <Text style={s.modalKind}>{titulo ?? DOC_KIND_LABEL[kindOf(entry)]}</Text>
                 <Text style={s.modalName} numberOfLines={1}>{nameOf(entry)}</Text>
               </View>
+              {compartible && (
+                <Pressable onPress={() => void compartir(entry)} style={[s.modalBtn, conTexto && s.modalBtnText]} accessibilityRole="button" accessibilityLabel="Enviar el archivo" testID="file-viewer-share">
+                  <Share size={19} color="#fff" />
+                  {conTexto && <Text style={s.modalBtnLabel}>Enviar</Text>}
+                </Pressable>
+              )}
               {Platform.OS === 'web' && (
-                <Pressable onPress={() => void download(entry)} style={s.modalBtn} accessibilityRole="button" accessibilityLabel="Descargar el archivo">
+                <Pressable onPress={() => void download(entry)} style={[s.modalBtn, conTexto && s.modalBtnText]} accessibilityRole="button" accessibilityLabel="Descargar el archivo" testID="file-viewer-download">
                   <Download size={19} color="#fff" />
+                  {conTexto && <Text style={s.modalBtnLabel}>Descargar</Text>}
                 </Pressable>
               )}
               <Pressable onPress={onClose} style={s.modalBtn} accessibilityRole="button" accessibilityLabel="Cerrar" testID="file-viewer-close">
@@ -369,6 +392,8 @@ function makeStyles(c: ThemeColors) {
     modalHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10 },
     modalKind: { color: 'rgba(255,255,255,0.7)', fontSize: 12.5, fontWeight: '700' },
     modalName: { color: '#fff', fontSize: 16, fontWeight: '700' },
+    modalBtnText: { width: 'auto', flexDirection: 'row', gap: 7, paddingHorizontal: 16 },
+    modalBtnLabel: { color: '#fff', fontSize: 15, fontWeight: '600' },
     modalBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
     panel: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
     panelHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingTop: 6 },

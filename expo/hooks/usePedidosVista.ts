@@ -2,11 +2,11 @@ import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 /**
- * Vista de Pedidos: «Resumen y lista» o «Por año y referencia» (carpetas).
+ * Vista de Pedidos: «Hoy» (qué toca hacer), «Resumen y lista» o «Por año y referencia» (carpetas).
  * Se recuerda en este navegador, también al recargar la página (antes volvía siempre a la lista).
  * Al entrar en una carpeta pasa a «carpetas»: así, al subir hasta Pedidos se ven los años.
  */
-export type PedidosVista = 'lista' | 'carpetas';
+export type PedidosVista = 'hoy' | 'lista' | 'carpetas';
 
 const KEY = 'ao.pedidos.vista';
 const listeners = new Set<() => void>();
@@ -15,7 +15,7 @@ function leer(): PedidosVista {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     try {
       const v = window.localStorage.getItem(KEY);
-      if (v === 'lista' || v === 'carpetas') return v;
+      if (v === 'hoy' || v === 'lista' || v === 'carpetas') return v;
     } catch {
       // navegador sin almacenamiento (p. ej. privado): se queda en memoria
     }

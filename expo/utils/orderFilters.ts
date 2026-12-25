@@ -91,6 +91,12 @@ function daysBetween(fromISO: string, toISO: string): number {
   return Math.round((b - a) / DAY);
 }
 
+/** Días que faltan para una fecha AAAA-MM-DD (0 = hoy, negativo = ya pasó); null si no hay fecha */
+export function daysUntil(iso: string | null | undefined, now = Date.now()): number | null {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return null;
+  return daysBetween(todayISO(now), iso.slice(0, 10));
+}
+
 export function isOpen(o: Order): boolean {
   // abierto: ni cancelado ni entregado del todo («Entregado parcialmente» sigue abierto)
   return isOrderOpen(o);

@@ -46,7 +46,8 @@ import { FilesList, FilesPanel, FileViewerModal, type FileEntry } from '@/compon
 import ChangesReview from '@/components/editor/ChangesReview';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
 import { diffOrder, formFingerprint, type ChangeLine } from '@/utils/orderDiff';
-import { orderToFormData, type EditSection } from '@/utils/orderForm';
+import { customerForNewOrder, orderToFormData, type EditSection } from '@/utils/orderForm';
+import { emailWarning, nifOtherName, nifWarning } from '@/utils/nif';
 import { historyDate, useOrderHistory } from '@/hooks/useOrderHistory';
 import { ITEM_STATUS_HINT, ITEM_STATUS_LABEL, ITEM_STATUS_ORDER, itemStatusOf } from '@/constants/itemStatus';
 import { DOC_ACCEPT, DOC_MAX_BYTES, guessDocKind, mimeOf, prepareForUpload, uploadOrderDocument, type PendingDocument } from '@/utils/orderDocuments';
@@ -211,7 +212,7 @@ function yearFromParam(year?: string): number {
 
 function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () => Promise<EditLock> }) {
   const { colors, isDark } = useTheme();
-  const { editOrderId, manufacturerId, year, section, restore } = useLocalSearchParams<{
+  const { editOrderId, manufacturerId, year, section, restore, clienteDe } = useLocalSearchParams<{
     editOrderId?: string;
     manufacturerId?: string;
     year?: string;
@@ -219,9 +220,11 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
     section?: EditSection;
     /** Versión del historial que se quiere restaurar (id de `order_history`) */
     restore?: string;
+    /** Pedido nuevo con los datos del cliente de este otro (id): «Nuevo pedido para este cliente» de la ficha */
+    clienteDe?: string;
   }>();
   const router = useRouter();
-  const { orders, manufacturers, addOrder, updateOrder } = useData();
+  const { orders, manufacturers, addOrder, updateOrder, isLoading } = useData();
   const { width, height, pad } = usePageLayout();
   // Móvil en horizontal: una sola barra arriba (Cancelar · título y total · Guardar) para dejar sitio al formulario
   const compact = height < 500;
@@ -247,6 +250,9 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
   const restoreWaiting = !!restore && !restoreEntry && !historyQuery.isError && (historyQuery.isPending || historyQuery.isFetching);
   const [restoredFrom, setRestoredFrom] = useState<OrderHistoryEntry | null>(null);
   const [restoreMissing, setRestoreMissing] = useState(false);
+  // «Nuevo pedido para este cliente»: el pedido del que salen sus datos
+  const origenCliente = useMemo(() => (!editOrderId && clienteDe ? orders.find(o => o.id === clienteDe) ?? null : null), [orders, clienteDe, editOrderId]);
+  const [copiadoDe, setCopiadoDe] = useState<string | null>(null);
   // Avisos de números mal escritos en la tabla ancha de productos: uno por campo, debajo de su línea (se borran al quitar una línea)
   const [numWarn, setNumWarn] = useState<Record<string, string>>({});
   const rowWarn = (i: number) => (m: string | null, campo: string) => setNumWarn(w => {
@@ -327,6 +333,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
 
   // Rellenar el formulario UNA sola vez (si llegan cambios en tiempo real no se pierde lo que estás escribiendo)
   const initializedRef = useRef<string | null>(null);
+  const blankRef = useRef(formData);
   useEffect(() => {
     const initKey = editingOrder ? `edit:${editingOrder.id}` : `new:${manufacturerId ?? ''}`;
     if (initializedRef.current === initKey) return;
@@ -344,11 +351,23 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
       setShowDelivery(DELIVERY_KEYS.some(k => !!initial.customer?.[k]?.trim()));
       const mIdx = manufacturers.findIndex(m => m.id === initial.manufacturer_id);
       setSelectedManufacturerIndex(mIdx);
+    } else if (clienteDe && !editOrderId && !origenCliente && isLoading) {
+      return; // al recargar: los pedidos aún no han llegado
+    } else if (origenCliente && initialPrintRef.current === null) {
+      const copiado = { ...emptyCustomer, ...customerForNewOrder(origenCliente.customer) };
+      // si se ha escrito algo antes de que llegaran los pedidos (conexión lenta), manda lo escrito
+      const escrito = Object.fromEntries(Object.entries(formRef.current.customer).filter(([k, v]) => v !== blankRef.current.customer[k as keyof typeof copiado]));
+      const next = { ...formRef.current, customer: { ...copiado, ...escrito } };
+      setFormData(next);
+      // los datos copiados no cuentan como cambios (si se sale sin tocar nada, no se pregunta); lo escrito, sí
+      initialPrintRef.current = formFingerprint({ ...blankRef.current, customer: copiado });
+      setShowDelivery(DELIVERY_KEYS.some(k => !!next.customer[k]?.trim()));
+      setCopiadoDe(orderRefLabel(origenCliente));
     } else if (initialPrintRef.current === null) {
       initialPrintRef.current = formFingerprint(formRef.current);
     }
     if (!editingOrder && manufacturers.length > 0) initializedRef.current = initKey;
-  }, [editingOrder, manufacturerId, manufacturers, restore, restoreEntry, restoreWaiting]);
+  }, [editingOrder, manufacturerId, manufacturers, restore, restoreEntry, restoreWaiting, clienteDe, editOrderId, origenCliente, isLoading]);
 
   // «Editar» de un bloque de la ficha: cuando el pedido ya está cargado, el editor va a esa parte
   const formReady = !!editingOrder && initializedRef.current === `edit:${editingOrder.id}`;
@@ -707,12 +726,18 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
     });
     return e;
   }, [formData]);
+  // Avisos del NIF y del email: nunca impiden guardar. Mientras se escribe no salen (a medias siempre estaría mal), solo al pasar a otra casilla
+  const [escribiendo, setEscribiendo] = useState<'nif' | 'email' | null>(null);
+  const { nif, pais, email, nombre_empresa: empresa } = formData.customer;
   const warnings = useMemo(() => {
-    const w: Record<string, string> = {};
-    const email = formData.customer.email.trim();
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) w.email = 'El email no parece válido (no impide guardar).';
+    const w: { nif?: string; email?: string } = {};
+    if (escribiendo !== 'email') w.email = emailWarning(email) ?? undefined;
+    if (escribiendo !== 'nif') {
+      const otro = nifOtherName(orders, nif, empresa, editingId);
+      w.nif = [nifWarning(nif, pais), otro && `Este NIF ya está en ${orderRefLabel(otro)} con otro nombre: «${otro.customer.nombre_empresa.trim()}».`].filter(Boolean).join(' ') || undefined;
+    }
     return w;
-  }, [formData.customer.email]);
+  }, [escribiendo, nif, pais, email, empresa, orders, editingId]);
   const errorCount = Object.keys(errors).length;
   const err = (k: string) => (showErrors ? errors[k] : undefined);
 
@@ -812,7 +837,9 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
       leavingRef.current = true;
       setChanges(null);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (router.canGoBack()) router.back();
+      // «Nuevo pedido para este cliente»: se abre la ficha del nuevo, no la del pedido del que salieron los datos
+      if (copiadoDe) router.replace(`/order-detail?orderId=${encodeURIComponent(orderId)}` as never);
+      else if (router.canGoBack()) router.back();
       else router.replace('/');
     } catch (e) {
       setChanges(null);
@@ -835,7 +862,7 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
       savingRef.current = false;
       setSaving(false);
     }
-  }, [saving, editOrderId, editingOrder, pendingDocs, formData, refCode, updateOrder, addOrder, router, currentUser, recheckLock]);
+  }, [saving, editOrderId, editingOrder, pendingDocs, formData, refCode, updateOrder, addOrder, router, currentUser, recheckLock, copiadoDe]);
   const persistRef = useRef(persist);
   persistRef.current = persist;
 
@@ -1126,6 +1153,15 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
             </View>
           )}
 
+          {!!copiadoDe && (
+            <View style={[styles.restoreBanner, { backgroundColor: colors.primarySoft, borderColor: colors.primary + '55' }]} testID="same-client-banner">
+              <Copy size={20} color={colors.primary} />
+              <Text style={[styles.restoreText, { color: colors.text }]}>
+                <Text style={{ fontWeight: '700' }}>Pedido nuevo con los datos del cliente de {copiadoDe}.</Text> Revisa la dirección de entrega y las condiciones, por si en este cambian.
+              </Text>
+            </View>
+          )}
+
           <Text style={[styles.legend, { color: colors.textSecondary }]}>
             Los campos con <Text style={{ color: colors.error }}>*</Text> son obligatorios.
           </Text>
@@ -1228,10 +1264,10 @@ function OrderEditor({ lock, recheckLock }: { lock: EditLock; recheckLock: () =>
                   <FormField label="Código postal" value={formData.customer.codigo_postal} onChangeText={(v) => updateCustomer('codigo_postal', v)} keyboardType="number-pad" autoComplete="postal-code" grid />
                   <FormField label="Provincia" value={formData.customer.provincia} onChangeText={(v) => updateCustomer('provincia', v)} grid />
                   <FormField label="País" value={formData.customer.pais} onChangeText={(v) => updateCustomer('pais', v)} autoComplete="country" grid />
-                  <FormField label="NIF / CIF" value={formData.customer.nif} onChangeText={(v) => updateCustomer('nif', v.toUpperCase())} autoCapitalize="characters" grid />
+                  <FormField label="NIF / CIF" value={formData.customer.nif} onChangeText={(v) => updateCustomer('nif', v.toUpperCase())} autoCapitalize="characters" onFocus={() => setEscribiendo('nif')} onBlur={() => setEscribiendo(null)} hint={warnings.nif} testID="customer-nif" grid />
                   <FormField label="Teléfono" value={formData.customer.telefono_1} onChangeText={(v) => updateCustomer('telefono_1', v)} keyboardType="phone-pad" autoComplete="tel" grid />
                   <FormField label="Teléfono 2" value={formData.customer.telefono_2} onChangeText={(v) => updateCustomer('telefono_2', v)} keyboardType="phone-pad" grid />
-                  <FormField label="Email" value={formData.customer.email} onChangeText={(v) => updateCustomer('email', v.trim())} keyboardType="email-address" autoCapitalize="none" autoComplete="email" hint={warnings.email} grid />
+                  <FormField label="Email" value={formData.customer.email} onChangeText={(v) => updateCustomer('email', v.trim())} keyboardType="email-address" autoCapitalize="none" autoComplete="email" onFocus={() => setEscribiendo('email')} onBlur={() => setEscribiendo(null)} hint={warnings.email} testID="customer-email" grid />
                 </FieldGrid>
                 {/* Dirección de entrega: solo si es distinta de la de facturación */}
                 <Pressable

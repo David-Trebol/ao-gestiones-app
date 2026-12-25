@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { CalendarDays, Check, ChevronDown, ChevronLeft, Euro, Factory, History, Mail, MapPin, Package, Pencil, Phone, Tags, TrendingUp, Truck, XCircle } from '@/components/icons';
+import { CalendarDays, Check, ChevronDown, ChevronLeft, Euro, Factory, FileText, History, Mail, MapPin, Package, Pencil, Phone, Plus, Tags, TrendingUp, Truck, XCircle } from '@/components/icons';
 import { BarraFija, PAGE_MAX, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import { NAV_FULL_MIN, NAV_SIDE_MIN, NAV_WIDTH_COMPACT, NAV_WIDTH_FULL } from '@/components/AppNav';
 import { canvas, panel, zona } from '@/constants/theme';
@@ -22,6 +22,7 @@ import { orderRef, orderRefLabel } from '@/utils/references';
 import { mailtoUrl, telUrl } from '@/utils/contact';
 import { addressLine, formatISODate, itemsSummary, overdueDays } from '@/utils/orderFilters';
 import type { EditSection } from '@/utils/orderForm';
+import { buildOrderSheet, loadSheetLogo, orderSheetName } from '@/utils/orderSheet';
 import { buildHistory, historyDate, useOrderHistory, type HistoryItem } from '@/hooks/useOrderHistory';
 import { BotonVolver, DESDE, RutaLinea, esDesde, lugarDeRuta, nombreDe, tramosDe, useRuta, type Lugar, type Volver } from '@/components/home/Ruta';
 import { usePedidosVista } from '@/hooks/usePedidosVista';
@@ -80,6 +81,9 @@ export default function OrderDetailScreen() {
 
   const [tilesW, setTilesW] = useState(0);
   const [viewKey, setViewKey] = useState<string | null>(null);
+  // Hoja de pedido en PDF: se hace al pulsar el botón, con el pedido tal como está guardado, y se enseña antes de enviarla
+  const [hoja, setHoja] = useState<FileEntry | null>(null);
+  const [haciendoHoja, setHaciendoHoja] = useState(false);
   // Historial de cambios: plegado al abrir la ficha, para que no ocupe tanto (pedido por el propietario el 17/12/2026)
   const [historyOpen, setHistoryOpen] = useState(false);
   // Ancho real de la tabla de productos en ordenador: con él se eligen sus columnas
@@ -111,7 +115,7 @@ export default function OrderDetailScreen() {
     const prev = anterior();
     const debajo = prev ? lugarDeRuta(prev) : null;
     if (debajo && debajo.year != null) return { label: nombreCarpeta(debajo), run: atras };
-    if (debajo && vista === 'lista') return { label: 'Pedidos', run: atras };
+    if (debajo && vista !== 'carpetas') return { label: 'Pedidos', run: atras };
     // al recargar o al llegar por un enlace: a su carpeta
     if (carpeta) return { label: nombreDe(carpeta), run: () => irA(carpeta) };
     return { label: 'Pedidos', run: atras };
@@ -125,6 +129,20 @@ export default function OrderDetailScreen() {
     },
     [order, router],
   );
+
+  const abrirHoja = useCallback(async () => {
+    if (!order) return;
+    setHaciendoHoja(true);
+    try {
+      const pdf = buildOrderSheet(order, await loadSheetLogo());
+      const id = `hoja-${Date.now()}`;
+      setHoja({ key: id, pending: { id, name: orderSheetName(order), mime: 'application/pdf', size: pdf.length, kind: 'pedido', blob: new Blob([pdf as BlobPart], { type: 'application/pdf' }) } });
+    } catch (e) {
+      Alert.alert('No se pudo crear la hoja', (e as Error).message);
+    } finally {
+      setHaciendoHoja(false);
+    }
+  }, [order]);
 
   /** «Restaurar»: abre el editor con el pedido como estaba antes de ese cambio (solo se guarda si se confirma) */
   const restoreVersion = useCallback(
@@ -259,6 +277,22 @@ export default function OrderDetailScreen() {
     </Pressable>
   );
 
+  /** «Hoja en PDF»: solo en la web (es la que sabe enseñar y guardar el archivo) */
+  const hojaBtn = Platform.OS === 'web' && (
+    <Pressable
+      onPress={() => void abrirHoja()}
+      disabled={haciendoHoja}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.btn, s.btnSecondary, { minHeight: 44, paddingHorizontal: width < 380 ? 14 : 18 }, hovered && { backgroundColor: colors.surfaceAlt }, pressed && { transform: [{ scale: 0.96 }] }, haciendoHoja && { opacity: 0.6 }]}
+      accessibilityRole="button"
+      accessibilityLabel="Hoja de pedido en PDF"
+      aria-busy={haciendoHoja}
+      testID="order-sheet-btn"
+    >
+      {width >= 360 && <FileText size={17} color={colors.text} strokeWidth={2.2} />}
+      <Text style={[s.btnText, { color: colors.text }]}>{width < 600 ? 'PDF' : 'Hoja en PDF'}</Text>
+    </Pressable>
+  );
+
   // Cifras clave (como en la maqueta): icono gris junto a la etiqueta y la cifra grande debajo. En el móvil, más bajas para ver el primer producto.
   let tileN = 0;
   // Ancho útil de cada cifra clave: los importes largos encogen en vez de cortarse («123.456,78 €» a 320 px)
@@ -387,7 +421,7 @@ export default function OrderDetailScreen() {
     <View style={s.top}>
       <View style={s.topBar}>
         <BotonVolver volver={volver} testID="detail-back" />
-        <View style={s.topActions}>{editOrderBtn}</View>
+        <View style={s.topActions}>{hojaBtn}{editOrderBtn}</View>
       </View>
 
       {/* Cabecera protagonista, sobre el fondo y sin tarjeta: lo primero que se busca de un pedido, como en el Excel.
@@ -670,15 +704,33 @@ export default function OrderDetailScreen() {
   );
   const client = card(
     'Cliente',
-    <View style={s.grid}>
-      {contactCell}
-      {deptCell}
-      {wideClient ? phoneCell : nifCell}
-      {wideClient ? emailCell : phoneCell}
-      {wideClient ? nifCell : emailCell}
-      {billingCell}
-      {deliveryCell}
-    </View>,
+    <>
+      <View style={s.grid}>
+        {contactCell}
+        {deptCell}
+        {wideClient ? phoneCell : nifCell}
+        {wideClient ? emailCell : phoneCell}
+        {wideClient ? nifCell : emailCell}
+        {billingCell}
+        {deliveryCell}
+      </View>
+      {/* repetir cliente: pedido nuevo con sus datos ya puestos (el resto, vacío) */}
+      {!!c.nombre_empresa?.trim() && (
+        <Pressable
+          onPress={() => router.push(`/order-form?clienteDe=${encodeURIComponent(order.id)}` as never)}
+          style={({ pressed }: { pressed: boolean; hovered?: boolean }) => [s.newForClient, pressed && { opacity: 0.6 }]}
+          accessibilityRole="button"
+          testID="new-order-same-client"
+        >
+          {({ hovered }: { pressed: boolean; hovered?: boolean }) => (
+            <>
+              <Plus size={18} color={colors.primary} strokeWidth={2.3} />
+              <Text style={[s.editBtnText, hovered && s.underline]}>Nuevo pedido para este cliente</Text>
+            </>
+          )}
+        </Pressable>
+      )}
+    </>,
     { grow: true, trailing: editBtn('cliente', 'Editar cliente y direcciones') },
   );
 
@@ -1099,6 +1151,7 @@ export default function OrderDetailScreen() {
       </ScrollView>
 
       <FileViewerModal entry={viewEntry} onClose={() => setViewKey(null)} />
+      <FileViewerModal entry={hoja} onClose={() => setHoja(null)} titulo="Hoja de pedido" enviar />
     </View>
   );
 }
@@ -1249,6 +1302,7 @@ function makeStyles(c: ThemeColors) {
     vatTagText: { fontSize: 13, fontWeight: '600', color: c.textSecondary },
     // «Editar» de cada bloque: enlace
     editBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, flexShrink: 0, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'opacity', transitionDuration: '200ms' } as object) : {}) },
+    newForClient: { flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', minHeight: 44, marginTop: 8, marginBottom: -8, ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : {}) },
     editBtnText: { fontSize: 15, fontWeight: '500', color: c.primary },
     underline: { textDecorationLine: 'underline' },
     btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 48, paddingHorizontal: 22, borderRadius: 999, ...(Platform.OS === 'web' ? ({ cursor: 'pointer', transitionProperty: 'transform, background-color', transitionDuration: '250ms' } as object) : {}) },

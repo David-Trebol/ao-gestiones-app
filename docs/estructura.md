@@ -38,6 +38,10 @@ expo/
   utils/
     calculations.ts        FÓRMULAS (no tocar sin permiso) y formato de moneda/fechas
     orderFilters.ts        filtros, orden, reglas de «requieren atención» y retrasos
+    hoy.ts                 qué toca hoy: retrasos, fechas próximas, acciones y pagos pendientes (vista «Hoy», components/home/HoyVista)
+    supplierPending.ts     qué falta por recibir y por pagar con cada fabricante (components/suppliers/PendienteFabricantes)
+    nif.ts                 avisos de NIF y email (nunca bloquean)
+    orderSheet.ts          hoja de pedido en PDF: qué lleva; pdfText.ts escribe el archivo (texto, líneas y logotipo)
     orderForm.ts           pedido → datos del editor (orderToFormData) y secciones a las que salta «Editar» (EDIT_SECTIONS)
     docread/               lectura local de documentos (ver abajo)
     exportExcel.ts         exportar a .xlsx

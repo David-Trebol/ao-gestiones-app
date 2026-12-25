@@ -55,6 +55,7 @@ export { default as ScanLine } from 'lucide-react-native/dist/esm/icons/scan-lin
 export { default as Search } from 'lucide-react-native/dist/esm/icons/search';
 export { default as SearchX } from 'lucide-react-native/dist/esm/icons/search-x';
 export { default as Settings } from 'lucide-react-native/dist/esm/icons/settings';
+export { default as Share } from 'lucide-react-native/dist/esm/icons/share';
 export { default as Shield } from 'lucide-react-native/dist/esm/icons/shield';
 export { default as ShieldCheck } from 'lucide-react-native/dist/esm/icons/shield-check';
 export { default as ShoppingCart } from 'lucide-react-native/dist/esm/icons/shopping-cart';

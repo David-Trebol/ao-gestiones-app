@@ -20,6 +20,7 @@ import FolderTile from '@/components/home/FolderTile';
 import EmptyState from '@/components/EmptyState';
 import SectionHeader from '@/components/SectionHeader';
 import * as Haptics from 'expo-haptics';
+import HoyVista from '@/components/home/HoyVista';
 import OrdersDashboard from '@/components/home/OrdersDashboard';
 import { CompactTitleBar, PageHeader, useCollapsingTitle, usePageLayout } from '@/components/Page';
 import Button from '@/components/Button';
@@ -32,7 +33,7 @@ import { hrefDe } from '@/components/home/Ruta';
 import { setPedidosVista, usePedidosVista, type PedidosVista } from '@/hooks/usePedidosVista';
 
 /**
- * Pedidos: «Resumen y lista» o «Por año y referencia». En la segunda, aquí solo se ven los años;
+ * Pedidos: «Hoy», «Resumen y lista» o «Por año y referencia». En la última, aquí solo se ven los años;
  * cada año y cada referencia es una página propia (/pedidos/2026, /pedidos/2026/ESP), como carpetas de un explorador.
  */
 export default function HomeScreen() {
@@ -278,31 +279,42 @@ export default function HomeScreen() {
     );
   };
 
-  // Control segmentado: la pastilla blanca se desliza a la opción elegida
+  // Control segmentado: la pastilla blanca se desliza a la opción elegida. Cada opción ocupa según su nombre («Hoy», menos);
+  // en móviles estrechos la última se acorta para que quepan las tres en una fila.
+  const estrecho = width < 360 || (short && mobile);
+  const VISTAS: { key: PedidosVista; label: string; corto: string; peso: number }[] = [
+    { key: 'hoy', label: 'Hoy', corto: 'Hoy', peso: estrecho ? 0.9 : 1 },
+    { key: 'lista', label: 'Resumen y lista', corto: 'Resumen y lista', peso: 2.05 },
+    { key: 'carpetas', label: 'Por año y referencia', corto: 'Por año y ref.', peso: estrecho ? 1.95 : 2.6 },
+  ];
+  const pesoTotal = VISTAS.reduce((n, v) => n + v.peso, 0);
+  const elegida = Math.max(0, VISTAS.findIndex(v => v.key === mode));
+  const antes = VISTAS.slice(0, elegida).reduce((n, v) => n + v.peso, 0);
   const selector = (
-    <View style={[styles.segment, short && { width: 320 }, { backgroundColor: colors.fill }]} accessibilityRole="tablist" onLayout={e => setSegW(e.nativeEvent.layout.width)}>
+    <View style={[styles.segment, short && { width: mobile ? 296 : 390 }, { backgroundColor: colors.fill }]} accessibilityRole="tablist" onLayout={e => setSegW(e.nativeEvent.layout.width)}>
       {segW > 0 && (
         <View
           pointerEvents="none"
           style={[
             styles.segThumb,
             pastilla(isDark),
-            { width: (segW - 6) / 2, transform: [{ translateX: mode === 'carpetas' ? (segW - 6) / 2 : 0 }] },
-            Platform.OS === 'web' && ({ transitionProperty: 'transform', transitionDuration: '450ms', transitionTimingFunction: 'cubic-bezier(0.34, 1.3, 0.5, 1)' } as any),
+            { width: ((segW - 6) * VISTAS[elegida].peso) / pesoTotal, transform: [{ translateX: ((segW - 6) * antes) / pesoTotal }] },
+            Platform.OS === 'web' && ({ transitionProperty: 'transform, width', transitionDuration: '450ms', transitionTimingFunction: 'cubic-bezier(0.34, 1.3, 0.5, 1)' } as any),
           ]}
         />
       )}
-      {(['lista', 'carpetas'] as const).map(m => (
+      {VISTAS.map(v => (
         <Pressable
-          key={m}
-          onPress={() => setMode(m)}
-          style={[styles.segBtn, width < 360 && { paddingHorizontal: 6 }, segW === 0 && mode === m && pastilla(isDark)]}
+          key={v.key}
+          onPress={() => setMode(v.key)}
+          style={[styles.segBtn, { flexGrow: v.peso }, segW === 0 && mode === v.key && pastilla(isDark)]}
           {...zona(3)}
           accessibilityRole="tab"
-          aria-selected={mode === m}
-          testID={`home-mode-${m}`}
+          accessibilityLabel={v.label}
+          aria-selected={mode === v.key}
+          testID={`home-mode-${v.key}`}
         >
-          <Text style={[styles.segText, width < 360 && { fontSize: 13, letterSpacing: -0.2 }, { color: colors.text }, mode === m && { fontWeight: '600' }]} numberOfLines={1}>{m === 'lista' ? 'Resumen y lista' : 'Por año y referencia'}</Text>
+          <Text style={[styles.segText, (estrecho || width < 375) && { fontSize: 13, letterSpacing: -0.2 }, { color: colors.text }, mode === v.key && { fontWeight: '600' }]} numberOfLines={1}>{estrecho ? v.corto : v.label}</Text>
         </Pressable>
       ))}
     </View>
@@ -334,7 +346,7 @@ export default function HomeScreen() {
         />
         {!short && <View style={[styles.modeRow, mobile && { marginBottom: 12 }]}>{selector}</View>}
         <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-          {mode === 'lista' ? <OrdersDashboard /> : renderYearsView()}
+          {mode === 'hoy' ? <HoyVista /> : mode === 'lista' ? <OrdersDashboard /> : renderYearsView()}
         </Animated.View>
       </ScrollView>
 
@@ -382,7 +394,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 3,
     width: '100%',
-    maxWidth: 420,
+    maxWidth: 470,
   },
   segThumb: {
     position: 'absolute',
@@ -392,10 +404,12 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   segBtn: {
-    flex: 1,
+    // el ancho lo pone el peso de cada opción (flexGrow), no su texto
+    flexBasis: 0,
+    flexShrink: 1,
     minWidth: 0,
     minHeight: 38,
-    paddingHorizontal: 10,
+    paddingHorizontal: 4,
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',

@@ -2,9 +2,10 @@ import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useSt
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TextStyle, View, ViewStyle } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { hrefDe, useAbrirDesde } from '@/components/home/Ruta';
-import { ArrowRight, Building2, CalendarDays, ChevronRight, Factory, FolderOpen, Package, Search, X } from '@/components/icons';
+import { ArrowRight, Building2, CalendarDays, ChevronDown, ChevronRight, Factory, FolderOpen, Package, Search, X } from '@/components/icons';
 import { PageHeader, usePageLayout } from '@/components/Page';
 import { CodeTile, IconTile } from '@/components/Tiles';
+import SelectSheet from '@/components/SelectSheet';
 import { OrderStatusBadge } from '@/components/StatusBadge';
 import { canvas, heroFill, panel, webInputReset, zona } from '@/constants/theme';
 import { enter } from '@/constants/motion';
@@ -12,8 +13,9 @@ import { FOCUS_SEARCH_EVENT } from '@/constants/navigation';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useData } from '@/contexts/DataContext';
 import { formatCurrency } from '@/utils/calculations';
+import { ORDER_STATUS_LABEL, orderStage } from '@/utils/orderStatus';
 import { buildSearchIndex, markRanges, runSearch, searchExamples, type ClientHit, type FolderHit, type OrderHit, type ProductHit, type ReferenceHit, type SearchResults, type Snippet, type SupplierHit, type TopHit, type YearHit } from '@/utils/search';
-import type { Manufacturer, Order, Supplier } from '@/types';
+import type { Manufacturer, Order, OrderStatus, Supplier } from '@/types';
 import type { ThemeColors } from '@/constants/colors';
 
 type Kind = 'all' | 'orders' | 'clients' | 'products' | 'references' | 'suppliers' | 'years';
@@ -34,6 +36,13 @@ const pointer = web ? ({ cursor: 'pointer' } as ViewStyle) : null;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const ddmmyyyy = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
 const countOf = (r: SearchResults, k: Exclude<Kind, 'all'>) => (k === 'years' ? r.years.length + r.folders.length : r[k].length);
+
+const STATUSES: OrderStatus[] = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
+function countBy<T, K extends string>(list: T[], key: (x: T) => K): [K, number][] {
+  const m = new Map<K, number>();
+  for (const x of list) m.set(key(x), (m.get(key(x)) ?? 0) + 1);
+  return [...m];
+}
 
 /** Texto con los trozos encontrados resaltados */
 function Marked({ value, ranges, mark }: { value: string; ranges: [number, number][]; mark: TextStyle }) {
@@ -66,6 +75,10 @@ export default function SearchScreen() {
   const deferred = useDeferredValue(query);
   const [kind, setKind] = useState<Kind>('all');
   const [more, setMore] = useState<Record<string, number>>({});
+  // Año y estado: acotan los pedidos encontrados (se quedan puestos al seguir escribiendo y se quitan al borrar la búsqueda)
+  const [year, setYear] = useState('');
+  const [status, setStatus] = useState<OrderStatus | ''>('');
+  const [sheet, setSheet] = useState<'year' | 'status' | null>(null);
   const inputRef = useRef<TextInput>(null);
   const twoCols = width >= 1100;
   const narrow = width < 400;
@@ -76,7 +89,7 @@ export default function SearchScreen() {
   useEffect(() => {
     if (typeof params.q === 'string') setQuery(params.q);
   }, [params.q]);
-  useEffect(() => setMore({}), [deferred, kind]);
+  useEffect(() => setMore({}), [deferred, kind, year, status]);
 
   // Al entrar en la pestaña, en ordenador y tablet el cursor ya está en el buscador (si está vacío); en el móvil no,
   // para que el teclado no tape los ejemplos nada más entrar
@@ -110,6 +123,21 @@ export default function SearchScreen() {
   const examples = useMemo(() => searchExamples(orders, suppliers), [orders, suppliers]);
   const refById = useMemo(() => new Map(manufacturers.map(m => [m.id, m])), [manufacturers]);
   const q = deferred.trim();
+  // años y estados que hay entre los pedidos encontrados, con cuántos tiene cada uno
+  const orderYears = useMemo(() => countBy(res.orders, h => String(h.order.year)).sort((a, b) => Number(b[0]) - Number(a[0])), [res.orders]);
+  const orderStatuses = useMemo(() => {
+    const n = new Map(countBy(res.orders, h => orderStage(h.order).status));
+    return STATUSES.filter(k => n.has(k)).map(k => [k, n.get(k)!] as const);
+  }, [res.orders]);
+  const filtered = !!year || !!status;
+  const shownOrders = useMemo(
+    () => (filtered ? res.orders.filter(h => (!year || String(h.order.year) === year) && (!status || orderStage(h.order).status === status)) : res.orders),
+    [res.orders, filtered, year, status],
+  );
+  const clearFilters = () => {
+    setYear('');
+    setStatus('');
+  };
   // si el grupo elegido se queda sin resultados al seguir escribiendo, se vuelve a «Todo»
   const shownKind: Kind = kind !== 'all' && countOf(res, kind) === 0 ? 'all' : kind;
 
@@ -340,9 +368,39 @@ export default function SearchScreen() {
       action: 'Sus pedidos',
     });
 
+  // ---- filtros de los pedidos encontrados
+  const filterChip = (which: 'year' | 'status', label: string, on: boolean) => (
+    <Pressable
+      key={which}
+      onPress={() => setSheet(which)}
+      style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [
+        s.filter,
+        on ? { backgroundColor: colors.primarySoft, borderColor: colors.primarySoftAlt } : { backgroundColor: hovered || pressed ? colors.fill : 'transparent', borderColor: colors.divider },
+        pointer,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}. Cambiar`}
+      testID={`search-filter-${which}`}
+    >
+      <Text style={[s.filterText, { color: on ? colors.primaryOnTint : colors.text }, on && { fontWeight: '600' }]} numberOfLines={1}>{label}</Text>
+      <ChevronDown size={15} color={on ? colors.primary : colors.textSecondary} />
+    </Pressable>
+  );
+  const orderFilters = (res.orders.length > 1 || filtered) && (
+    <View style={s.filters} testID="search-filters">
+      {(orderYears.length > 1 || !!year) && filterChip('year', year || 'Año', !!year)}
+      {(orderStatuses.length > 1 || !!status) && filterChip('status', status ? ORDER_STATUS_LABEL[status] : 'Estado', !!status)}
+      {filtered && (
+        <Pressable onPress={clearFilters} style={[s.clearFilters, pointer]} accessibilityRole="button" accessibilityLabel="Quitar los filtros" testID="search-filters-clear">
+          <Text style={s.moreText}>Quitar</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+
   // ---- grupos
-  const group = (key: Exclude<Kind, 'all'>, title: string, rows: React.ReactNode[], count: number, limit: number) => {
-    if (!count) return null;
+  const group = (key: Exclude<Kind, 'all'>, title: string, rows: React.ReactNode[], count: number, limit: number, extra?: { all: number; tools: React.ReactNode }) => {
+    if (!(extra ? extra.all : count)) return null;
     const max = shownKind === 'all' ? limit + (more[key] ?? 0) : 60 + (more[key] ?? 0);
     const step = shownKind === 'all' ? Math.max(limit, 10) : 60;
     return (
@@ -350,9 +408,11 @@ export default function SearchScreen() {
         <View style={s.groupHead}>
           <Text style={s.groupTitle} accessibilityRole="header">
             {title}
-            <Text style={s.groupCount}>{`\u2002${count}`}</Text>
+            <Text style={s.groupCount}>{`\u2002${extra && extra.all !== count ? `${count} de ${extra.all}` : count}`}</Text>
           </Text>
+          {extra?.tools}
         </View>
+        {count === 0 && <Text style={[s.body, { paddingVertical: 10 }]} testID="search-filters-empty">Ninguno de los pedidos encontrados es de ese año y estado.</Text>}
         {rows.slice(0, max)}
         {count > max && (
           <Pressable onPress={() => setMore(m => ({ ...m, [key]: (m[key] ?? 0) + step }))} style={[s.moreBtn, pointer]} accessibilityRole="button" testID={`search-more-${key}`}>
@@ -364,7 +424,7 @@ export default function SearchScreen() {
   };
 
   const groups: Record<Exclude<Kind, 'all'>, React.ReactNode> = {
-    orders: group('orders', 'Pedidos', res.orders.map(orderRow), res.orders.length, twoCols ? 15 : 10),
+    orders: group('orders', 'Pedidos', shownOrders.map(orderRow), shownOrders.length, twoCols ? 15 : 10, { all: res.orders.length, tools: orderFilters }),
     references: group('references', 'Referencias de pedido', res.references.map(referenceRow), res.references.length, 4),
     suppliers: group('suppliers', 'Fabricantes', res.suppliers.map(supplierRow), res.suppliers.length, 4),
     years: group('years', 'Años y carpetas', [...res.folders.map(folderRow), ...res.years.map((h, i) => yearRow(h, res.folders.length + i))], res.years.length + res.folders.length, 6),
@@ -541,7 +601,10 @@ export default function SearchScreen() {
           <TextInput
             ref={inputRef}
             value={query}
-            onChangeText={setQuery}
+            onChangeText={v => {
+              setQuery(v);
+              if (!v.trim()) clearFilters();
+            }}
             placeholder={placeholder}
             placeholderTextColor={colors.textTertiary}
             style={[s.input, { color: colors.text }]}
@@ -556,6 +619,7 @@ export default function SearchScreen() {
               onPress={() => {
                 setQuery('');
                 setKind('all');
+                clearFilters();
                 inputRef.current?.focus();
               }}
               {...zona(4, 4)}
@@ -570,6 +634,22 @@ export default function SearchScreen() {
         </View>
         {body()}
       </ScrollView>
+      <SelectSheet
+        visible={sheet === 'year'}
+        title="Año del pedido"
+        options={[{ value: '__all', label: 'Todos los años' }, ...orderYears.map(([y, n]) => ({ value: y, label: y, hint: plural(n, 'pedido', 'pedidos') }))]}
+        selected={year || '__all'}
+        onSelect={v => setYear(v === '__all' ? '' : v)}
+        onClose={() => setSheet(null)}
+      />
+      <SelectSheet
+        visible={sheet === 'status'}
+        title="Estado del pedido"
+        options={[{ value: '__all', label: 'Todos los estados' }, ...orderStatuses.map(([k, n]) => ({ value: k as string, label: ORDER_STATUS_LABEL[k], hint: plural(n, 'pedido', 'pedidos') }))]}
+        selected={status || '__all'}
+        onSelect={v => setStatus(v === '__all' ? '' : (v as OrderStatus))}
+        onClose={() => setSheet(null)}
+      />
     </View>
   );
 }
@@ -605,7 +685,12 @@ function makeStyles(c: ThemeColors) {
     colMain: { flex: 1.5, minWidth: 0 },
     colSide: { flex: 1, minWidth: 0 },
     // título de cada grupo, como el de los bloques de la ficha: nombre y cuántos hay en gris
-    groupHead: { paddingBottom: 6 },
+    groupHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 8, paddingBottom: 6 },
+    // año y estado de los pedidos encontrados: las píldoras de los filtros de Pedidos
+    filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+    filter: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 44, paddingLeft: 15, paddingRight: 11, borderRadius: 999, borderWidth: 1 },
+    filterText: { fontSize: 14, fontWeight: '500', letterSpacing: -0.15 },
+    clearFilters: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
     groupTitle: { fontSize: 20, lineHeight: 25, fontWeight: '700', color: c.text, letterSpacing: -0.44 },
     groupCount: { fontSize: 17, fontWeight: '600', color: c.textSecondary, letterSpacing: 0, fontVariant: ['tabular-nums'] },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 12 },

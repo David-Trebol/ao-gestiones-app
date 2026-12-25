@@ -139,7 +139,7 @@ const medir = ({ tactil, quieto }) => {
     await p.getByTestId('login-password').fill(PASSWORD); await p.getByTestId('login-submit').click(); await p.getByTestId('counter-pending').waitFor({ timeout: 15000 }); await w8(900);
     await m('pedidos');
     try { await id('counter-delivered'); await w8(400); await m('pedidos·estado elegido'); await id('counter-delivered'); } catch (e) { sin.push(`pedidos·estado ${tag}`); }
-    await ir('/', '', [['carpetas', async () => { await texto('Por año y referencia'); await p.locator('[data-testid^="year-folder-"]').first().waitFor({ timeout: 5000 }); }]]);
+    await ir('/', '', [['hoy', () => id('home-mode-hoy')], ['carpetas', async () => { await id('home-mode-carpetas'); await p.locator('[data-testid^="year-folder-"]').first().waitFor({ timeout: 5000 }); }]]);
     await ir('/pedidos/2026/ACM', 'carpeta de una referencia', [['carpeta al bajar', () => baja('carpeta-titulo')]]);
     await ir('/order-detail?orderId=o1', 'ficha', [['ficha·historial', () => id('history-card-toggle')], ['ficha·al bajar', () => baja('detail-back')], ['ficha·archivo', () => toca('[data-testid^="file-view-"]')]]);
     await ir('/order-detail?orderId=o5', 'ficha cancelada');
@@ -157,6 +157,7 @@ const medir = ({ tactil, quieto }) => {
     await ir('/manufacturers', 'referencias', [['referencias·menú', () => toca('[data-testid^="manufacturer-menu-"]')], ['referencias·años', () => texto('Asignar años')]]);
     await ir('/manufacturers', '', [['referencias·crear', () => id('create-manufacturer-btn')]]);
     await ir('/suppliers', 'fabricantes', [['fabricantes·menú', () => toca('[data-testid^="supplier-menu-"]')], ['fabricantes·editar', () => texto('Editar datos')]]);
+    await ir('/suppliers', '', [['fabricantes·pendiente', () => p.getByTestId('suppliers-vista').getByText(/^Pendiente/).click({ timeout: 4000 })]]);
     await ir('/suppliers', '', [['fabricantes·abierto', () => toca('[data-testid^="supplier-toggle-"]')]]);
     await ir('/graficos', 'gráficos', [['gráficos·tabla', () => toca('[data-testid^="table-toggle-"]')]]);
     await ir('/buscador', 'buscador'); await ir('/buscador?q=garcia', 'búsqueda'); await ir('/buscador?q=siemens', 'búsqueda'); await ir('/buscador?q=zzzz', 'búsqueda sin resultados');

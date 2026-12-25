@@ -7,6 +7,8 @@ import BotonNuevo from '@/components/BotonNuevo';
 import Ventana, { Casilla } from '@/components/Ventana';
 import SelectSheet from '@/components/SelectSheet';
 import EmptyState from '@/components/EmptyState';
+import Segmented from '@/components/Segmented';
+import PendienteFabricantes from '@/components/suppliers/PendienteFabricantes';
 import { IconTile } from '@/components/Tiles';
 import { canvas, panel } from '@/constants/theme';
 import { enter, fx } from '@/constants/motion';
@@ -18,6 +20,7 @@ import { useJumpTarget } from '@/hooks/useJumpTarget';
 import type { ThemeColors } from '@/constants/colors';
 import type { OrderItem, Supplier } from '@/types';
 import { mailtoUrl, telUrl } from '@/utils/contact';
+import { isToPay, isToReceive, supplierPending } from '@/utils/supplierPending';
 
 type Form = { name: string; contact: string; phone: string; email: string; notes: string };
 const EMPTY: Form = { name: '', contact: '', phone: '', email: '', notes: '' };
@@ -39,6 +42,8 @@ export default function SuppliersScreen() {
   const [form, setForm] = useState<Form>(EMPTY);
   const { busy, abrir, guardar } = useGuardado();
   const [open, setOpen] = useState<string | null>(null);
+  // «Todos» (una tarjeta por fabricante) o «Pendiente» (lo que falta por recibir y por pagar de todos a la vez)
+  const [vista, setVista] = useState<'todos' | 'pendiente'>('todos');
   // Desde el Buscador: «?id=<fabricante>» lo despliega, lo resalta y lo trae a la vista
   const flash = useJumpTarget(
     useCallback((id: string) => `supplier-card-${id}`, []),
@@ -46,7 +51,9 @@ export default function SuppliersScreen() {
     suppliersLoaded,
   );
   useEffect(() => {
-    if (flash) setOpen(flash);
+    if (!flash) return;
+    setVista('todos');
+    setOpen(flash);
   }, [flash]);
 
   /** Productos de los pedidos (no cancelados) de cada fabricante */
@@ -63,6 +70,8 @@ export default function SuppliersScreen() {
     }
     return m;
   }, [orders]);
+
+  const pendiente = useMemo(() => supplierPending(orders, new Map(suppliers.map(x => [x.id, x.name]))), [orders, suppliers]);
 
   const openNew = () => { abrir(); setForm(EMPTY); setEditing('new'); };
   const openEdit = (x: Supplier) => {
@@ -111,8 +120,8 @@ export default function SuppliersScreen() {
   const renderCard = (x: Supplier, i: number) => {
     const ls = lines.get(x.id) ?? [];
     const steps = ls.map(l => supplierSteps(l.item));
-    const toReceive = steps.filter(st => !st.received).length;
-    const toPay = steps.filter(st => !st.paid).length;
+    const toReceive = ls.filter(l => isToReceive(l.item)).length;
+    const toPay = ls.filter(l => isToPay(l.item)).length;
     const expanded = open === x.id;
     // las vecinas de una tarjeta abierta no se estiran con ella
     const mateOpen = cols > 1 && !expanded && openRow === Math.floor(i / cols);
@@ -217,7 +226,17 @@ export default function SuppliersScreen() {
             />
           </View>
         ) : (
-          <View style={[s.grid, { gap }]}>{suppliers.map(renderCard)}</View>
+          <>
+            <View style={s.vistas}>
+              <Segmented
+                options={[{ key: 'todos', label: 'Todos' }, { key: 'pendiente', label: pendiente.products ? `Pendiente (${pendiente.products})` : 'Pendiente' }]}
+                value={vista}
+                onChange={setVista}
+                testID="suppliers-vista"
+              />
+            </View>
+            {vista === 'todos' ? <View style={[s.grid, { gap }]}>{suppliers.map(renderCard)}</View> : <PendienteFabricantes data={pendiente} />}
+          </>
         )}
       </ScrollView>
 
@@ -251,6 +270,7 @@ export default function SuppliersScreen() {
 const makeStyles = (c: ThemeColors) =>
   StyleSheet.create({
     root: { flex: 1, alignItems: 'center' },
+    vistas: { marginBottom: 16 },
     grid: { flexDirection: 'row', flexWrap: 'wrap' },
     card: { borderRadius: 22, padding: 18, gap: 14 },
     cardTop: { flexDirection: 'row', alignItems: 'center', gap: 12, marginRight: -8 },

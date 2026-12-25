@@ -16,11 +16,14 @@ const SIZES = [[320, 640, 'xs'], [390, 844, 'móvil'], [844, 390, 'horizontal'],
   .filter(([, , tag]) => !process.env.ONLY || process.env.ONLY.split(',').includes(tag));
 const PAGES = [
   ['inicio', '/'],
+  // tercer dato: lo que se pulsa al abrir
+  ['hoy', '/', '[data-testid="home-mode-hoy"]'],
   ['ficha', '/order-detail?orderId=' + (big ? 'b0' : 'o1')],
   ['formulario', '/order-form?editOrderId=' + (big ? 'b0' : 'o1')],
   ['nuevo', '/order-form'],
   ['referencias', '/manufacturers'],
   ['fabricantes', '/suppliers'],
+  ['pendiente', '/suppliers', '[data-testid="suppliers-vista"] >> text=/^Pendiente/'],
   ['ajustes', '/settings'],
   ['gráficos', '/graficos'],
   ['buscador', '/buscador'],
@@ -175,7 +178,12 @@ function audit() {
       const ctx = await b.newContext({ viewport: { width: w, height: h } });
       if (dark) await ctx.addInitScript(() => localStorage.setItem('@ao_theme_mode', 'dark'));
       const mock = createMock();
-      if (big) seedBig(mock.db); else { seed(mock.db); seedFicha(mock.db, pdfBuf); }
+      if (big) {
+        seedBig(mock.db);
+        // con fabricante en un producto de cada pedido, para «Pendiente» de Fabricantes
+        ['Suministros Industriales y Repuestos Electromecánicos del Mediterráneo S.L.', 'Ábaco'].forEach((n, k) => mock.db.suppliers.push({ id: 's' + k, name: n, contact: '', phone: '', email: '', notes: '', created_at: '2026-01-01' }));
+        mock.db.orders.forEach((o, k) => Object.assign(o.items[0], { supplier_id: 's' + (k % 2), supplier_name: '', supplier_log: k % 3 ? [{ id: 'a', type: k % 3 === 1 ? 'ordered' : 'payment_pending', date: '2026-11-0' + (1 + (k % 9)), created_at: '2026-11-01T09:00:00Z' }] : [] }));
+      } else { seed(mock.db); seedFicha(mock.db, pdfBuf); }
       await ctx.route('https://ixsosbtieclihoizmszq.supabase.co/**', mock.handler);
       await ctx.route('wss://**', r => r.abort());
       const p = await ctx.newPage();
@@ -185,7 +193,7 @@ function audit() {
       await p.waitForTimeout(1200);
       // la entrada también se audita
       const pages = [['entrada', null], ...PAGES];
-      for (const [name, url] of pages) {
+      for (const [name, url, pulsar] of pages) {
         if (name === 'inicio') {
           await p.getByTestId('login-username').fill('admin@ao-gestiones.test');
           await p.getByTestId('login-password').fill(PASSWORD);
@@ -193,6 +201,7 @@ function audit() {
           await p.waitForTimeout(2500);
         } else if (url) {
           await p.goto(base + url, { waitUntil: 'networkidle' });
+          if (pulsar) await p.locator(pulsar).first().click();
           await p.waitForTimeout(1800);
         }
         // arriba y tras desplazarse

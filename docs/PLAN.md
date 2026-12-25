@@ -208,7 +208,14 @@ Del plan de 47 mejoras de la auditoría (documento privado; los números 1.1, 2.
   - Pruebas: `t41-seguridad.js`, `unit/codigoMovil.test.ts` y `unit/registro.test.ts`.
   - **Le toca al propietario:** activar el código con su teléfono y los ajustes del panel de Supabase (`docs/riesgos.md`).
   - Auditoría del 17/12/2026: quitada la carpeta antigua de iPhone y PDF.js actualizado a la 6.5.438. Mejoras visuales de esa auditoría hechas, menos la 2 («Entregado» con productos sin enviar), que espera su decisión.
-- [ ] **Paso 6 · Control del negocio**: 1.5 vista «Hoy», 4.1 «Pendiente con fabricantes», 4.2 hoja de pedido en PDF, 3.3 filtros del Buscador, 1.4 «Nuevo pedido para este cliente», 2.1 y 2.2 avisos de NIF y email.
+- [x] **Paso 6 · Control del negocio** (25/12/2026).
+  - 1.5 Vista «Hoy» en Pedidos: con retraso, para hoy, próximos 7 días, otras acciones apuntadas y pagos pendientes a fabricantes. Se sigue abriendo en «Resumen y lista». **Los cobros de clientes que vencen no salen**: la app no guarda esa fecha (depende de 2.4, «Vencimiento»).
+  - 4.1 «Pendiente» en Fabricantes: productos sin recibir y sin pagar de todos los fabricantes, con los días que hace que se pidieron.
+  - 4.2 «Hoja en PDF» en la ficha: datos del cliente, entrega, productos con precio, total y condiciones. No lleva costes, beneficio, fabricantes, estados, notas ni seguimiento. Se ve antes de descargarla o enviarla. Se crea en el navegador, sin librerías ni servicios.
+  - 3.3 Filtros de año y estado en los pedidos que encuentra el Buscador.
+  - 1.4 «Nuevo pedido para este cliente» en la ficha: copia sus datos, la entrega y las condiciones; no copia productos, notas ni números de pedido, oferta, factura o recibo.
+  - 2.1 y 2.2 Avisos de NIF mal escrito, NIF que ya está con otro nombre y email mal escrito. Nunca impiden guardar; el NIF de otros países no se comprueba.
+  - Pruebas: `t42-control.js`, `unit/hoy.test.ts`, `unit/nif.test.ts` y `unit/orderSheet.test.ts`.
 - [ ] **Paso 7 · Rendimiento y mantenimiento**: 6.1 cargar cada pantalla al abrirla, 8.1 pruebas en cada subida, 8.2 dividir el editor, 8.5 probar en iPhone y Android reales (con su móvil).
 - Esperan su respuesta (no se empiezan): 1.6 cambios en lote, 2.3 fichas de clientes, 2.4 Población y Vencimiento, 4.3 Gráficos por fecha de factura, 4.4 Excel con sus columnas (falta la hoja de ejemplo), 5.5 archivos quitados de un pedido, 8.4 dominio propio.
 - Con matiz: 1.3 borrador automático y 3.2 búsquedas recientes guardarían datos en el navegador (irían a Supabase o se descartan); 7.7 un solo formato de importes depende de la pregunta del punto de miles.
