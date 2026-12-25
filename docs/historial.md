@@ -302,7 +302,7 @@ Pidió recolocar y rediseñar todo (posición, tamaños, letra y colores) sin ca
 | Rediseño visual | Grises neutros, azul en botones y enlaces, marca solo en el logo; letra del sistema de Apple o Inter; fondo liso y vidrio solo en barras flotantes; animaciones vistosas con «reducir movimiento». Sustituye a Figtree y al «vidrio cálido». Decidido y aprobado («Sí, empieza») el 18/12/2026 |
 | Nombres para crear | «Nuevo pedido», «Nueva referencia», «Nuevo fabricante», «Nuevo año» y «Nuevo usuario»; las ventanas, «Crear» o «Guardar». «Añadir», solo dentro de un pedido. Paso 4, aprobado el 21/12/2026 |
 | Navegación de Pedidos | Como un explorador de archivos: Pedidos › 2026 › ESP › pedido, cada carpeta con su dirección; atrás sube un nivel; el botón dice adónde vuelve. Lo abierto desde el Buscador, la Papelera o Fabricantes vuelve allí (antes, a la carpeta). Aprobado el 20/12/2026 |
-| Hoja de pedido en PDF | Para el cliente: sin costes, beneficio, fabricantes, estados ni notas internas. Paso 6, aprobado el 25/12/2026 («Sí, empieza»). Falta que diga qué nombre y datos de la empresa deben salir en la cabecera (ahora, «AO Gestiones» y el logotipo) |
+| Hoja de pedido en PDF | Para el cliente: sin costes, beneficio, fabricantes, estados ni notas internas. Paso 6, aprobado el 25/12/2026 («Sí, empieza»). En la cabecera, el logotipo y «AO Gestiones» (decidido el 25/12/2026); sin NIF, dirección ni teléfono de la empresa mientras no los dé |
 
 ## Decisiones que siguen abiertas
 
